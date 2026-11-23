@@ -503,6 +503,8 @@ ESLint 已配置边界规则。若规则误报，先讨论修改规则，不要�
   - 测试：Vitest 43/43；独立房间 HTTP 验收 42/42；认证 HTTP 25/25；`npm run verify` 通过。
   - 报告：`docs/verification/p1-acceptance.md`、`docs/verification/p1-rooms-acceptance.md`。
 - UI 验收：浏览器 MCP 双会话（localhost / 127.0.0.1）完成创建/加入/成员/实时聊天/刷新/房主转移/关闭通知/关闭后禁聊；功能通过。真实 1280 桌面与 375 手机视口建议负责人复核；自动化 Clipboard 权限被拒，复制按钮需人工点一次确认。记录见 `docs/verification/p1-ui-acceptance.md`。
+- P2-A 进展：游戏契约、注册表、确定性 RNG 已完成；新增 9 项测试，当前 **52/52**。未修改房间状态/数据库；房间→游戏生命周期提案见 `docs/decisions/p2-room-game-lifecycle.md`，等待确认。
+- 里程碑 commit：`52c9760 feat: complete P1 platform milestone`（未 push）。
 - 已确认 Session 策略 A：接受 Better Auth token 明文存储；补偿为 7 天、数据库/备份权限、secret 独立、撤销与轮换流程。**P4 必须实际执行并验证备份加密、文件权限、HTTPS/Secure、TOTP。**
 - P0/P1 技术约束：
   - Prisma 7.10 使用 `prisma7.config.ts`；`migrate dev` 不自动 generate。
@@ -518,7 +520,7 @@ ESLint 已配置边界规则。若规则误报，先讨论修改规则，不要�
   - VPS/域名/部署留 P4；TOTP 公网前必需。
   - 暂停规则：OPEN/LOCKED 可暂停；SETTLING 不可暂停但可恢复/重试；SETTLED 不可暂停；PAUSED 保存 pausedFrom。
   - 禁止提前实现密令/群岛完整玩法。
-- 下一步：负责人复核 1280/375 视口与复制按钮；**进入 P2 需明确批准**。P2 建议先 P2-A 引擎契约，再 P2-B 示例游戏。
+- 下一步：负责人确认 `docs/decisions/p2-room-game-lifecycle.md` 的 `IN_GAME/FINISHED` 方案 → 实现 P2-A 持久化引擎与房间开局 → P2-B 示例游戏。**不进入完整密令/群岛玩法。**
 - 遗留风险：房间 UI 无 E2E；SSE/限流内存单实例；管理删除仅 API；房间码 40 bits；游客迁移真实游戏表步骤待 P2；P4 安全项未实际执行；Prisma CLI audit 告警。
 
 <!-- BEGIN:nextjs-agent-rules -->

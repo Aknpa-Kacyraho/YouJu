@@ -52,6 +52,7 @@ npm.cmd run dev
 - 认证报告：`docs/verification/p1-acceptance.md`
 - 房间报告：`docs/verification/p1-rooms-acceptance.md`
 - UI 验收：`docs/verification/p1-ui-acceptance.md`（功能通过；真实 1280/375 视口建议负责人复核）
+- P2-A 契约层已完成；房间→游戏生命周期提案：`docs/decisions/p2-room-game-lifecycle.md`（待确认）
 
 Session 策略采用方案 A（Better Auth 默认存储 + 7 天 + 权限/备份/撤销补偿）；P4 部署前必须完成 HTTPS/Secure/TOTP/备份加密验证。
 

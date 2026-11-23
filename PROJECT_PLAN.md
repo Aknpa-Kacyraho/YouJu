@@ -1,6 +1,6 @@
 # 游局（YouJu）项目计划
 
-> 状态：已确认（2026-11-23）；P1 认证 + 房间 + UI 功能验收完成，等待 P2 批准
+> 状态：P2-A 契约层已完成；等待房间→游戏生命周期确认
 > 日期：2026-11-23
 > 负责人：项目负责人（产品/运营/最终决策）
 > 实现：AI 开发工程师
@@ -301,6 +301,9 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 > **P1 房间子阶段完成（2026-11-23）**：报告见 `docs/verification/p1-rooms-acceptance.md`。房间状态仅 `LOBBY/CLOSED`，未进入 P2，未实现游戏玩法。UI 功能验收见 `docs/verification/p1-ui-acceptance.md`；桌面 1280/真实手机 375 视口建议负责人复核。
 
 ### P2 游戏引擎、SSE 与示例快速游戏（约 4～6 天）
+
+> **P2 分两段**：P2-A 引擎基础设施（契约、注册表、持久化、Action、投影、事件、房间关联）；P2-B 示例游戏。不要同时设计引擎和完整游戏。
+> **当前状态**：P2-A 纯契约层已完成（`src/games/contract.ts`、`shared/rng.ts`、`registry.ts`，52 项测试通过）；房间→游戏状态机提案见 `docs/decisions/p2-room-game-lifecycle.md`，等待确认后再改数据库/房间 API。
 
 **任务**
 
@@ -708,5 +711,6 @@ P0 已通过（2026-11-23）。实际结果：
 | `docs/verification/p1-acceptance.md` | P1 正式认证验收报告 |
 | `docs/verification/p1-rooms-acceptance.md` | P1 房间子阶段验收报告 |
 | `docs/verification/p1-ui-acceptance.md` | P1 UI 人工验收记录 |
+| `docs/decisions/p2-room-game-lifecycle.md` | P2-A 房间→游戏生命周期提案 |
 | `docs/ops.md` | 部署、备份、恢复手册（P4 完善） |
 | `docs/decisions/` | 架构决策记录（ADR） |

@@ -1,0 +1,198 @@
+import type { z } from "zod";
+import type { JsonObject } from "./shared/json";
+
+export type GameMode = "quick" | "persistent";
+
+export interface GameMeta {
+  /** 稳定标识，例如 "demo-quick"；上线后不得更改。 */
+  id: string;
+  name: string;
+  description: string;
+  modes: readonly GameMode[];
+  players: {
+    min: number;
+    max: number;
+  };
+  estimatedMinutes?: number;
+  tags: readonly string[];
+}
+
+export interface PlayerRef {
+  userId: string;
+  seat: number;
+  displayName: string;
+}
+
+export interface CreateGameInput {
+  mode: GameMode;
+  players: readonly PlayerRef[];
+  config: unknown;
+  seed: string;
+  now: number;
+}
+
+export interface GameContext {
+  /** 平台注入的服务器时间（epoch ms）；游戏内禁止读取系统时间。 */
+  now: number;
+}
+
+export interface Viewer {
+  kind: "player";
+  userId: string;
+  seat: number;
+}
+
+export interface GameAction {
+  actionId: string;
+  type: string;
+  payload: JsonObject;
+}
+
+export interface Submission {
+  userId: string;
+  seat: number;
+  payload: JsonObject;
+  submittedAt: number;
+}
+
+export interface SettleContext extends GameContext {
+  settlementSeed: string;
+  dayNumber: number;
+}
+
+export interface GameRuntimeStatus {
+  phase: string;
+  deadlineAt: number | null;
+  finished: boolean;
+}
+
+export interface GameOutcome {
+  winnerSeats: readonly number[];
+  reason: string;
+  summary: JsonObject;
+}
+
+export type GameEventDraft =
+  | {
+      type: string;
+      visibility: "public";
+      payload: JsonObject;
+    }
+  | {
+      type: string;
+      visibility: "player";
+      audienceUserId: string;
+      payload: JsonObject;
+    };
+
+export interface StateChange<TState> {
+  state: TState;
+  events?: readonly GameEventDraft[];
+  outcome?: GameOutcome;
+}
+
+export interface GameRuleError {
+  code: string;
+  message: string;
+  details?: JsonObject;
+}
+
+export type GameResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: GameRuleError };
+
+export interface GameDefinition<TState, TView> {
+  meta: GameMeta;
+  /** 状态 schema 版本；结构变更必须递增并提供 migrateState。 */
+  stateVersion: number;
+  configSchema: z.ZodType<unknown>;
+  parseState(input: unknown): TState;
+  create(input: CreateGameInput): TState;
+
+  /** 快速游戏必须实现。纯函数，无 IO。 */
+  act?(
+    state: TState,
+    action: GameAction,
+    ctx: GameContext,
+  ): GameResult<StateChange<TState>>;
+
+  /** 长期游戏必须实现。必须确定性。 */
+  settle?(
+    state: TState,
+    submissions: readonly Submission[],
+    ctx: SettleContext,
+  ): GameResult<StateChange<TState>>;
+
+  /** 每个观察者单独投影；不得返回完整状态。 */
+  project(state: TState, viewer: Viewer): TView;
+
+  runtimeStatus(state: TState): GameRuntimeStatus;
+
+  /** 可选：阶段截止时间到达；必须幂等。 */
+  onDeadline?(
+    state: TState,
+    ctx: GameContext,
+  ): GameResult<StateChange<TState>>;
+
+  /** 可选：旧状态升级。 */
+  migrateState?(state: unknown, fromVersion: number): TState;
+}
+
+/**
+ * 平台只依赖这个类型擦除视图；具体游戏内部仍由 GameDefinition 保持强类型。
+ */
+export interface AnyGameDefinition {
+  meta: GameMeta;
+  stateVersion: number;
+  configSchema: z.ZodType<unknown>;
+  parseState(input: unknown): unknown;
+  create(input: CreateGameInput): unknown;
+  act?(
+    state: unknown,
+    action: GameAction,
+    ctx: GameContext,
+  ): GameResult<StateChange<unknown>>;
+  settle?(
+    state: unknown,
+    submissions: readonly Submission[],
+    ctx: SettleContext,
+  ): GameResult<StateChange<unknown>>;
+  project(state: unknown, viewer: Viewer): unknown;
+  runtimeStatus(state: unknown): GameRuntimeStatus;
+  onDeadline?(
+    state: unknown,
+    ctx: GameContext,
+  ): GameResult<StateChange<unknown>>;
+  migrateState?(state: unknown, fromVersion: number): unknown;
+}
+
+export function defineGame<TState, TView>(
+  definition: GameDefinition<TState, TView>,
+): AnyGameDefinition {
+  const { meta } = definition;
+
+  if (!meta.id.trim() || !meta.name.trim()) {
+    throw new Error("Game meta requires id and name");
+  }
+  if (meta.modes.length === 0) {
+    throw new Error(`Game ${meta.id} requires at least one mode`);
+  }
+  if (meta.players.min < 1 || meta.players.max < meta.players.min) {
+    throw new Error(`Game ${meta.id} has invalid player range`);
+  }
+  if (!Number.isInteger(definition.stateVersion) || definition.stateVersion < 1) {
+    throw new Error(`Game ${meta.id} stateVersion must be a positive integer`);
+  }
+  if (meta.modes.includes("quick") && typeof definition.act !== "function") {
+    throw new Error(`Quick game ${meta.id} must implement act`);
+  }
+  if (
+    meta.modes.includes("persistent") &&
+    typeof definition.settle !== "function"
+  ) {
+    throw new Error(`Persistent game ${meta.id} must implement settle`);
+  }
+
+  // 泛型擦除只发生在平台契约边界，具体游戏仍通过 GameDefinition 保持类型安全。
+  return definition as unknown as AnyGameDefinition;
+}
