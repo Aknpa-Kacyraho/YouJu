@@ -1,0 +1,187 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+
+interface RoomResponse {
+  ok: boolean;
+  data?: { room: { code: string } };
+  error?: { message?: string };
+  message?: string;
+}
+
+export function RoomForms({ displayName }: { displayName: string }) {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [maxPlayers, setMaxPlayers] = useState(8);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<"create" | "join" | null>(null);
+
+  async function readError(response: Response): Promise<string> {
+    const payload = (await response.json().catch(() => null)) as RoomResponse | null;
+    return payload?.error?.message ?? payload?.message ?? "操作失败，请重试";
+  }
+
+  async function create(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setPending("create");
+    try {
+      const response = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, maxPlayers }),
+      });
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      const payload = (await response.json()) as RoomResponse;
+      const roomCode = payload.data?.room.code;
+      if (!roomCode) {
+        setError("房间创建响应不完整");
+        return;
+      }
+      router.push(`/rooms/${roomCode}`);
+    } catch {
+      setError("网络异常，请稍后重试");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function join(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setPending("join");
+    try {
+      const response = await fetch(
+        `/api/rooms/${encodeURIComponent(code.trim())}/join`,
+        { method: "POST" },
+      );
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      const payload = (await response.json()) as RoomResponse;
+      const roomCode = payload.data?.room.code;
+      if (!roomCode) {
+        setError("加入房间响应不完整");
+        return;
+      }
+      router.push(`/rooms/${roomCode}`);
+    } catch {
+      setError("网络异常，请稍后重试");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function logout() {
+    await fetch("/api/auth/sign-out", { method: "POST" });
+    router.push("/enter");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
+        <div>
+          <p className="text-sm text-ink-muted">当前身份</p>
+          <p className="mt-1 font-medium text-ink">{displayName}</p>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <Link href="/" className="text-ink-muted hover:text-brand">
+            返回首页
+          </Link>
+          <button
+            type="button"
+            onClick={logout}
+            className="min-h-10 rounded-full border border-line px-4 text-ink-muted transition-colors hover:border-brand/30 hover:text-brand"
+          >
+            登出
+          </button>
+        </div>
+      </div>
+
+      {error ? (
+        <p className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-line bg-surface p-6">
+          <p className="text-xs tracking-[0.24em] text-brand">CREATE</p>
+          <h2 className="mt-3 font-display text-2xl text-ink">创建房间</h2>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">
+            房间创建后生成邀请码，把码发给朋友即可加入。
+          </p>
+          <form onSubmit={create} className="mt-6 space-y-4">
+            <label className="block">
+              <span className="text-sm text-ink-muted">房间名称</span>
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                minLength={2}
+                maxLength={30}
+                required
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+                placeholder="例如：今晚的密令局"
+              />
+            </label>
+            <label className="block">
+              <span className="text-sm text-ink-muted">人数上限</span>
+              <input
+                value={maxPlayers}
+                onChange={(event) => setMaxPlayers(Number(event.target.value))}
+                type="number"
+                min={2}
+                max={20}
+                required
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={pending !== null}
+              className="min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-medium text-canvas transition-opacity disabled:opacity-60"
+            >
+              {pending === "create" ? "创建中…" : "创建房间"}
+            </button>
+          </form>
+        </section>
+
+        <section className="rounded-2xl border border-line bg-surface p-6">
+          <p className="text-xs tracking-[0.24em] text-islands">JOIN</p>
+          <h2 className="mt-3 font-display text-2xl text-ink">加入房间</h2>
+          <p className="mt-2 text-sm leading-6 text-ink-muted">
+            输入房主分享的邀请码。游客也可以加入。
+          </p>
+          <form onSubmit={join} className="mt-6 space-y-4">
+            <label className="block">
+              <span className="text-sm text-ink-muted">房间邀请码</span>
+              <input
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+                maxLength={16}
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono uppercase tracking-[0.2em] text-ink outline-none focus:border-brand"
+                placeholder="XXXX-XXXX"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={pending !== null}
+              className="min-h-11 w-full rounded-xl border border-islands/40 bg-islands/10 px-4 text-sm font-medium text-islands transition-colors hover:bg-islands/15 disabled:opacity-60"
+            >
+              {pending === "join" ? "加入中…" : "加入房间"}
+            </button>
+          </form>
+        </section>
+      </div>
+    </div>
+  );
+}

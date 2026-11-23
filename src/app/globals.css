@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #0a0e13;
+  --color-surface: #111821;
+  --color-surface-raised: #17212c;
+  --color-line: #243140;
+  --color-ink: #e6edf3;
+  --color-ink-muted: #8b9aab;
+  --color-brand: #c9a46a;
+  --color-cipher: #c2544d;
+  --color-islands: #3fa6a0;
+  --color-danger: #e05b5b;
+  --color-success: #4fae86;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Noto Serif SC", "Songti SC", "SimSun", serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  background-image:
+    radial-gradient(circle at 15% -10%, rgb(201 164 106 / 0.12), transparent 32rem),
+    radial-gradient(circle at 90% 0%, rgb(63 166 160 / 0.08), transparent 28rem);
+  background-attachment: fixed;
+}
+
+::selection {
+  background-color: rgb(201 164 106 / 0.28);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

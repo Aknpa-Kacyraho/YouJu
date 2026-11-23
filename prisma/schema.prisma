@@ -1,0 +1,215 @@
+// Prisma 7 + SQLite：CLI 配置在 prisma7.config.ts，datasource 不写 url。
+// Better Auth 模型由 CLI 生成后人工扩展；重新生成前必须审查 diff，避免覆盖平台字段。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// P0 阶段验证 SQLite Json 字段；P1 之后保留为开发诊断表，
+// 正式迁移时可删除。
+model SystemCheck {
+  id        String   @id @default(cuid())
+  label     String
+  payload   Json
+  createdAt DateTime @default(now())
+}
+
+model User {
+  id            String   @id
+  name          String
+  email         String
+  emailVerified Boolean  @default(false)
+  image         String?
+  isAnonymous   Boolean  @default(false)
+  role          String   @default("PLAYER")
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions            Session[]
+  accounts            Account[]
+  inviteCodes         InviteCode[]       @relation("InviteCreator")
+  inviteRedemptions   InviteRedemption[]
+  auditLogs           AdminAuditLog[]    @relation("AuditActor")
+  hostedRooms         Room[]             @relation("RoomHost")
+  roomMemberships     RoomMember[]
+  chatMessages        ChatMessage[]
+  deletedChatMessages ChatMessage[]      @relation("ChatDeleter")
+
+  @@unique([email])
+  @@index([role])
+  @@index([status])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model InviteCode {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  createdById String
+  createdBy   User      @relation("InviteCreator", fields: [createdById], references: [id])
+  maxUses     Int       @default(1)
+  usedCount   Int       @default(0)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+
+  redemptions InviteRedemption[]
+
+  @@index([expiresAt])
+  @@index([revokedAt])
+}
+
+model InviteRedemption {
+  id         String     @id @default(cuid())
+  inviteId   String
+  invite     InviteCode @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  email      String
+  status     String     @default("PENDING") // PENDING | CONSUMED | RELEASED
+  userId     String?
+  user       User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  expiresAt  DateTime
+  createdAt  DateTime   @default(now())
+  consumedAt DateTime?
+  releasedAt DateTime?
+
+  @@index([inviteId, status])
+  @@index([email])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  actor      User     @relation("AuditActor", fields: [actorId], references: [id])
+  action     String
+  targetType String
+  targetId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+}
+
+// 游客升级幂等/审计记录；匿名用户成功链接后会被删除，因此不建外键。
+model GuestLink {
+  id              String   @id @default(cuid())
+  anonymousUserId String
+  newUserId       String
+  status          String   @default("COMPLETED")
+  detail          Json?
+  createdAt       DateTime @default(now())
+
+  @@unique([anonymousUserId, newUserId])
+  @@index([newUserId])
+}
+
+enum RoomStatus {
+  LOBBY
+  CLOSED
+}
+
+model Room {
+  id         String     @id @default(cuid())
+  code       String     @unique
+  name       String
+  hostId     String
+  host       User       @relation("RoomHost", fields: [hostId], references: [id])
+  status     RoomStatus @default(LOBBY)
+  maxPlayers Int
+  version    Int        @default(0)
+  createdAt  DateTime   @default(now())
+  closedAt   DateTime?
+
+  members  RoomMember[]
+  messages ChatMessage[]
+
+  @@index([status, createdAt])
+  @@index([hostId])
+}
+
+model RoomMember {
+  id       String   @id @default(cuid())
+  roomId   String
+  room     Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  seat     Int
+  joinedAt DateTime @default(now())
+
+  @@unique([roomId, userId])
+  @@unique([roomId, seat])
+  @@index([userId])
+  @@index([roomId, joinedAt])
+}
+
+// 房间文字聊天；管理员删除只做软删除并写 AdminAuditLog。
+model ChatMessage {
+  id          String    @id @default(cuid())
+  roomId      String
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  body        String
+  createdAt   DateTime  @default(now())
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   User?     @relation("ChatDeleter", fields: [deletedById], references: [id])
+
+  @@index([roomId, createdAt])
+}
