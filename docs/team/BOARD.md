@@ -14,6 +14,18 @@
 | T-009 | 个人站首页 Deep Space 视觉升级（仅 `kacyraho.site` 首页） | ui | DONE | 1440/375 无溢出；reduced motion；lint/typecheck/test/build |
 | T-010 | play 入职 + 游局 UI 盘点 | play | DONE | 边界复述；页面/组件/四态/a11y 缺口清单 |
 
+## Studio M2 验收冻结（2026-11-30）
+
+状态：**Implemented & Deployed, Pending Production Acceptance**（`youju:0.1.20` / `ac8f2d5` / tag `youju-0.1.20`）。冻结 M2 功能开发，不开发 M2.1，不重构媒体存储，不为 Agent 浏览器单独开生产权限。
+
+| 阻塞 | 解除条件 |
+| --- | --- |
+| 管理员访问 | 正常管理员会话可用，能打开 `/studio/media` |
+| 上传链路 | 真实上传 JPEG/WebP，媒体列表与公开页读取成功 |
+| 备份恢复 | 含真实媒体的快照生成成功，并用 VPS 外 age identity 在隔离目录恢复验证 |
+
+三项全部完成后，才更新 verification 文档并把 M2 改为 `DONE / Production Accepted`。
+
 ## 待分配：团队与规范
 
 | ID | 任务 | Owner | 状态 | 验收标准 |
