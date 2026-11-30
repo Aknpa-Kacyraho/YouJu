@@ -20,6 +20,7 @@
   background: var(--hub-bg);
   color: var(--hub-ink);
   font-family: var(--hub-font-sans);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .hub-shell *,
@@ -2946,6 +2947,12 @@ a.hub-music-art:focus-visible .hub-music-play {
    shared file or touching YouJu pages.
    ============================================================ */
 
+html:has(.hub-shell) {
+  /* iOS overscroll/repaint must not expose the browser's white canvas. */
+  background-color: #0a0b12;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body:has(.hub-shell) {
   --hub-bg: #0a0b12;
 
@@ -4306,6 +4313,13 @@ a.hub-social-row:focus-visible .hub-social-arrow,
 
   .hub-atmosphere-grain {
     opacity: 0.03;
+  }
+}
+
+@media (pointer: coarse) {
+  /* Full-screen blend layers can flash on iOS WebKit during touch/scroll. */
+  .hub-atmosphere-grain {
+    display: none;
   }
 }
 

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./hub.css";
 import { CursorGlow } from "@/components/hub/cursor-glow";
 import { HubFooter } from "@/components/hub/hub-footer";
@@ -38,6 +38,11 @@ export const metadata: Metadata = {
     description: siteConfig.description,
     images: [SITE_OG_IMAGE],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0b12",
+  colorScheme: "dark",
 };
 
 export default function SiteLayout({

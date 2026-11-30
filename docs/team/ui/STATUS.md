@@ -16,6 +16,7 @@
   - STUDIO-DATA-01：`data/studio/*.json` + `.bak` 每日 03:20 独立 age 快照；manifest/SHA-256/Zod/Store 读取校验；30 daily / 8 weekly；VPS 恢复演练通过；`audit.log` 未纳入。
   - STUDIO-MUSIC-02：删除 Action 改 `useActionState` 结构化错误；未确认删除内联提示 + 拒绝审计，不写文件；隔离 UI E2E 响应 200/无错误页；`youju:0.1.19` 已上线。
   - STUDIO-MEDIA-02（M2）：媒体文件 + media.json 索引；`/studio/api/media` 原始上传、`/media/:id` 公开读取；媒体库 + MediaPicker；引用删除 409；媒体纳入 03:20 备份；隔离 E2E 上传/选择/删除全通过；`youju:0.1.20` 已上线。
+  - T-111：移动端触屏闪烁修复；`-webkit-tap-highlight-color: transparent`、`html` 深色底、mobile 移除全屏 soft-light 颗粒层、site viewport theme-color；0.1.21 已上线，真机待确认。
   - `hero.tsx`：新增全 Hero 环境图 `garden-night.webp`；`OrbitVisual` 替换为 `HeroStage`；H1/tagline/说明/CTA/关注条文案与布局未变。
   - 新增 `hero-stage.tsx`：角色 `m-archivist.webp`（832×1216，97KB，`priority` + `unoptimized`）；T-094 起轨道改为 SVG 两段弧 + 四节点（Projects/Games/Music/Journal，`data-nav` 映射）；法杖星花 → Projects 节点渐变光路；caption `M · 星庭守望者`。
   - 新增 `star-flower.tsx`：四角星花 SVG；section kicker（首页/项目页/详情页/About）与 nav 当前态用 CSS mask 换成星花。

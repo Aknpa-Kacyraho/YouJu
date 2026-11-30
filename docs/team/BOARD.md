@@ -186,6 +186,7 @@
 | T-106 | Music Studio 真实登录态 E2E | 总设计师 | P1 | DONE（隔离 standalone 0.1.18；生产未动） | `t-106-music-studio-e2e.md`；临时 ADMIN + TOTP；密码+TOTP 二次登录；CRUD/排序/推荐/删除拒绝；14 张截图 |
 | STUDIO-MUSIC-02 | 删除拒绝 UX / 结构化 Action 错误 | 总设计师 | P1 | DONE（2026-11-29，生产 0.1.19 healthy） | `studio-music-02.md`；useActionState 内联错误；无确认不写文件 + 拒绝审计；UI E2E 200/无错误页 |
 | STUDIO-MEDIA-02 | M2 统一媒体上传/媒体库 | 总设计师 | P1 | DEPLOYED / PENDING PRODUCTION ACCEPTANCE（0.1.20 healthy） | `studio-media-m2.md`；隔离 E2E 通过；生产管理员真实上传、代理链路、真实媒体恢复待验证 |
+| T-111 | 移动端触屏闪烁修复 | ui | P1 | REVIEW（`youju:0.1.21` healthy；真机待确认） | `mobile-tap-flash.md`；关闭 tap highlight、补 html 深色底、移动端移除全屏 soft-light 颗粒层 |
 | STUDIO-DATA-01 | 文件型内容库备份与恢复 | 总设计师 | P1 | DONE（2026-11-29，VPS cron + 恢复演练） | `studio-data-01.md`；JSON + .bak + data/media 独立 age 加密快照；30 daily / 8 weekly；manifest/hash/schema；Store 读取校验 |
 | P4-1-OPS | VPS SQLite 每日备份 cron 收口 | 总设计师 | P1 | DONE（2026-11-29，03:00 cron + 临时身份恢复） | `p4-1-ops.md`；发现原 crontab 无 `db:backup`；补 tools 容器只读数据卷/无网络/flock；生产密文+临时身份恢复/基础 Smoke 通过；生产 identity 仍离线 |
 

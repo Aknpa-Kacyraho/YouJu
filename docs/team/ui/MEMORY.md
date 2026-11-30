@@ -128,6 +128,12 @@
 - 备份：`media.json` + `data/media/*` 进入同一 03:20 tar.gz；恢复默认媒体目录 `data/media`，可用 `--media-target`/`STUDIO_MEDIA_TARGET_DIR`。
 - 未做缩略图、转码、EXIF 剥离、自动清理孤立文件；生产 0.1.20，但真实管理员上传/代理/真实媒体恢复仍待生产验收。
 
+## 移动端触屏闪烁（T-111）
+
+- 三处高风险：iOS 默认 tap highlight、`html` 透明背景（回弹露白）、fixed 全屏 `mix-blend-mode: soft-light` 颗粒层。
+- 已加 `-webkit-tap-highlight-color: transparent`、`html:has(.hub-shell)` 深色底、coarse pointer 下隐藏 grain；`site/layout` 加 theme-color。
+- Chromium 移动上下文验证通过；0.1.21 已上线，真实 iPhone/Safari 仍待确认。若仍闪，依次测试关 aurora blur、关 nebula 动画、fixed 改 absolute。
+
 ## SEO / 元数据（T-091 Phase A）
 
 - `sitePageMetadata` 是唯一页面元数据入口：title/description/canonical/OG/Twitter 都在这里；新页面必须用它，不要手写 canonical。

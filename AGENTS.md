@@ -105,7 +105,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - 只信任 Caddy 规范化后的 `Host`，不用 `X-Forwarded-Host` 选择入口；`next.config.ts` 的 `skipTrailingSlashRedirect` 必须保留。
 - play 开放前必须完成 ICP 备案、真实备份/独立恢复、P4-3/P4-4 门禁，并逐项授权；生产管理员 TOTP 已绑定。2GB VPS 不在机器上 `npm ci`/`next build`，本地构建后传输。
 - **VPS 上不要运行 `docker compose config` / `--format json`**：会把 `BETTER_AUTH_SECRET`、数据库 URL 等 env 明文输出。查状态用 `docker compose ps`、`docker inspect`、`docker exec`；必须看 env 时先脱敏。
-- 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.20`，回滚 `0.1.19`；备份脚本变更不需要重建 app。
+- 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.21`，回滚 `0.1.20`；备份脚本变更不需要重建 app。
 - Studio E2E 按 `docs/team/E2E-GUIDE.md`：不要向所有者索要生产密码/TOTP，不在生产建临时管理员；隔离库 + 临时 ADMIN + 正常 TOTP 绑定；Server Action 要等 POST 响应，不能只等 URL。
 - 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`，会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。
 - 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认。
