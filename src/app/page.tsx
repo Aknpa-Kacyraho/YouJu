@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Gamepad2, Waves } from "lucide-react";
+import { icp } from "@/content/legal";
 
 export default function Home() {
   return (
@@ -88,6 +89,14 @@ export default function Home() {
           >
             进入房间
           </Link>
+          <a
+            className="inline-flex min-h-11 items-center text-sm text-ink-muted transition-colors hover:text-brand"
+            href={icp.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {icp.number}
+          </a>
         </div>
       </footer>
     </main>

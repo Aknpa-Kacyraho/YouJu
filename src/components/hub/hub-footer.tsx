@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { icp } from "@/content/legal";
 import { siteConfig } from "@/content/site";
 
 export function HubFooter() {
@@ -19,6 +20,14 @@ export function HubFooter() {
         <p className="hub-footer-meta">
           <span>{siteConfig.playLive ? "游局" : "游局 · 准备开放"}</span>
           <span>© {new Date().getFullYear()} Kacyraho</span>
+          <a
+            className="hub-footer-icp"
+            href={icp.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {icp.number}
+          </a>
         </p>
       </div>
     </footer>

@@ -1447,6 +1447,22 @@ a.hub-social-row:hover .hub-social-icon {
   text-align: right;
 }
 
+.hub-footer-icp {
+  color: var(--hub-faint);
+  font-size: 11px;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.hub-footer-icp:hover {
+  color: var(--hub-ink);
+}
+
+.hub-footer-icp:focus-visible {
+  outline: 2px solid var(--hub-accent);
+  outline-offset: 3px;
+}
+
 @media (max-width: 900px) {
   .hub-hero {
     grid-template-columns: 1fr;
