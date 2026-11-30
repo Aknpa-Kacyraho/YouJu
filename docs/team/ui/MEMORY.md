@@ -126,7 +126,7 @@
 - 删除前扫描 Games/Music 引用，被引用返回 409；UI 显示「使用中」。
 - `/studio/media` 媒体库 + `MediaPicker`；Picker 内不能上传，跳转媒体库。
 - 备份：`media.json` + `data/media/*` 进入同一 03:20 tar.gz；恢复默认媒体目录 `data/media`，可用 `--media-target`/`STUDIO_MEDIA_TARGET_DIR`。
-- 未做缩略图、转码、EXIF 剥离、自动清理孤立文件；生产 0.1.20。
+- 未做缩略图、转码、EXIF 剥离、自动清理孤立文件；生产 0.1.20，但真实管理员上传/代理/真实媒体恢复仍待生产验收。
 
 ## SEO / 元数据（T-091 Phase A）
 

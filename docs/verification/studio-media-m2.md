@@ -1,7 +1,7 @@
 # M2：统一媒体上传与媒体库
 
 - 日期：2026-11-29
-- 状态：**DEPLOYED（生产 `youju:0.1.20` healthy）**
+- 状态：**IMPLEMENTED & DEPLOYED（生产 `youju:0.1.20` healthy；Pending Production Acceptance）**
 - 范围：媒体上传、索引、公开读取、媒体库、Games/Music 选择器、内容库备份纳入媒体
 
 ## 1. 设计
@@ -70,6 +70,18 @@
 - 无 migration；Caddy/DNS 不动；03:00/03:20 cron 不受影响。
 - 生产 `/media/<invalid>` 404、`/studio/media` 307、`/studio/api/media` 401、play `/media` 404。
 - 生产首次上传后，下一次 03:20 快照才会包含媒体文件。
+
+## 8. 待生产验收
+
+功能与隔离 E2E 已完成，但以下生产闭环未完成：
+
+- 真实管理员会话进入 `/studio/media`，上传 JPEG/WebP；
+- 经生产反向代理的原始二进制上传链路；
+- Games 或 Music 选择并保存后公开页显示；
+- 首次真实媒体备份的 manifest 文件记录、数量/大小/SHA-256；
+- 使用 VPS 外 age identity 的独立恢复演练，以及恢复后公开 `/media/:id` 读取。
+
+在这些完成前，状态保持 **Implemented & Deployed, Pending Production Acceptance**。
 
 ### 7.1 生产备份确认（2026-11-30）
 

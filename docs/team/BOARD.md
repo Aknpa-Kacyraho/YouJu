@@ -173,7 +173,7 @@
 | T-105 | 音乐纳入 Studio（M1） | 总设计师 | P1 | ACCEPTED（2026-11-29，生产 0.1.18；生产账号待确认） | `t-105-music-studio.md`；music.json/version/id/sortOrder；上移下移；推荐胶囊；坏 JSON 回退；封面上传留 M2 |
 | T-106 | Music Studio 真实登录态 E2E | 总设计师 | P1 | DONE（隔离 standalone 0.1.18；生产未动） | `t-106-music-studio-e2e.md`；临时 ADMIN + TOTP；密码+TOTP 二次登录；CRUD/排序/推荐/删除拒绝；14 张截图 |
 | STUDIO-MUSIC-02 | 删除拒绝 UX / 结构化 Action 错误 | 总设计师 | P1 | DONE（2026-11-29，生产 0.1.19 healthy） | `studio-music-02.md`；useActionState 内联错误；无确认不写文件 + 拒绝审计；UI E2E 200/无错误页 |
-| STUDIO-MEDIA-02 | M2 统一媒体上传/媒体库 | 总设计师 | P1 | DONE（2026-11-29，生产 0.1.20 healthy） | `studio-media-m2.md`；data/media + media.json；/studio/api/media 原始上传；/media/:id；MediaPicker；引用删除 409；媒体纳入备份 |
+| STUDIO-MEDIA-02 | M2 统一媒体上传/媒体库 | 总设计师 | P1 | DEPLOYED / PENDING PRODUCTION ACCEPTANCE（0.1.20 healthy） | `studio-media-m2.md`；隔离 E2E 通过；生产管理员真实上传、代理链路、真实媒体恢复待验证 |
 | STUDIO-DATA-01 | 文件型内容库备份与恢复 | 总设计师 | P1 | DONE（2026-11-29，VPS cron + 恢复演练） | `studio-data-01.md`；JSON + .bak + data/media 独立 age 加密快照；30 daily / 8 weekly；manifest/hash/schema；Store 读取校验 |
 | P4-1-OPS | VPS SQLite 每日备份 cron 收口 | 总设计师 | P1 | DONE（2026-11-29，03:00 cron + 临时身份恢复） | `p4-1-ops.md`；发现原 crontab 无 `db:backup`；补 tools 容器只读数据卷/无网络/flock；生产密文+临时身份恢复/基础 Smoke 通过；生产 identity 仍离线 |
 
@@ -416,3 +416,4 @@
 - 2026-11-29 STUDIO-MUSIC-02：删除 Action 改 `useActionState` 结构化错误；未确认返回 CONFIRMATION_REQUIRED、写拒绝审计、不写文件；损坏 store / 未知 id 也有内联错误；隔离 UI E2E 响应 200、无错误页、公开页仍 10 行、music.json 未创建；4 个单测 + 全量 verify 63/345；`youju:0.1.19` 上线 healthy；六页 200、Studio 307、play 404。
 - 2026-11-29 STUDIO-MEDIA-02（M2）：`data/media/<uuid>.<jpg|png|webp>` + `data/studio/media.json`；`/studio/api/media` 原始二进制上传（5MiB，魔数+尺寸，JPEG/PNG/WebP，禁 SVG/GIF），`/media/:id` 长缓存公开读取，删除被引用返回 409；`/studio/media` 媒体库 + MediaPicker 接入 Games/Music；媒体文件纳入 03:20 快照与恢复；隔离 E2E 上传/选择/公开引用/引用删除 409/未引用删除 200；全量 verify 64/349；`youju:0.1.20` 上线 healthy。
 - 2026-11-30 M2 生产备份确认：同步 `/opt/youju/studio-tools` 媒体备份代码后手动执行 Studio 备份，2173B age 快照，manifest 含 `mediaSourceDir=/app/data/media` 与 `appImage=youju:0.1.20`；当前无媒体，files 仍只有 games.json。
+- 2026-11-30 Git 交付：提交 `ac8f2d5`（M2 媒体库 + 生产硬化快照），私有远端 `Aknpa-Kacyraho/YouJu`，分支 `main`，tag `youju-0.1.20`；`0.1.19` 镜像仍是回滚点。M2 状态改为 Implemented & Deployed, Pending Production Acceptance。

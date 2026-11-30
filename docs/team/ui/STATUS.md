@@ -1,6 +1,6 @@
 # ui 状态
 
-- 当前任务：M2 媒体库已上线（生产 0.1.20）；STUDIO-MUSIC-02/0.1.19、STUDIO-DATA-01、P4-1-OPS 均已完成；T-106 隔离 E2E 已验收，生产账号/代理待确认。
+- 当前任务：M2 媒体库 Implemented & Deployed（生产 0.1.20），Pending Production Acceptance；STUDIO-MUSIC-02/0.1.19、STUDIO-DATA-01、P4-1-OPS 均已完成；T-106 隔离 E2E 已验收，生产账号/代理待确认。
 - 进度：
   - T-095：`music.ts` 换用户歌单 10 首并新增封面（T-099/T-103 后改为 Apple Music 外链，站内 0 iframe/audio）；`games.ts` 新增 4 个游戏，`/games` 卡片 + `/games/[slug]` 详情 + 8 维雷达图；评分留空。
   - T-097：Hero 角色换黑长直 v4（`m-archivist-v4.webp`，832×1248/166KB），光路起点与 mask 调整；生产 0.1.9。

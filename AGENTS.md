@@ -12,7 +12,7 @@
 - 游戏只注册了 2p `coop-station`《共谋》；3p/4p 未实现，等真实 2p 反馈。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
 - 长期游戏的**执行结算、回滚、失败恢复**没有 UI，是刻意边界；`生成预览` 不是结算。新增这些操作需单独审查权限、状态机、审计与不可逆影响。
 - FINISHED 房间只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。
-- 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）与 M2 媒体库（0.1.20）已验收。T-106 只在隔离库 + 临时管理员完成真实登录态 E2E；**生产管理员账号、反向代理/Cookie 域名仍未验证**，不要把隔离结果写成生产登录通过。
+- 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）已验收。M2 媒体库（0.1.20）功能与隔离 E2E 通过，但**生产管理员真实上传、反向代理链路、真实媒体恢复仍未验证**；状态是 Pending Production Acceptance，不要把 64/349 写成生产闭环。T-106 同样只完成隔离 E2E。
 - 未确认的音乐删除会由服务端拒绝；0.1.19 起通过 `useActionState` 在编辑页内联提示，不再 500。服务端确认检查必须保留，不要只依赖 checkbox。
 - `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-29 生产快照只有 `games.json`（尚未上传媒体），`audit.log` 不在快照，异地未配置；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
 - P4-1 SQLite `db:backup` cron 已于 2026-11-29 安装（03:00，flock + tools 容器只读数据卷）；手动备份和临时身份恢复/基础 Smoke 已通过。生产 age identity 仍不在 VPS，完整恢复仍需离线演练。
