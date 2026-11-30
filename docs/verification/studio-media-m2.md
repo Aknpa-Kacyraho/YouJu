@@ -83,6 +83,13 @@
 
 在这些完成前，状态保持 **Implemented & Deployed, Pending Production Acceptance**。
 
+### 8.1 2026-11-30 尝试生产验收
+
+- Agent 浏览器访问 `https://kacyraho.site/studio/media` 返回 `net::ERR_CONNECTION_CLOSED`；同一时间 VPS 本机 `curl` 生产页面正常，判断为当前机器到站点的网络路径问题，不是应用故障。
+- 生产 Studio 没有可用的管理员会话，无法在不索要凭证的前提下执行真实上传。
+- 因此“真实管理员上传 → 真实媒体备份 → 真实恢复”没有执行；未把隔离 E2E 当成生产验收。
+- 已在 VPS 手动执行一次不含媒体的 Studio 备份，确认 `mediaSourceDir` 写入 manifest；媒体真实备份仍待首次上传。
+
 ### 7.1 生产备份确认（2026-11-30）
 
 同步媒体备份代码后手动执行 `/opt/youju/studio-backup.sh`：

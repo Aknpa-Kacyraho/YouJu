@@ -417,3 +417,4 @@
 - 2026-11-29 STUDIO-MEDIA-02（M2）：`data/media/<uuid>.<jpg|png|webp>` + `data/studio/media.json`；`/studio/api/media` 原始二进制上传（5MiB，魔数+尺寸，JPEG/PNG/WebP，禁 SVG/GIF），`/media/:id` 长缓存公开读取，删除被引用返回 409；`/studio/media` 媒体库 + MediaPicker 接入 Games/Music；媒体文件纳入 03:20 快照与恢复；隔离 E2E 上传/选择/公开引用/引用删除 409/未引用删除 200；全量 verify 64/349；`youju:0.1.20` 上线 healthy。
 - 2026-11-30 M2 生产备份确认：同步 `/opt/youju/studio-tools` 媒体备份代码后手动执行 Studio 备份，2173B age 快照，manifest 含 `mediaSourceDir=/app/data/media` 与 `appImage=youju:0.1.20`；当前无媒体，files 仍只有 games.json。
 - 2026-11-30 Git 交付：提交 `ac8f2d5`（M2 媒体库 + 生产硬化快照），私有远端 `Aknpa-Kacyraho/YouJu`，分支 `main`，tag `youju-0.1.20`；`0.1.19` 镜像仍是回滚点。M2 状态改为 Implemented & Deployed, Pending Production Acceptance。
+- 2026-11-30 M2 生产验收尝试：Agent 浏览器访问生产返回 `ERR_CONNECTION_CLOSED`，VPS 本机 curl 正常；生产 Studio 无可用管理员会话，未执行真实上传/媒体备份/恢复，状态保持 Pending Production Acceptance。
