@@ -3,7 +3,7 @@
 > 冲突优先级：**安全与数据完整性 > 本文件 > `ARCHITECTURE.md` > 其他文档**。发现冲突先报告，不自行取舍。
 > 默认中文交流、写文档和提交说明。任务真相与冻结状态以 `docs/team/BOARD.md`、`PROJECT_PLAN.md` 为准；`README.md` 的阶段状态段是历史快照。
 
-## 0. 当前硬边界（2026-11-29）
+## 0. 当前硬边界（2026-11-30）
 
 - `play.kacyraho.site` 仍全路径 404：ICP 备案审核中。**不得用隧道、镜像、临时 DNS/白名单绕过备案开放 play**；任何开放动作需逐项授权。
 - 未明确授权：不连接/修改 VPS、不部署、不执行生产 migration、不改 Caddy/DNS、不 commit/push、不删除数据或备份。
@@ -12,9 +12,10 @@
 - 游戏只注册了 2p `coop-station`《共谋》；3p/4p 未实现，等真实 2p 反馈。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
 - 长期游戏的**执行结算、回滚、失败恢复**没有 UI，是刻意边界；`生成预览` 不是结算。新增这些操作需单独审查权限、状态机、审计与不可逆影响。
 - FINISHED 房间只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。
-- 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）已验收。M2 媒体库（0.1.20）功能与隔离 E2E 通过，但**生产管理员真实上传、反向代理链路、真实媒体恢复仍未验证**；状态是 Pending Production Acceptance，不要把 64/349 写成生产闭环。T-106 同样只完成隔离 E2E。
+- 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）已验收。M2 媒体库（0.1.20；0.1.21 为移动端修复）功能与隔离 E2E 通过，但**生产管理员真实上传、反向代理链路、真实媒体恢复仍未验证**；状态是 Pending Production Acceptance，不要把 64/349 写成生产闭环。T-106 同样只完成隔离 E2E。
+- **Studio M2 验收冻结**：不开发 M2.1、不重构媒体存储；只有真实管理员上传、首次含媒体备份、VPS 外 age identity 恢复演练都完成后，才允许把 M2 标为 `DONE / Production Accepted`。
 - 未确认的音乐删除会由服务端拒绝；0.1.19 起通过 `useActionState` 在编辑页内联提示，不再 500。服务端确认检查必须保留，不要只依赖 checkbox。
-- `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-29 生产快照只有 `games.json`（尚未上传媒体），`audit.log` 不在快照，异地未配置；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
+- `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-30 生产快照只有 `games.json`（尚未上传媒体；已验证 manifest 含 `mediaSourceDir=/app/data/media`），`audit.log` 不在快照，异地未配置；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
 - P4-1 SQLite `db:backup` cron 已于 2026-11-29 安装（03:00，flock + tools 容器只读数据卷）；手动备份和临时身份恢复/基础 Smoke 已通过。生产 age identity 仍不在 VPS，完整恢复仍需离线演练。
 
 ## 1. 命令与环境
@@ -30,7 +31,7 @@ npm.cmd run test -- tests/integration/foo.test.ts -t "case name"
 npm.cmd run test:coverage
 npm.cmd run build           # prisma generate + next build + standalone 静态文件
 npm.cmd start               # 运行 standalone（scripts/start-standalone.mjs）
-npm.cmd run studio:backup   # data/studio JSON + .bak 快照
+npm.cmd run studio:backup   # data/studio JSON + data/media 快照
 npm.cmd run studio:restore -- --snapshot <archive> --target <dir>
 npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 ```
@@ -53,6 +54,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - `src/platform/**`：auth、db、rooms、engine、persistent、realtime、rate-limit、audit；业务 DB 访问应留在这里。旧路由直接 import `prisma`，新代码不要模仿。
 - `src/games/**`：纯游戏契约、注册表与实现；不得依赖 Next/React/Prisma/platform/app。ESLint 对 `definition.ts`、`rules/**`、`projection.ts` 强制边界与禁用 `Math.random()`/`Date.now()`。
 - `src/app/site/**`：个人站只读页面；不得 import `@/platform/*`、`@prisma/*`，不接数据库/Cookie/游局认证。ESLint 暂未对 site 强制该边界，仍必须遵守。
+- `src/app/studio/**`：根域 Studio 页面与 Route Handler；媒体上传在 `/studio/api/media`，必须保持 `requireStudioAdmin` + 同源校验，不要改成公开或 Server Action。
 - `src/proxy.ts`：Host 路由（Next 16 用 `proxy.ts`，不是 `middleware.ts`）；`src/lib/host-routing.ts` 是纯规则。
 - `src/platform/db/client.ts` 用 `@prisma/adapter-better-sqlite3`；`prisma7.config.ts` 读取 `DATABASE_URL`。
 - `deploy/`、`Caddyfile`、`docker-compose.yml`：生产部署；修改前读 `deploy/README.md` 与 `docs/decisions/p4-hub-routing.md`。
@@ -76,6 +78,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - SSE：`runtime = "nodejs"`、`dynamic = "force-dynamic"`、`X-Accel-Buffering: no`、`no-store`；只发信号/版本，不发状态或秘密；连接必须跟随权限撤销。
 - 前端默认 Server Component；需要状态/事件/浏览器 API 才 `"use client"`；不在客户端做规则判断；可执行操作以服务端返回为准；不做乐观状态变更。
 - UI：加载/空/错误/离线四态；键盘可操作；独立控件 ≥44px；375px 可完整操作；颜色不是唯一信息载体；尊重 `prefers-reduced-motion`；用 `@theme` token。
+- 移动端：`html:has(.hub-shell)` 必须是深色底；不要移除 `.hub-shell` 的 tap-highlight 关闭和 coarse 指针下隐藏 `.hub-atmosphere-grain`。T-111 只是缓解，真实 iPhone/Safari 仍待确认。
 - 错误用 `AppError` / `GameRuleError` 与稳定错误码；预期玩家错误用 4xx/返回值；未预期错误记服务端日志，客户端只看通用信息。
 - 日志用 `src/lib/logger.ts` + requestId；禁止记录密码/哈希、session token、Cookie、完整 state、动作 payload、聊天正文、邮箱明文、IP 原文。
 - 新接口必须复用 `platform/rate-limit`；管理端点全部限流；登录/注册/房间加入/动作/聊天/SSE 都要有上限与退避提示。
@@ -106,6 +109,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - play 开放前必须完成 ICP 备案、真实备份/独立恢复、P4-3/P4-4 门禁，并逐项授权；生产管理员 TOTP 已绑定。2GB VPS 不在机器上 `npm ci`/`next build`，本地构建后传输。
 - **VPS 上不要运行 `docker compose config` / `--format json`**：会把 `BETTER_AUTH_SECRET`、数据库 URL 等 env 明文输出。查状态用 `docker compose ps`、`docker inspect`、`docker exec`；必须看 env 时先脱敏。
 - 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.21`，回滚 `0.1.20`；备份脚本变更不需要重建 app。
+- **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，且 tag 指向实际部署的代码提交；回滚镜像也保留对应 tag。远端是私有 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
 - Studio E2E 按 `docs/team/E2E-GUIDE.md`：不要向所有者索要生产密码/TOTP，不在生产建临时管理员；隔离库 + 临时 ADMIN + 正常 TOTP 绑定；Server Action 要等 POST 响应，不能只等 URL。
 - 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`，会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。
 - 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认。
