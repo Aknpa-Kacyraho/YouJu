@@ -1,0 +1,36 @@
+# rules 状态
+
+- 当前任务：T-072《共谋》2p Web 领域层（已完成，2026-11-28）。
+- 结果：
+  - 新增 `src/games/coop-station/**`：11 类线索生成/唯一性、6×6 棋盘、2p 8 回合/3 目标/3 模块、故障、结算、投影；注册 `coop-station`。
+  - 新增 `tests/unit/coop-station.test.ts` 9/9、`tests/integration/coop-station-engine.test.ts` 2/2；120 seeds 确定性/唯一性/非独解；全量 `npm.cmd run verify` 56 文件/308 项通过。
+  - 真实双人 Web 验收通过（私有线索隔离、SSE、UI 标记/跳过、压力失败、结算）；证据 `docs/verification/t-072-073-coop-web-acceptance.md`。
+- 边界：只实现 2p；3p/4p 未实现；T-074 安全专项已完成（`t-074-coop-multiplayer-security.md`，4/4）；T-075 上线前置仍受 P4-1 阻塞；未部署/连 VPS/commit。
+- 上一任务：T-068《共谋》4p 重新设计（已验收，保留下方记录）。
+- 进度：
+  - 已读 `docs/rules/coop.md`、`docs/verification/coop-simulation.md`、`scripts/coop-sim.mjs`、`docs/decisions/new-game-concepts.md`，确认旧 4p 3 模块共享授权导致一个座位平均 0 次安装（纯支持位），用户已拒绝。
+  - 新增 `docs/rules/coop-4p.md`：4p 独立变体。推荐 A：4 模块 O2/PWR/ESC/COM、4 个目标区、4 人每人独占 1 个模块、每人 2 条线索（至少 1 条关于自己模块）、4 个目标；6 回合为首发候选，8 回合为宽松。B 角色化信息变体也记录并判定不推荐。
+  - 新增 `docs/verification/coop-4p-simulation.md`：旧 3mod 支持位对照、A 4mod 8/6 回合 500 seeds、B roles 500 seeds、严格角色覆盖小样本、2p/3p 回归、信息/安装/重玩/新手可理解性、局限、playtest 协议（未执行）、结论。
+  - 扩展 `scripts/coop-sim.mjs`：支持 `--variant=4mod|roles|3mod`，模块/区数动态化（3 或 4），新增每座位安装/零安装位局、own-module/role 线索覆盖指标；保持 2p/3p 旧 seed 流，旧结果可复现。
+- 关键结果（500 seeds，除非注明）：
+  - 旧 4p 3mod：安装分布 [0,1,1,1]，100% 局有零安装位，支持位问题确认。
+  - A 4mod（2 条/人，8 回合）：free 100%、reveal 100%、coop-cost 99.8%、conservative 40.6%；安装 [1,1,1,1]，零安装位局 0%（free）；单人独解 0%、留一唯一 4.6%、双人唯一 0.23%、信息重叠 43.1%、own-module 100%。
+  - A 4mod 6 回合：free 100%、conservative 34.4%、coop-cost 79.8%；pass 从 9.0 降到 5.0；推荐 6 回合首发。
+  - B roles（2 条/人）：free 100%、conservative 40.6%；role coverage 84.2%、留一唯一 7.0%、生成尝试 6.35；严格 100% 角色覆盖（3 条/人）留一唯一 58.8%、重叠 113%、生成 15.25，判定不推荐。
+  - 2p/3p 回归：2p 69.7/70.1/30.7/19.5，3p 100/100/98.5/51.1，与 T-064 报告一致；2p 仍是主张力模式。
+  - 4p free 仍 100%，偏容易；6 回合更紧凑，但不宣称 4p 有 2p 的张力。
+- 验证：
+  - `node scripts/coop-sim.mjs --self-test`：通过（含 4mod 生成/唯一/无单人独解/确定性/胜负一致性）。
+  - `node scripts/coop-sim.mjs --seeds=500 --modes=4 --variant=4mod --json`：完成，结果见报告。
+  - `node scripts/coop-sim.mjs --seeds=500 --modes=4 --variant=4mod --rounds=6 --json`：完成。
+  - `node scripts/coop-sim.mjs --seeds=500 --modes=4 --variant=roles --clues=2 --json`：完成。
+  - `node scripts/coop-sim.mjs --seeds=1000 --modes=2 --json` / `--modes=3`：完成，旧结果复现。
+  - `npx.cmd eslint scripts/coop-sim.mjs`：0 problems。
+  - 未跑全量 `npm run verify` / `npm run test` / `npm run build`；未占用 `data/test.db`。
+- 边界：
+  - 未改 2p/3p 默认参数；未改 `src/**`、`prisma/**`、`platform/**`、`tools/coop-prototype/**`；未注册游戏；未写正式 GameDefinition/UI/API；未部署/连 VPS/commit。
+  - 模拟是启发式 bot，不等同真人 playtest；4p playtest 协议未执行。
+- 下一步：等真实 2p 玩家反馈；T-074 已完成；T-075 上线前置（P4-1/生产迁移/反馈入口）待逐项授权；3p/4p 待 2p 反馈后再决定；不硬调胜率。
+- 阻塞：无。
+- BOARD：已由总设计师更新（T-072 DONE、T-074 TODO、T-075 BLOCKED）。
+- 最近更新：2026-11-28

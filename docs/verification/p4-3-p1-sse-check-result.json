@@ -1,0 +1,1 @@
+{"ok":true,"baseUrl":"http://127.0.0.1:3100","checks":{"health":{"status":200},"guestCount":2,"roomCount":2,"connections":{"requested":5,"ready":5},"perUserLimit":{"status":429,"code":"RATE_LIMITED"},"heartbeat":{"seen":true,"timeoutMs":20000},"reconnect":{"status":200,"ready":true},"cleanup":{"closed":true}},"durationMs":15910}

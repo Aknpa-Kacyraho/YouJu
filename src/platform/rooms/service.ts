@@ -19,8 +19,10 @@ export interface RoomView {
   id: string;
   code: string;
   name: string;
-  status: "LOBBY" | "CLOSED";
+  status: "LOBBY" | "IN_GAME" | "FINISHED" | "CLOSED";
   maxPlayers: number;
+  gameType: string | null;
+  gameId: string | null;
   memberCount: number;
   version: number;
   hostId: string | null;
@@ -77,8 +79,10 @@ function mapRoomView(
     id: string;
     code: string;
     name: string;
-    status: "LOBBY" | "CLOSED";
+    status: "LOBBY" | "IN_GAME" | "FINISHED" | "CLOSED";
     maxPlayers: number;
+    gameType: string | null;
+    gameId: string | null;
     version: number;
     hostId: string;
     createdAt: Date;
@@ -101,6 +105,8 @@ function mapRoomView(
     name: room.name,
     status: room.status,
     maxPlayers: room.maxPlayers,
+    gameType: room.gameType,
+    gameId: room.gameId,
     memberCount: room.members.length,
     version: room.version,
     hostId: isMember ? room.hostId : null,
@@ -200,6 +206,12 @@ export async function joinRoom(
         if (room.status === ROOM_STATUS.CLOSED) {
           throw new AppError("ROOM_CLOSED", 409, "房间已关闭");
         }
+        if (room.status === ROOM_STATUS.IN_GAME) {
+          throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能加入");
+        }
+        if (room.status === ROOM_STATUS.FINISHED) {
+          throw new AppError("ROOM_FINISHED", 409, "房间已结束");
+        }
 
         const existing = room.members.find((member) => member.userId === userId);
         if (existing) {
@@ -274,6 +286,12 @@ export async function leaveRoom(
       },
     });
     if (!room) throw new AppError("NOT_FOUND", 404, "房间不存在");
+    if (room.status === ROOM_STATUS.IN_GAME) {
+      throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能离开");
+    }
+    if (room.status === ROOM_STATUS.FINISHED) {
+      throw new AppError("ROOM_FINISHED", 409, "对局已结束，房间只读");
+    }
 
     const member = room.members.find((item) => item.userId === userId);
     if (!member) {
@@ -343,6 +361,9 @@ export async function leaveRoom(
   });
 
   if (result.left) {
+    // 先撤销离开者在本房间的 SSE，再通知仍在房间的成员。
+    roomHub.disconnectUser(code, userId);
+    if (result.closed) roomHub.disconnectRoom(code);
     roomHub.publish(code, {
       type: result.closed ? "room.closed" : "room.updated",
       data: {
@@ -376,6 +397,9 @@ export async function closeRoom(
     if (room.hostId !== userId) {
       throw new AppError("FORBIDDEN", 403, "只有房主可以关闭房间");
     }
+    if (room.status === ROOM_STATUS.IN_GAME) {
+      throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能关闭房间");
+    }
     if (room.status === ROOM_STATUS.CLOSED) {
       return { version: room.version, alreadyClosed: true };
     }
@@ -399,6 +423,8 @@ export async function closeRoom(
       data: { code, version: result.version, status: "CLOSED" },
     });
   }
+  // 关闭事件先让客户端收尾；随后强制清理所有残留 listener。
+  roomHub.disconnectRoom(code);
 
   return getRoomView(code, userId);
 }
@@ -409,7 +435,7 @@ export async function requireRoomMember(
 ): Promise<{
   roomId: string;
   code: string;
-  status: "LOBBY" | "CLOSED";
+  status: "LOBBY" | "IN_GAME" | "FINISHED" | "CLOSED";
   version: number;
 }> {
   const code = normalizeRoomCode(rawCode);
@@ -495,6 +521,9 @@ export async function postMessage(
   const { roomId, code, status } = await requireRoomMember(rawCode, userId);
   if (status === ROOM_STATUS.CLOSED) {
     throw new AppError("ROOM_CLOSED", 409, "房间已关闭");
+  }
+  if (status === ROOM_STATUS.FINISHED) {
+    throw new AppError("ROOM_FINISHED", 409, "对局已结束，房间只读");
   }
 
   const message = await prisma.chatMessage.create({

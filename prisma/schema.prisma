@@ -25,14 +25,16 @@ model User {
   email         String
   emailVerified Boolean  @default(false)
   image         String?
-  isAnonymous   Boolean  @default(false)
-  role          String   @default("PLAYER")
-  status        String   @default("ACTIVE")
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isAnonymous      Boolean  @default(false)
+  role             String   @default("PLAYER")
+  status           String   @default("ACTIVE")
+  twoFactorEnabled Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   sessions            Session[]
   accounts            Account[]
+  twoFactors          TwoFactor[]
   inviteCodes         InviteCode[]       @relation("InviteCreator")
   inviteRedemptions   InviteRedemption[]
   auditLogs           AdminAuditLog[]    @relation("AuditActor")
@@ -40,6 +42,14 @@ model User {
   roomMemberships     RoomMember[]
   chatMessages        ChatMessage[]
   deletedChatMessages ChatMessage[]      @relation("ChatDeleter")
+  createdGames        Game[]             @relation("GameCreator")
+  gamePlayers         GamePlayer[]
+  gameActions         GameAction[]
+  lockedDays          GameDay[]          @relation("DayLocker")
+  pausedDays          GameDay[]          @relation("DayPauser")
+  settledDays         GameDay[]          @relation("DaySettler")
+  gameSnapshots       GameSnapshot[]     @relation("SnapshotCreator")
+  feedback            Feedback[]
 
   @@unique([email])
   @@index([role])
@@ -94,6 +104,22 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+// Better Auth two-factor 插件：TOTP secret 与恢复码均由插件加密后写入。
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
 }
 
 model InviteCode {
@@ -161,6 +187,8 @@ model GuestLink {
 
 enum RoomStatus {
   LOBBY
+  IN_GAME
+  FINISHED
   CLOSED
 }
 
@@ -172,6 +200,9 @@ model Room {
   host       User       @relation("RoomHost", fields: [hostId], references: [id])
   status     RoomStatus @default(LOBBY)
   maxPlayers Int
+  gameType   String?
+  gameId     String?    @unique
+  game       Game?      @relation(fields: [gameId], references: [id])
   version    Int        @default(0)
   createdAt  DateTime   @default(now())
   closedAt   DateTime?
@@ -212,4 +243,204 @@ model ChatMessage {
   deletedBy   User?     @relation("ChatDeleter", fields: [deletedById], references: [id])
 
   @@index([roomId, createdAt])
+}
+
+enum GameMode {
+  QUICK
+  PERSISTENT
+}
+
+enum GameStatus {
+  ACTIVE
+  FINISHED
+}
+
+model Game {
+  id            String     @id @default(cuid())
+  gameType      String
+  mode          GameMode   @default(QUICK)
+  status        GameStatus @default(ACTIVE)
+  state         Json
+  schemaVersion Int        @default(1)
+  revision      Int        @default(0)
+  seed          String
+  config        Json?
+  phase         String?
+  deadlineAt    DateTime?
+  outcome       Json?
+  createdById   String
+  creator       User       @relation("GameCreator", fields: [createdById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  finishedAt    DateTime?
+
+  room        Room?
+  players     GamePlayer[]
+  actions     GameAction[]
+  days        GameDay[]
+  snapshots   GameSnapshot[]
+  submissions Submission[]
+
+  @@index([status, mode])
+  @@index([gameType, status])
+  @@index([deadlineAt])
+}
+
+// 开局时固定参与者/座位/显示名快照；后续 RoomMember 变化不影响对局。
+model GamePlayer {
+  id          String       @id @default(cuid())
+  gameId      String
+  game        Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  seat        Int
+  displayName String
+  isAnonymous Boolean      @default(false)
+  joinedAt    DateTime     @default(now())
+  submissions Submission[]
+
+  @@unique([gameId, userId])
+  @@unique([gameId, seat])
+  @@unique([gameId, id])
+  @@index([userId])
+}
+
+model GameAction {
+  id            String   @id @default(cuid())
+  gameId        String
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  actionId      String
+  seq           Int
+  actorId       String
+  actor         User     @relation(fields: [actorId], references: [id])
+  type          String
+  payload       Json
+  revisionAfter Int
+  createdAt     DateTime @default(now())
+
+  @@unique([gameId, actionId])
+  @@unique([gameId, seq])
+  @@index([gameId, createdAt])
+}
+
+enum DayStatus {
+  OPEN
+  LOCKED
+  SETTLING
+  SETTLED
+  PAUSED
+}
+
+model GameDay {
+  id        String    @id @default(cuid())
+  gameId    String
+  game      Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  dayNumber Int
+  status    DayStatus @default(OPEN)
+
+  opensAt    DateTime?
+  closesAt   DateTime?
+  lockedAt   DateTime?
+  lockedById String?
+  lockedBy   User?     @relation("DayLocker", fields: [lockedById], references: [id])
+
+  pausedFrom        DayStatus?
+  pausedAt          DateTime?
+  pausedById        String?
+  pausedBy          User?      @relation("DayPauser", fields: [pausedById], references: [id])
+  pausedRemainingMs Int?
+
+  settleAttemptId String?   @unique
+  settlementSeed  String?
+  previewHash     String?
+  previewedAt     DateTime?
+  settleStartedAt DateTime?
+  settledAt       DateTime?
+  settledById     String?
+  settledBy       User?     @relation("DaySettler", fields: [settledById], references: [id])
+  settledRevision Int?
+  report          Json?
+  settleError     String?
+  interruptedAt   DateTime?
+  rolledBackAt    DateTime?
+  voidedAt        DateTime?
+
+  createdAt   DateTime     @default(now())
+  submissions Submission[]
+
+  @@unique([gameId, dayNumber])
+  @@unique([gameId, id])
+  @@index([status, closesAt])
+}
+
+model Submission {
+  id           String               @id @default(cuid())
+  gameId       String
+  game         Game                 @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  dayId        String
+  day          GameDay              @relation(fields: [gameId, dayId], references: [gameId, id], onDelete: Cascade)
+  gamePlayerId String
+  gamePlayer   GamePlayer           @relation(fields: [gameId, gamePlayerId], references: [gameId, id])
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  revisions    SubmissionRevision[]
+
+  @@unique([dayId, gamePlayerId])
+  @@index([dayId])
+  @@index([gameId])
+}
+
+model SubmissionRevision {
+  id            String     @id @default(cuid())
+  submissionId  String
+  submission    Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  revision      Int
+  requestId     String
+  payload       Json
+  invalidatedAt DateTime?
+  submittedAt   DateTime   @default(now())
+
+  @@unique([submissionId, revision])
+  @@unique([submissionId, requestId])
+  @@index([submissionId, revision])
+}
+
+model GameSnapshot {
+  id              String     @id @default(cuid())
+  gameId          String
+  game            Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  dayNumber       Int
+  label           String
+  settleAttemptId String
+  gameRevision    Int
+  schemaVersion   Int
+  state           Json
+  status          GameStatus
+  outcome         Json?
+  deadlineAt      DateTime?
+  phase           String?
+  createdById     String
+  createdBy       User       @relation("SnapshotCreator", fields: [createdById], references: [id])
+  createdAt       DateTime   @default(now())
+
+  @@unique([gameId, settleAttemptId])
+  @@index([gameId, dayNumber])
+  @@index([gameId, createdAt])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  body      String
+  gameType  String?
+  gameId    String?
+  roomCode  String?
+  pagePath  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([gameType, createdAt])
 }

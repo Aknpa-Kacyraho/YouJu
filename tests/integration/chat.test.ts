@@ -108,7 +108,7 @@ describe("room chat", () => {
     expect(target).toBeTruthy();
     if (target) {
       const events: string[] = [];
-      const unsubscribe = roomHub.subscribe(room.code, host.id, (event) => {
+      const unsubscribe = roomHub.subscribe(room.code, host.id, "test-session", (event) => {
         events.push(event.type);
       });
       await deleteMessageAsAdmin(admin.id, target.id);

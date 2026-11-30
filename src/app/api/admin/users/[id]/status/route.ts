@@ -1,21 +1,34 @@
-import { apiError, apiOk } from "@/lib/api";
+import { apiError, apiOk, apiRateLimited } from "@/lib/api";
 import { AppError } from "@/lib/errors";
 import { assertSameOrigin } from "@/lib/request";
+import { withApiLogging } from "@/lib/with-api-logging";
 import { requireAdmin } from "@/platform/auth/guards";
 import { userStatusSchema } from "@/platform/auth/schemas";
 import { writeAdminAudit } from "@/platform/audit/log";
 import { prisma } from "@/platform/db/client";
+import { roomHub } from "@/platform/realtime/room-hub";
+import { gameHub } from "@/platform/realtime/game-hub";
+import { consumeRateLimit } from "@/platform/rate-limit/limiter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(
+async function handlePost(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
     assertSameOrigin(request);
     const current = await requireAdmin(request.headers);
+    const limit = consumeRateLimit(
+      `admin:users:status:${current.user.id}`,
+      10,
+      60_000,
+    );
+    if (!limit.allowed) {
+      return apiRateLimited(limit.retryAfterSeconds);
+    }
+
     const { id } = await context.params;
     const body = userStatusSchema.parse(await request.json());
 
@@ -53,8 +66,18 @@ export async function POST(
       );
     });
 
+    if (body.status !== "ACTIVE") {
+      // Session 删除后，同步撤销该用户已建立的全部 SSE 连接。
+      roomHub.disconnectUserEverywhere(id);
+      gameHub.disconnectUserEverywhere(id);
+    }
+
     return apiOk({ userId: id, status: body.status });
   } catch (error) {
     return apiError(error);
   }
 }
+
+export const POST = withApiLogging<{
+  params: Promise<{ id: string }>;
+}>("/api/admin/users/[id]/status", handlePost);

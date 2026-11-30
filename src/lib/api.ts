@@ -1,5 +1,6 @@
 import { ZodError } from "zod";
 import { isAppError } from "./errors";
+import { logger, safeError } from "./logger";
 
 export interface ApiSuccess<T> {
   ok: true;
@@ -13,6 +14,13 @@ export interface ApiFailure {
     message: string;
     details?: unknown;
   };
+}
+
+export interface ApiErrorContext {
+  requestId?: string | null;
+  route?: string;
+  method?: string;
+  durationMs?: number;
 }
 
 export function apiOk<T>(data: T, init?: ResponseInit): Response {
@@ -47,7 +55,10 @@ export function apiRateLimited(
   );
 }
 
-export function apiError(error: unknown): Response {
+export function apiError(
+  error: unknown,
+  context: ApiErrorContext = {},
+): Response {
   if (isAppError(error)) {
     return Response.json(
       {
@@ -98,7 +109,12 @@ export function apiError(error: unknown): Response {
   }
 
   // 未预期错误不把内部细节返回客户端。
-  console.error("unhandled_api_error");
+  logger.error("unhandled_api_error", {
+    ...context,
+    ...safeError(error),
+    status: 500,
+    errorCode: "INTERNAL",
+  });
   return Response.json(
     {
       ok: false,

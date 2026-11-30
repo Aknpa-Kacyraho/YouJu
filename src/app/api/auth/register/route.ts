@@ -1,6 +1,9 @@
 import { auth } from "@/platform/auth/auth";
 import { registerSchema } from "@/platform/auth/schemas";
 import { apiError } from "@/lib/api";
+import { logger, safeError } from "@/lib/logger";
+import { requestIdFromHeaders } from "@/lib/request-id";
+import { withApiLogging } from "@/lib/with-api-logging";
 import {
   consumeInvite,
   releaseExpiredReservations,
@@ -33,7 +36,8 @@ function rateLimitResponse(retryAfterSeconds: number): Response {
   );
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
+  const requestId = requestIdFromHeaders(request.headers);
   let reservationId: string | undefined;
   let reservedEmail: string | undefined;
 
@@ -74,7 +78,13 @@ export async function POST(request: Request) {
 
     if (!signUpResponse.ok) {
       await releaseInvite(reservationId).catch((error) => {
-        console.error("invite_release_failed", error);
+        logger.error("invite_release_failed", {
+          requestId,
+          route: "/api/auth/register",
+          method: "POST",
+          reservationId,
+          ...safeError(error),
+        });
       });
       return signUpResponse;
     }
@@ -88,10 +98,22 @@ export async function POST(request: Request) {
     if (userId) {
       await consumeInvite(reservationId, userId).catch((error) => {
         // 用户已经创建，绝不能释放名额；保留 PENDING 记录供审计/对账。
-        console.error("invite_consume_failed", { reservationId, userId, error });
+        logger.error("invite_consume_failed", {
+          requestId,
+          route: "/api/auth/register",
+          method: "POST",
+          reservationId,
+          userId,
+          ...safeError(error),
+        });
       });
     } else {
-      console.error("signup_succeeded_without_user_id", { reservationId });
+      logger.warn("signup_succeeded_without_user_id", {
+        requestId,
+        route: "/api/auth/register",
+        method: "POST",
+        reservationId,
+      });
     }
 
     return signUpResponse;
@@ -104,18 +126,34 @@ export async function POST(request: Request) {
       if (existing) {
         // 用户可能已在 Better Auth 侧创建成功；不释放名额，按消费处理。
         await consumeInvite(reservationId, existing.id).catch((consumeError) => {
-          console.error("invite_consume_failed_after_exception", {
+          logger.error("invite_consume_failed_after_exception", {
+            requestId,
+            route: "/api/auth/register",
+            method: "POST",
             reservationId,
-            consumeError,
+            userId: existing.id,
+            ...safeError(consumeError),
           });
         });
       } else {
         await releaseInvite(reservationId).catch((releaseError) => {
-          console.error("invite_release_failed", releaseError);
+          logger.error("invite_release_failed", {
+            requestId,
+            route: "/api/auth/register",
+            method: "POST",
+            reservationId,
+            ...safeError(releaseError),
+          });
         });
       }
     }
 
-    return apiError(error);
+    return apiError(error, {
+      requestId,
+      route: "/api/auth/register",
+      method: "POST",
+    });
   }
 }
+
+export const POST = withApiLogging("/api/auth/register", handlePost);

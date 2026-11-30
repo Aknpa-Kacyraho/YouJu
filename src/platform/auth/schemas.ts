@@ -35,6 +35,14 @@ export const userRoleSchema = z.object({
   role: z.enum(["PLAYER", "ADMIN"]),
 });
 
+export const adminUserListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().trim().min(1).max(512).optional(),
+  q: z.string().trim().max(100).optional(),
+  role: z.enum(["PLAYER", "ADMIN"]).optional(),
+  status: z.enum(["ACTIVE", "SUSPENDED"]).optional(),
+});
+
 export const revokeAllSessionsSchema = z.object({
   confirm: z.literal(true),
 });

@@ -1,0 +1,59 @@
+import type { JsonObject } from "@/games/shared/json";
+
+export interface StartGameResult {
+  gameId: string;
+  started: boolean;
+  roomCode: string;
+  roomVersion: number;
+}
+
+export interface RematchGameResult {
+  gameId: string;
+  roomCode: string;
+  roomVersion: number;
+}
+
+export interface GameViewPayload {
+  gameId: string;
+  gameName: string;
+  gameType: string;
+  roomCode: string | null;
+  mode: "QUICK" | "PERSISTENT";
+  status: "ACTIVE" | "FINISHED";
+  revision: number;
+  schemaVersion: number;
+  phase: string;
+  deadlineAt: number | null;
+  finished: boolean;
+  selfSeat: number;
+  players: Array<{
+    seat: number;
+    displayName: string;
+    isAnonymous: boolean;
+  }>;
+  view: unknown;
+  outcome: unknown;
+}
+
+export interface GameAccess {
+  gameId: string;
+  status: "ACTIVE" | "FINISHED";
+  revision: number;
+  finished: boolean;
+  phase: string;
+}
+
+export interface ApplyActionInput {
+  actionId: string;
+  type: string;
+  payload: JsonObject;
+  actorId: string;
+}
+
+export interface GameActionResult {
+  gameId: string;
+  revision: number;
+  status: "ACTIVE" | "FINISHED";
+  finished: boolean;
+  idempotent: boolean;
+}

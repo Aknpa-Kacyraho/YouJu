@@ -73,7 +73,7 @@ describe("game contract", () => {
     const result = definition.act?.(
       { turn: 0 },
       { actionId: "a1", type: "bump", payload: {} },
-      { now: 1 },
+      { now: 1, actor: { userId: "u", seat: 0 } },
     );
     expect(result).toEqual({ ok: true, value: { state: { turn: 1 } } });
   });
@@ -125,7 +125,7 @@ describe("game contract", () => {
       definition.act?.(
         { turn: 1 },
         { actionId: "a2", type: "bump", payload: {} },
-        { now: 10 },
+        { now: 10, actor: { userId: "u", seat: 0 } },
       ),
     ).toEqual({ ok: true, value: { state: { turn: 11 } } });
   });

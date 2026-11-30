@@ -1,0 +1,37 @@
+import Link from "next/link";
+import { CoopStationBoard } from "./coop-station/ui/CoopStationBoard";
+import { DemoQuickBoard } from "./demo-quick/ui/DemoQuickBoard";
+
+function UnsupportedGameBoard({ gameId }: { gameId: string }) {
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
+      <h1 className="text-3xl font-semibold text-ink">该游戏暂无界面</h1>
+      <p className="mt-3 text-[15px] text-ink-muted">
+        对局 {gameId} 已创建，但当前版本没有为它提供可用的游戏界面。
+      </p>
+      <Link
+        href="/rooms"
+        className="mt-8 min-h-11 rounded-full border border-brand/30 bg-brand/10 px-5 text-[15px] leading-[44px] text-brand"
+      >
+        返回房间入口
+      </Link>
+    </main>
+  );
+}
+
+export function GameBoard({
+  gameType,
+  gameId,
+}: {
+  gameType: string;
+  gameId: string;
+}) {
+  switch (gameType) {
+    case "coop-station":
+      return <CoopStationBoard gameId={gameId} />;
+    case "demo-quick":
+      return <DemoQuickBoard gameId={gameId} />;
+    default:
+      return <UnsupportedGameBoard gameId={gameId} />;
+  }
+}

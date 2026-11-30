@@ -9,6 +9,7 @@ import { prisma } from "@/platform/db/client";
 import { POST as logoutAll } from "@/app/api/auth/logout-all/route";
 import { POST as setUserStatus } from "@/app/api/admin/users/[id]/status/route";
 import { createTestUser, resetDatabase } from "../helpers/db";
+import { grantAdminWithTotp } from "../helpers/admin";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -45,6 +46,7 @@ describe("Better Auth integration", () => {
     expect(user.role).toBe("PLAYER");
     expect(user.status).toBe("ACTIVE");
     expect(user.isAnonymous).toBe(false);
+    expect(user.twoFactorEnabled).toBe(false);
 
     const account = await prisma.account.findFirstOrThrow({
       where: { userId: user.id, providerId: "credential" },
@@ -76,6 +78,11 @@ describe("Better Auth integration", () => {
       where: { id: current.user.id },
       data: { role: "ADMIN" },
     });
+    await expect(requireAdmin(headers)).rejects.toMatchObject({
+      code: "TOTP_SETUP_REQUIRED",
+    });
+
+    await grantAdminWithTotp(current.user.id);
     await requireAdmin(headers);
 
     await prisma.user.update({
@@ -176,10 +183,7 @@ describe("Better Auth integration", () => {
       (await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).status,
     ).toBe("ACTIVE");
 
-    await prisma.user.update({
-      where: { id: current.id },
-      data: { role: "ADMIN" },
-    });
+    await grantAdminWithTotp(current.id);
 
     const allowed = await setUserStatus(
       new Request(`http://localhost:3000/api/admin/users/${target.id}/status`, {

@@ -36,6 +36,15 @@ export interface GameContext {
   now: number;
 }
 
+export interface ActionActor {
+  userId: string;
+  seat: number;
+}
+
+export interface ActionContext extends GameContext {
+  actor: ActionActor;
+}
+
 export interface Viewer {
   kind: "player";
   userId: string;
@@ -113,7 +122,7 @@ export interface GameDefinition<TState, TView> {
   act?(
     state: TState,
     action: GameAction,
-    ctx: GameContext,
+    ctx: ActionContext,
   ): GameResult<StateChange<TState>>;
 
   /** 长期游戏必须实现。必须确定性。 */
@@ -150,7 +159,7 @@ export interface AnyGameDefinition {
   act?(
     state: unknown,
     action: GameAction,
-    ctx: GameContext,
+    ctx: ActionContext,
   ): GameResult<StateChange<unknown>>;
   settle?(
     state: unknown,

@@ -1,5 +1,6 @@
 import { apiError, apiOk, apiRateLimited } from "@/lib/api";
 import { assertSameOrigin } from "@/lib/request";
+import { withApiLogging } from "@/lib/with-api-logging";
 import { requireUser } from "@/platform/auth/guards";
 import { consumeRateLimit } from "@/platform/rate-limit/limiter";
 import { getMessages, postMessage } from "@/platform/rooms/service";
@@ -43,7 +44,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function handlePost(
   request: Request,
   context: { params: Promise<{ code: string }> },
 ) {
@@ -69,3 +70,7 @@ export async function POST(
     return apiError(error);
   }
 }
+
+export const POST = withApiLogging<{
+  params: Promise<{ code: string }>;
+}>("/api/rooms/[code]/messages", handlePost);

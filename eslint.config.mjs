@@ -71,6 +71,7 @@ const eslintConfig = defineConfig([
   platformBoundary,
   globalIgnores([
     ".next/**",
+    ".tmp/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

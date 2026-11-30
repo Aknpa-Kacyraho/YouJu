@@ -45,3 +45,43 @@ export function assertSameOrigin(request: Request): void {
     throw new AppError("FORBIDDEN", 403, "请求来源不合法");
   }
 }
+
+/**
+ * Studio lives on the site host, whose origin is SITE_ORIGIN rather than
+ * the play-domain APP_URL used by assertSameOrigin.
+ */
+export function assertStudioSameOrigin(request: Request): void {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    throw new AppError("FORBIDDEN", 403, "请求来源不合法");
+  }
+
+  let originUrl: URL;
+  let requestUrl: URL;
+  try {
+    originUrl = new URL(origin);
+    requestUrl = new URL(request.url);
+  } catch {
+    throw new AppError("FORBIDDEN", 403, "请求来源不合法");
+  }
+
+  const allowed = new Set<string>([requestUrl.origin]);
+  const siteOrigin = process.env["SITE_ORIGIN"]?.replace(/\/+$/, "");
+  if (siteOrigin) {
+    try {
+      allowed.add(new URL(siteOrigin).origin);
+    } catch {
+      // Invalid config is ignored; request origin still applies.
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    allowed.add("http://site.localhost:3000");
+    allowed.add("http://localhost:3000");
+    allowed.add("http://127.0.0.1:3000");
+  }
+
+  if (!allowed.has(originUrl.origin)) {
+    throw new AppError("FORBIDDEN", 403, "请求来源不合法");
+  }
+}

@@ -1,5 +1,7 @@
 export const ROOM_STATUS = {
   LOBBY: "LOBBY",
+  IN_GAME: "IN_GAME",
+  FINISHED: "FINISHED",
   CLOSED: "CLOSED",
 } as const;
 

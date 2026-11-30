@@ -1,0 +1,53 @@
+# 根域 = 个人站；play = 轨道 A 统一关闭；www 永久跳转到根域。
+# 域名通过 compose 的环境变量注入，不在仓库写死生产域名。
+{
+	# 只启用 HTTP/1.1 与 HTTP/2；不发布 UDP 443，避免 HTTP/3 不可达时回退。
+	servers {
+		protocols h1 h2
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+	}
+}
+
+{$YOUJU_DOMAIN} {
+	import security_headers
+
+	# 健康检查只允许容器内部访问，避免公网暴露版本/运行时间。
+	@health path /api/health
+	respond @health 404
+
+	reverse_proxy app:3000 {
+		# SSE 响应带 Content-Type: text/event-stream 且无 Content-Length，
+		# Caddy 会自动立即刷出。不设置 flush_interval -1，以保留客户端断开时
+		# 取消上游请求的行为，避免遗留 SSE 连接占满每用户连接数。
+		# Caddy 默认已传递 X-Forwarded-For/Proto/Host；这里只补 X-Real-IP。
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+{$YOUJU_WWW_DOMAIN} {
+	import security_headers
+	redir https://{$YOUJU_DOMAIN}{uri} permanent
+}
+
+# 轨道 A：play 暂不开放。所有路径统一 404，不反代 app。
+{$YOUJU_PLAY_DOMAIN} {
+	import security_headers
+
+	header {
+		Cache-Control "no-store"
+		X-Robots-Tag "noindex"
+	}
+
+	respond 404
+}

@@ -10,6 +10,7 @@ export interface CurrentUser {
   role: ReturnType<typeof normalizeRole>;
   status: ReturnType<typeof normalizeStatus>;
   isAnonymous: boolean;
+  twoFactorEnabled: boolean;
 }
 
 export interface CurrentSession {
@@ -28,6 +29,7 @@ async function findCurrentUser(userId: string): Promise<CurrentUser | null> {
       role: true,
       status: true,
       isAnonymous: true,
+      twoFactorEnabled: true,
     },
   });
 
@@ -40,6 +42,7 @@ async function findCurrentUser(userId: string): Promise<CurrentUser | null> {
     role: normalizeRole(user.role),
     status: normalizeStatus(user.status),
     isAnonymous: user.isAnonymous,
+    twoFactorEnabled: user.twoFactorEnabled,
   };
 }
 
@@ -81,10 +84,45 @@ export async function requireRegistered(
   return current;
 }
 
-export async function requireAdmin(headers: Headers): Promise<CurrentSession> {
+/**
+ * 管理员身份检查：只要求 ACTIVE + role=ADMIN，允许尚未绑定 TOTP。
+ * 仅用于 /admin/security 首次绑定；不能用于任何管理 API。
+ */
+export async function requireAdminIdentity(
+  headers: Headers,
+): Promise<CurrentSession> {
   const current = await requireUser(headers);
   if (current.user.role !== ROLE.ADMIN) {
     throw new AppError("FORBIDDEN", 403, "没有管理员权限");
   }
+  return current;
+}
+
+/**
+ * 管理 API 检查：除 ACTIVE + role=ADMIN 外，还必须完成 TOTP 绑定。
+ * 同时校验数据库中的 verified twoFactor 行，避免只依赖 twoFactorEnabled 字段。
+ */
+export async function requireAdmin(headers: Headers): Promise<CurrentSession> {
+  const current = await requireAdminIdentity(headers);
+  if (!current.user.twoFactorEnabled) {
+    throw new AppError(
+      "TOTP_SETUP_REQUIRED",
+      403,
+      "管理员必须先绑定 TOTP",
+    );
+  }
+
+  const verified = await prisma.twoFactor.findFirst({
+    where: { userId: current.user.id, verified: true },
+    select: { id: true },
+  });
+  if (!verified) {
+    throw new AppError(
+      "TOTP_SETUP_REQUIRED",
+      403,
+      "管理员必须先绑定 TOTP",
+    );
+  }
+
   return current;
 }

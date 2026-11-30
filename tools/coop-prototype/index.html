@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0d1014" />
+    <meta
+      name="description"
+      content="《共谋》2 人本地可玩原型：同屏传递设备、私有线索、6×6 棋盘、8 回合与故障压力。"
+    />
+    <title>共谋 · 2 人本地原型</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">跳到主要内容</a>
+
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">游局 · 规则试玩</p>
+        <h1>共谋 <span>2 人原型</span></h1>
+      </div>
+      <div class="topbar-meta" id="topbar-meta" aria-label="对局状态"></div>
+    </header>
+
+    <main class="shell" id="main">
+      <div class="banner banner--warn" id="offline-banner" role="status" hidden>
+        离线：本原型不需要网络，可继续游戏。
+      </div>
+      <div
+        class="banner banner--danger"
+        id="error-banner"
+        role="alert"
+        tabindex="-1"
+        hidden
+      ></div>
+      <div class="banner banner--notice" id="notice-banner" role="status" hidden></div>
+
+      <div id="app">
+        <section class="panel loading" aria-live="polite">
+          <h2>正在生成空间站…</h2>
+          <p>本地规则与 seed 正在初始化。</p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <p>
+        本地原型 · 不连接房间 / API / 正式引擎 · <span id="footer-seed"></span>
+      </p>
+      <details>
+        <summary>规则速览与边界</summary>
+        <div class="rules-brief">
+          <p>
+            2 人合作、8 回合、3 个 2×2 目标区。每回合先免费公开 1 条私有线索，再由每人执行 1 个棋盘行动。
+          </p>
+          <p>
+            目标：3 个区的模块、格子、朝向全部正确。压力达到 3 立即失败；第 2/4/6 回合末触发故障。
+          </p>
+          <p>安装授权 2/1 拆分，只限制从货舱安装；旋转、迁移、交换不受限。</p>
+          <p>
+            本原型同屏传递设备，不联网；刷新会以 URL 中的 seed 重开，进度不保存。
+          </p>
+        </div>
+      </details>
+      <div class="footer-actions">
+        <button type="button" data-action="restart-same-seed">同 seed 重开</button>
+        <button type="button" data-action="new-seed">换新 seed</button>
+      </div>
+    </footer>
+
+    <noscript>
+      <p class="noscript">本原型需要 JavaScript 才能运行。</p>
+    </noscript>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

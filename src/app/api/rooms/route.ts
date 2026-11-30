@@ -1,5 +1,6 @@
 import { apiError, apiOk, apiRateLimited } from "@/lib/api";
 import { assertSameOrigin } from "@/lib/request";
+import { withApiLogging } from "@/lib/with-api-logging";
 import { requireUser } from "@/platform/auth/guards";
 import { consumeRateLimit, getClientIp } from "@/platform/rate-limit/limiter";
 import { createRoom } from "@/platform/rooms/service";
@@ -8,7 +9,7 @@ import { createRoomSchema } from "@/platform/rooms/schemas";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   try {
     assertSameOrigin(request);
     const current = await requireUser(request.headers);
@@ -35,3 +36,5 @@ export async function POST(request: Request) {
     return apiError(error);
   }
 }
+
+export const POST = withApiLogging("/api/rooms", handlePost);

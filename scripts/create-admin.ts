@@ -52,7 +52,7 @@ async function main(): Promise<void> {
         action: user.role === "ADMIN" ? "ADMIN_ROLE_ENSURED" : "ADMIN_BOOTSTRAPPED",
         targetType: "User",
         targetId: user.id,
-        detail: { email: user.email },
+        detail: null,
       },
       tx,
     );
@@ -61,6 +61,9 @@ async function main(): Promise<void> {
   });
 
   console.log(`admin ready: ${updated.email} (${updated.id})`);
+  console.log(
+    "next: sign in and bind TOTP at /admin/security before using admin APIs.",
+  );
 }
 
 main()

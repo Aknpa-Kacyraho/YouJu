@@ -496,6 +496,8 @@ export interface BaseGameView {
 
 `revision`、`connected` 由平台在返回前合并，游戏模块不需要知道连接状态。`availableActions` 是 UI 提示，服务端仍独立校验。
 
+> **实现状态（2026-11-26）**：`availableActions` 尚未在 `demo-quick` 投影中实现；UI 临时用 `turnSeat + pendingCard` 推导。正式字段在正式游戏接入前补齐。见 `docs/decisions/p4-available-actions.md`。
+
 ### 5.3 注册表
 
 ```ts
@@ -572,6 +574,8 @@ POST /api/games/:gameId/actions
 **事务边界**：SQLite 写事务串行化；动作计算必须毫秒级。禁止在事务内发送 SSE、写文件、调用网络。
 
 ### 5.7 长期游戏状态机与结算流水线
+
+> P3 详细设计提案：`docs/decisions/p3-persistent-game-design.md`（待审查；本节的长期游戏模型为设计目标，尚未实现）。
 
 **状态机（GameDay）**
 
@@ -683,20 +687,49 @@ SETTLED ──rollback──► LOCKED
   - `onDeadline` 必须幂等。
 - 第一阶段不实现“按现实时间自动结算长期游戏”。
 
-### 5.9 房间状态机（Lobby）
+### 5.9 房间生命周期（Lobby，P2-A 更新）
 
 ```
-创建 ──► LOBBY ──房主关闭 / 房主离开且无人──► CLOSED
+LOBBY ──start──► IN_GAME ──game finished──► FINISHED ──close──► CLOSED
+   │                                          │
+   └────close────────────────────────────────► CLOSED
+                                              │
+                                              └──host rematch──► IN_GAME（新 Game）
 ```
 
-- 第一版只有 `LOBBY` 和 `CLOSED`；不提前增加 `IN_GAME/FINISHED`，P2 需要时再设计。
-- `LOBBY`：可加入、离开、聊天、房主关闭。
-- `CLOSED`：拒绝加入、聊天、关闭、房主管理等写操作；成员可读取历史（只读）。
-- 房主离开：按 `joinedAt ASC, id ASC` 选择最早加入且仍有效的成员转移；没有成员则关闭房间。
-- 关闭房间不删除成员和聊天记录；`closedAt` 记录时间，`version` 递增。
-- 所有房主判断从数据库 `Room.hostId` 读取，绝不信任客户端。
-- 房间码：8 位 Crockford Base32，唯一约束；创建冲突时重试。
-- 加入并发：事务内选最小空座位 + 唯一约束兜底；失败重试一次。
+- `RoomStatus` 为 `LOBBY | IN_GAME | FINISHED | CLOSED`。
+- `LOBBY`：可加入、离开、聊天、房主关闭、房主开局。
+- `IN_GAME`：禁止加入/离开/再次开局/关闭；保留房间聊天；成员可读。
+- `FINISHED`：默认只读；禁止加入/离开/start/发送聊天；房主可以关闭，或通过 `POST /api/rooms/:code/rematch` 开新局（2026-11-27 增补；复用当前成员/座位，旧 Game 保留，Room 指向新 Game）。
+- `CLOSED`：P1 行为保持；成员可只读历史，禁止加入/聊天。
+- 房主离开：仅 `LOBBY` 按 `joinedAt ASC, id ASC` 转移；`IN_GAME/FINISHED` 不允许离开。
+- 关闭房间不删除成员或聊天；`closedAt` 记录时间，`version` 递增。
+- 开局/结束/rematch 必须由服务端事务完成；房间只保存 `gameId/gameType`，不保存游戏状态。
+- rematch 无 schema 变更；旧 Game 保留但失去 Room 反向关系，旧局 URL 仍可访问，`roomCode=null` 时 UI 返回大厅；不做旧局历史列表。
+- 8 位 Crockford Base32 房间码，唯一约束 + 冲突重试；不信任客户端 hostId。
+
+### 5.10 P2-A 游戏引擎实现状态（2026-11-23）
+
+- 契约：`src/games/contract.ts`；`defineGame` 校验 quick→act、persistent→settle。
+- 注册表：`src/games/registry.ts`；平台通过 `gameType` 查找，不写游戏分支。
+- 确定性 RNG：`src/games/shared/rng.ts`；状态内 counter，禁止 `Math.random()`。
+- 持久化：`Game / GamePlayer / GameAction`（迁移 `20261123131755_p2a_engine`）。
+- 开局：`POST /api/rooms/:code/start`，事务内完成房主/状态/人数/配置校验、玩家快照、Game 创建、`Room IN_GAME`；`gameId` 唯一 + 条件更新；重复请求幂等。
+- 再来一局：`POST /api/rooms/:code/rematch`，仅 FINISHED 房主；事务内复用当前成员/座位与上一局 gameType/config，创建新 Game，Room 条件更新回 `IN_GAME`；旧 Game 保留、旧局 URL 可访问；无 schema 变更。
+- Action：`POST /api/games/:gameId/actions`；actor 来自 Session + `GamePlayer`；`(gameId, actionId)` 幂等，`(gameId, seq)` 保序，revision 乐观并发；成功后才写库并发布 SSE。
+- 投影：`GET /api/games/:gameId`；每个玩家单独 `project`，只返回视图、玩家公开快照与 outcome，绝不返回 `Game.state`。outcome 视为公开结算信息，游戏不得在其中放入未公开秘密。
+- 结束：Action 产生 outcome 或 runtime finished 时，同一事务将 Game/Room 置 FINISHED；事务提交后广播。
+- SSE：`GET /api/games/:gameId/stream` 只发 `ready` / `game.updated` / 心跳，不发送 state/投影。
+- 范围：P2-A 不实现放弃对局、管理员强制终止、长期游戏 `GameDay/Submission/GameSnapshot`；这些留到后续阶段。
+
+### 5.11 P2-B 示例游戏与对局 UI（2026-11-24）
+
+- 游戏：`demo-quick`「暗牌竞速」，4～6 人、3 轮；每人 3 张私有手牌，每轮最高牌获胜。
+- 规则文档：`docs/rules/demo-quick.md`。
+- 游戏 UI 位于 `src/games/demo-quick/ui/`；页面 `/games/:gameId` 只传 gameId，状态由客户端 API 拉取。
+- 房间页房主可通过 `GET /api/games` 获取快速游戏元数据，再调用 `POST /api/rooms/:code/start` 开局。
+- 对局页读取 `GET /api/games/:gameId` 投影，通过 Action API 出牌，SSE 只接收 revision 信号。
+- 未新增数据库迁移；未实现长期游戏、观战、匹配、排行、放弃对局。
 
 ---
 
@@ -766,7 +799,7 @@ interface RealtimeHub {
 
 ### 6.4 客户端行为
 
-- 进入对局页：先 `GET /view`，再建立 SSE。
+- 进入对局页：先 `GET /api/games/:gameId`，再建立 SSE。
 - 进入房间页：先 `GET /api/rooms/:code` 与最近消息，再建立 `GET /api/rooms/:code/stream`。
 - 收到 `room.updated`/`room.chat`/`room.chat.deleted` → 重新拉取房间详情/消息；并发请求去抖（最多一个在途）。
 - 收到 `room.closed` → 显示关闭只读状态，禁用加入/聊天/关闭按钮，关闭 EventSource。
@@ -842,7 +875,8 @@ interface RealtimeHub {
 | 登出 | Better Auth `signOut`；删除当前 session |
 | 当前用户 | `auth.api.getSession({ headers })`；额外检查 `status=ACTIVE` |
 | 游客升级 | Better Auth `onLinkAccount` → 平台事务迁移数据 → 成功后库才删除匿名用户 |
-| 管理员 | 登录后检查 `role=ADMIN`；敏感操作再校验 + 审计 |
+| 管理员 | 登录后检查 `role=ADMIN`；管理 API 再校验 TOTP + verified 行；敏感操作审计 |
+| 管理员 2FA | Better Auth `twoFactor`；启用后登录需 TOTP/恢复码；未绑定只能访问 `/admin/security`；重置走 CLI |
 | 邀请码管理 | 管理员生成/撤销/设置次数；写审计；使用情况可查 |
 
 - Better Auth 挂载在 `/api/auth/[...all]`；平台的注册/游客包装端点放在 `/api/auth/guest`、`/api/auth/register`，内部调用 Better Auth API。
@@ -871,7 +905,7 @@ Better Auth 的注册写入使用它自己的 adapter，**不能把 `auth.api.si
 - Better Auth 的 `onLinkAccount` 在创建新账号/会话之后、删除匿名用户之前调用；**回调成功返回后** Better Auth 才会删除匿名用户。
 - 平台回调 `runGuestLinkMigration` 必须在**一个 Prisma 事务**内：
   1. 检查是否已有 `GuestLink` 记录（幂等；重复请求直接返回）；
-  2. 执行已注册的数据迁移步骤（`GamePlayer`、`GameAction`、`Submission` 等；P1 阶段暂无游戏表，步骤列表为空但框架与测试就绪）；
+  2. 迁移匿名用户的房间/游戏外键：`Room.hostId`、`RoomMember.userId`、`ChatMessage.userId/deletedById`、`Game.createdById`、`GamePlayer.userId`、`GameAction.actorId`、`InviteRedemption.userId`；唯一约束冲突必须抛错回滚。
   3. 插入 `GuestLink`（`anonymousUserId`、`newUserId`、`COMPLETED`）；
   4. 写审计。
 - 任一步失败：抛出异常，事务回滚，`onLinkAccount` 失败，Better Auth 保留匿名用户与全部数据；不能吞错返回成功。
@@ -896,9 +930,10 @@ Better Auth 的注册写入使用它自己的 adapter，**不能把 `auth.api.si
   2. 更新环境变量并重启；
   3. 旧 Cookie 因签名失效；
   4. 显式删除全部 Session（`scripts/revoke-all-sessions`），强制所有用户重新登录；
-  5. 记录操作时间与影响范围。
+  5. 旧 TOTP secret/恢复码因加密密钥变化不可用，管理员需用 `admin:reset-2fa` 清除后重新绑定；
+  6. 记录操作时间与影响范围。
 - **Cookie**：开发环境已验证 HttpOnly、SameSite=Lax、Path=/、Max-Age；P4 HTTPS 正式部署必须开启并实测 `Secure`。
-- **TOTP**：P4 公网部署前管理员必须启用。
+- **TOTP**：管理员管理 API 已强制要求 TOTP（Better Auth `twoFactor` 插件）；未绑定管理员只能访问 `/admin/security`。恢复码加密存储、只展示一次并一次性消费；每次登录都验证，不使用信任设备。生产管理员绑定待验收。
 - **接受的风险**：Session token 在数据库中为明文；Cookie 为 `token.signature`，仅数据库泄露不足以伪造 Cookie；数据库 + secret 同时泄露时会话可被接管。通过上述权限、备份、secret 管理和撤销能力补偿。
 - 禁止在日志、错误、审计中记录密码、哈希、session token、Cookie。
 - 密码长度 10～128；不强制特殊字符，但提示强度。
@@ -908,7 +943,8 @@ Better Auth 的注册写入使用它自己的 adapter，**不能把 `auth.api.si
 
 - `requireUser()`：无会话 → 401；`status !== ACTIVE` → 401 + 清 Cookie。
 - `requireRegistered()`：长期游戏要求 `isAnonymous=false`。
-- `requireAdmin()`：`role !== ADMIN` → 403。
+- `requireAdmin()`：`role !== ADMIN` → 403；`twoFactorEnabled !== true` 或缺少 `verified=true` 的 `TwoFactor` 行 → 403 `TOTP_SETUP_REQUIRED`。
+- `requireAdminIdentity()`：只要求 ACTIVE + ADMIN，允许未绑定 TOTP；仅用于 `/admin/security` 首次绑定。
 - 资源级校验在每个 service 内完成，不依赖路由中间件：
   - 房间操作：必须是成员/房主。
   - 对局动作：必须是 `GamePlayer`。
@@ -923,7 +959,7 @@ Better Auth 的注册写入使用它自己的 adapter，**不能把 `auth.api.si
 - 所有非 GET 平台 API 要求 `Content-Type: application/json`。
 - 不使用 `dangerouslySetInnerHTML`；聊天/昵称按纯文本渲染。
 - 响应头：`X-Content-Type-Options: nosniff`、`Referrer-Policy: strict-origin-when-cross-origin`、`X-Frame-Options: DENY`、`Permissions-Policy` 最小化。
-- CSP：P4 用 nonce 或 hash 方案；在此之前至少 Report-Only，确认 Next 所需脚本策略。
+- CSP：游局公开前用 nonce 或 hash 方案；在此之前至少 Report-Only 或基础安全头。
 
 ### 7.7 房间文字聊天
 
@@ -947,7 +983,7 @@ Better Auth 的注册写入使用它自己的 adapter，**不能把 `auth.api.si
 | 游戏动作 | 用户 + 对局 | 30 / 分钟 |
 | 长期提交 | 用户 + 游戏 | 10 / 分钟 |
 | SSE 连接 | 用户 + 对局 | 2 并发 |
-| 管理操作 | 用户 | 30 / 分钟 |
+| 管理操作 | 用户 | 按端点 1 / 5 分钟至 120 / 分钟；见 P4-2.4.2 |
 
 - Better Auth 自带的基础限流与平台限流可以叠加，不冲突。
 - 只信任来自已配置反向代理的 `X-Forwarded-For`；否则使用 socket 地址。
@@ -998,6 +1034,8 @@ enum UserStatus {
 
 enum RoomStatus {
   LOBBY
+  IN_GAME
+  FINISHED
   CLOSED
 }
 
@@ -1009,7 +1047,6 @@ enum GameMode {
 enum GameStatus {
   ACTIVE
   FINISHED
-  ABANDONED
 }
 
 enum DayStatus {
@@ -1149,13 +1186,15 @@ model Room {
   host       User       @relation("RoomHost", fields: [hostId], references: [id])
   status     RoomStatus @default(LOBBY)
   maxPlayers Int
+  gameType   String?
+  gameId     String?    @unique
+  game       Game?      @relation(fields: [gameId], references: [id])
   version    Int        @default(0)
   createdAt  DateTime   @default(now())
   closedAt   DateTime?
 
   members  RoomMember[]
   messages ChatMessage[]
-  game     Game?         // P2 接入引擎后再启用
 
   @@index([status, createdAt])
   @@index([hostId])
@@ -1179,26 +1218,27 @@ model RoomMember {
 model Game {
   id            String     @id @default(cuid())
   gameType      String
-  mode          GameMode
+  mode          GameMode   @default(QUICK)
   status        GameStatus @default(ACTIVE)
-  roomId        String?    @unique
-  room          Room?      @relation(fields: [roomId], references: [id])
   state         Json
   schemaVersion Int        @default(1)
   revision      Int        @default(0)
   seed          String
-  deadlineAt    DateTime?
+  config        Json?
   phase         String?
+  deadlineAt    DateTime?
   outcome       Json?
   createdById   String
-  createdBy     User       @relation("GameCreator", fields: [createdById], references: [id])
+  creator       User       @relation("GameCreator", fields: [createdById], references: [id])
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   finishedAt    DateTime?
 
+  room     Room?
   players  GamePlayer[]
   actions  GameAction[]
-  days     GameDay[]
+  // P3 长期游戏扩展；P2-A 尚未建表。
+  days      GameDay[]
   snapshots GameSnapshot[]
 
   @@index([status, mode])
@@ -1207,15 +1247,15 @@ model Game {
 }
 
 model GamePlayer {
-  id        String   @id @default(cuid())
-  gameId    String
-  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  seat      Int
-  finalRank Int?
-  outcome   String?
-  joinedAt  DateTime @default(now())
+  id          String   @id @default(cuid())
+  gameId      String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  seat        Int
+  displayName String
+  isAnonymous Boolean  @default(false)
+  joinedAt    DateTime @default(now())
 
   @@unique([gameId, userId])
   @@unique([gameId, seat])
@@ -1223,16 +1263,17 @@ model GamePlayer {
 }
 
 model GameAction {
-  id         String   @id @default(cuid())
-  gameId     String
-  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  actionId   String
-  seq        Int
-  actorId    String
-  actor      User     @relation(fields: [actorId], references: [id])
-  type       String
-  payload    Json
-  createdAt  DateTime @default(now())
+  id            String   @id @default(cuid())
+  gameId        String
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  actionId      String
+  seq           Int
+  actorId       String
+  actor         User     @relation(fields: [actorId], references: [id])
+  type          String
+  payload       Json
+  revisionAfter Int
+  createdAt     DateTime @default(now())
 
   @@unique([gameId, actionId])
   @@unique([gameId, seq])
@@ -1286,22 +1327,25 @@ model Submission {
 }
 
 model GameSnapshot {
-  id            String      @id @default(cuid())
-  gameId        String
-  game          Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  revision      Int
-  schemaVersion Int
-  state         Json
-  status        GameStatus  @default(ACTIVE)
-  outcome       Json?
-  deadlineAt    DateTime?
-  phase         String?
-  label         String
-  reason        String?
-  createdById   String
-  createdBy     User        @relation("SnapshotCreator", fields: [createdById], references: [id])
-  createdAt     DateTime    @default(now())
+  id              String      @id @default(cuid())
+  gameId          String
+  game            Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  dayNumber       Int
+  label           String
+  settleAttemptId String
+  gameRevision    Int
+  schemaVersion   Int
+  state           Json
+  status          GameStatus
+  outcome         Json?
+  deadlineAt      DateTime?
+  phase           String?
+  createdById     String
+  createdBy       User        @relation("SnapshotCreator", fields: [createdById], references: [id])
+  createdAt       DateTime    @default(now())
 
+  @@unique([gameId, settleAttemptId])
+  @@index([gameId, dayNumber])
   @@index([gameId, createdAt])
 }
 
@@ -1363,11 +1407,11 @@ model ChatMessage {
 | InviteRedemption | 邀请码预占/使用记录 | `PENDING/CONSUMED/RELEASED`；预占 15 分钟；失败释放；用于查看使用情况 |
 | GuestLink | 游客升级幂等/审计 | `(anonymousUserId, newUserId)` 唯一；迁移成功后才写；不建外键 |
 | ChatMessage | 房间文字聊天（第一阶段） | 纯文本；`roomId` 必填；软删除；按房间/时间索引；删除写审计 |
-| Room | 房间 Lobby | `code` 唯一；状态仅 `LOBBY/CLOSED`；`name/maxPlayers/version` |
-| RoomMember | 房间成员 | `(roomId,userId)` 与 `(roomId,seat)` 唯一；离开即删除；房主转移给最早加入者 |
-| Game | 对局实例（P2 起） | `state` + `schemaVersion` + `revision`；P2 再接 Room |
-| GamePlayer | 对局参与者 | 座位稳定；最终名次可查询 |
-| GameAction | 快速动作审计 + 幂等 | `(gameId, actionId)` 唯一；`seq` 保证顺序 |
+| Room | 房间 Lobby | `code` 唯一；状态 `LOBBY/IN_GAME/FINISHED/CLOSED`；`gameId` 唯一；`name/maxPlayers/version` |
+| RoomMember | 房间成员 | `(roomId,userId)` 与 `(roomId,seat)` 唯一；`joinedAt` 决定房主转移顺序 |
+| Game | 对局实例 | `state` + `schemaVersion` + `revision` + `seed/config`；`Room.gameId` 关联；P2-A 仅 quick |
+| GamePlayer | 开局快照 | `(gameId,userId)` 与 `(gameId,seat)` 唯一；`displayName/isAnonymous` 固定 |
+| GameAction | 行动流水 | `(gameId,actionId)` 幂等；`(gameId,seq)` 保序；`revisionAfter` 记录结果 |
 | GameDay | 长期游戏日 | `(gameId, dayNumber)` 唯一；状态机 OPEN/LOCKED/SETTLING/SETTLED/PAUSED；含结算 attempt、错误、暂停字段 |
 | Submission | 每日提交（保留历史） | `(dayId, userId, revision)` 唯一；当前 = `invalidatedAt IS NULL` 的最大 revision |
 | GameSnapshot | 结算前快照/回滚点 | 保存 state 与状态元数据（status/outcome/deadline）；保留最近 N 个 |
@@ -1450,16 +1494,18 @@ PRAGMA wal_autocheckpoint = 1000;
 | GET | `/api/auth/me` | 登录 | 平台统一当前用户（含 role/status），供 UI 使用 |
 | POST | `/api/auth/logout-all` | 登录 | 删除当前用户全部 Session |
 | POST | `/api/rooms` | 登录（游客可） | 创建 LOBBY 房间 |
-| GET | `/api/rooms/:code` | 登录 | 成员：详情+成员；非成员：仅基础信息；聊天走消息接口 |
-| POST | `/api/rooms/:code/join` | 登录（游客可） | 通过房间码加入（幂等/满员/关闭校验） |
-| POST | `/api/rooms/:code/leave` | 成员 | 离开；房主离开时转移/关闭 |
-| POST | `/api/rooms/:code/close` | 房主 | 关闭房间（LOBBY→CLOSED） |
-| GET | `/api/rooms/:code/stream` | 成员 | 房间 SSE（成员/状态/聊天/关闭信号） |
-| GET | `/api/rooms/:code/messages` | 成员 | 最近消息（游标分页，最多 50） |
-| POST | `/api/rooms/:code/messages` | 成员 | 发送纯文本消息（≤500 字，限频） |
-| GET | `/api/games/:gameId/view` | 对局玩家 | 自己的投影视图（两种模式通用） |
-| POST | `/api/games/:gameId/actions` | 对局玩家 | 提交快速游戏动作 |
-| GET | `/api/games/:gameId/stream` | 对局玩家 | SSE 版本通知（两种模式通用） |
+| GET | `/api/rooms/:code` | 登录 | 成员看到成员列表；非成员只看基础信息 |
+| POST | `/api/rooms/:code/join` | 登录（游客可） | 加入；仅 LOBBY；幂等/满员/状态校验 |
+| POST | `/api/rooms/:code/leave` | 成员 | 离开；LOBBY 房主转移；IN_GAME/FINISHED 拒绝 |
+| POST | `/api/rooms/:code/close` | 房主 | LOBBY/FINISHED→CLOSED；IN_GAME 拒绝 |
+| GET | `/api/rooms/:code/stream` | 成员 | 房间 SSE 信号 |
+| GET | `/api/rooms/:code/messages` | 成员 | 最近消息，游标分页，最多 50 |
+| POST | `/api/rooms/:code/messages` | 成员 | 纯文本；LOBBY/IN_GAME；≤500 字、5 条/10 秒 |
+| POST | `/api/rooms/:code/start` | 房主 | LOBBY→IN_GAME；事务创建 Game/玩家快照；幂等 |
+| GET | `/api/games` | 登录 | 可用快速游戏元数据（不含 internal 测试桩） |
+| GET | `/api/games/:gameId` | 对局玩家 | 返回该玩家投影视图，不返回完整 state |
+| POST | `/api/games/:gameId/actions` | 对局玩家 | Action 幂等/保序/乐观并发；结束后 409 |
+| GET | `/api/games/:gameId/stream` | 对局玩家 | 对局 SSE 版本信号 |
 | GET | `/api/islands` | 注册用户 | 我参与的长期游戏列表 |
 | GET | `/api/islands/:gameId` | 参与者 | 长期游戏元数据 + 自己的投影（内部复用 view 投影） |
 | POST | `/api/islands/:gameId/days/:dayNumber/submission` | 参与者 | 提交/修改当日行动（仅 OPEN） |
@@ -1492,6 +1538,8 @@ PRAGMA wal_autocheckpoint = 1000;
 | `GAME_FINISHED` | 409 | 对局已结束 |
 | `ROOM_FULL` | 409 | 房间满/已开局 |
 | `ROOM_CLOSED` | 409 | 房间已关闭 |
+| `ROOM_IN_GAME` | 409 | 对局进行中，不能加入/离开/关闭 |
+| `ROOM_FINISHED` | 409 | 房间已结束，只读 |
 | `REGISTRATION_CLOSED` | 403 | 未开放公开注册 |
 | `INVITE_INVALID` | 422 | 邀请码无效/过期/已撤销 |
 | `INVITE_EXHAUSTED` | 409 | 邀请码次数已用尽 |
@@ -1502,26 +1550,41 @@ PRAGMA wal_autocheckpoint = 1000;
 | `PAYLOAD_TOO_LARGE` | 413 | 超过大小限制 |
 | `INTERNAL` | 500 | 未预期错误（不返回堆栈） |
 
-### 9.4 视图接口
+### 9.4 对局视图接口
 
-`GET /api/games/:gameId/view` 返回：
+`GET /api/games/:gameId`
 
 ```json
 {
   "ok": true,
   "data": {
-    "gameId": "...",
-    "gameType": "cipher",
-    "revision": 17,
-    "status": "ACTIVE",
-    "view": { "...游戏投影，仅本人可见..." }
+    "game": {
+      "gameId": "...",
+      "gameName": "暗牌竞速",
+      "gameType": "demo-quick",
+      "roomCode": "ABCDEFGH",
+      "mode": "QUICK",
+      "status": "ACTIVE",
+      "revision": 17,
+      "schemaVersion": 1,
+      "phase": "playing",
+      "deadlineAt": null,
+      "finished": false,
+      "selfSeat": 0,
+      "players": [
+        { "seat": 0, "displayName": "玩家A", "isAnonymous": true }
+      ],
+      "view": { "...": "..." },
+      "outcome": null
+    }
   }
 }
 ```
 
-- 只调用 `def.project(state, { kind: "player", userId, seat })`。
-- 平台在返回前合并 `revision`、玩家连接状态（可选）、服务器时间。
-- 绝不返回 `Game.state` 原始对象。
+- 身份来自 Session + `GamePlayer`；客户端传入的 seat/userId/actorId 不可信。
+- 服务端调用 `def.project(state, { kind: "player", userId, seat })`，并再次校验 JSON 可序列化。
+- 只返回该玩家的视图；不返回 `Game.state`、其他玩家私有字段或完整秘密。
+- `revision` 单调递增；客户端以 revision 去重/刷新，断线后重新 GET。
 
 ---
 
@@ -1533,7 +1596,7 @@ PRAGMA wal_autocheckpoint = 1000;
 | --- | --- | --- |
 | `/` 大厅 | RSC + 客户端交互 | 公开游戏列表、公开房间摘要 |
 | `/rooms/[code]` | RSC 壳 + Client | 房间成员、准备状态（轮询/SSE 可后置） |
-| `/play/[gameId]` | **Server 只做鉴权与解析 ID** | 游戏视图由 Client 通过 API 拉取 |
+| `/games/[gameId]` | **Server 只做鉴权与解析 ID** | 游戏视图由 Client 通过 API 拉取 |
 | `/islands/[gameId]` | RSC 壳 + Client | 投影视图通过 API |
 | `/admin/*` | RSC + Client | 服务端再次校验 ADMIN |
 
@@ -1691,8 +1754,9 @@ export interface GamePanelProps<TView> {
 
 ### 13.1 管理员安全
 
-- 管理员由 CLI 提升已有账号（设置 `role=ADMIN`），不开放自助申请。
-- 上线前建议启用 TOTP（`otplib` 或等价库）；若不启用，至少强密码 + 限流 + 独立邮箱。
+- 管理员由 CLI 提升已有账号（设置 `role=ADMIN`），不开放自助申请；创建后首次登录只能进入 `/admin/security` 绑定 TOTP。
+- 管理员 TOTP 使用 Better Auth `twoFactor` 插件：`requireAdmin` 同时校验 `twoFactorEnabled` 与 verified 行；恢复码加密存储且一次性消费；`trustDevice` 被服务端丢弃。
+- TOTP 重置只走受控终端 `npm run admin:reset-2fa -- <email>`，清除 TOTP 与全部 Session 并写 `ADMIN_TOTP_RESET` 审计；不提供公开重置或网页禁用入口。
 - 管理后台不展示玩家秘密（密令身份、他人夜间行动、长期游戏他人提交内容），只展示进度与统计。需要排障时走数据库/受控脚本，并记录审计。
 - 高风险操作（暂停、恢复、锁定、结算、回滚、封禁）需要确认对话框 + 输入目标名称或日期；全部写 `AdminAuditLog`。
 
@@ -1771,17 +1835,21 @@ export interface GamePanelProps<TView> {
 ### 16.1 拓扑
 
 ```
-Internet → Caddy（443，HTTP/2，TLS）→ Next.js standalone（127.0.0.1:3000）
-                                           ├─ data/youju.db（volume）
-                                           └─ backups/（volume）
+Internet → Caddy（80/443，自动 HTTPS）→ app:3000（Next.js standalone，仅内部网络）
+                                           └─ data/youju.db（命名卷 data）
+
+tools（按需 one-shot）→ data + backups（命名卷）
+  ├─ migrate：迁移前备份 + prisma migrate deploy
+  └─ backup：SQLite 备份 + gzip + age
 ```
 
 ### 16.2 Next 配置要点
 
 ```ts
-// next.config.ts（示意；P0 暂不启用 standalone，P4 部署时加回）
+// next.config.ts（P4-4-1 已启用 standalone）
 const nextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   serverExternalPackages: [
     "better-sqlite3",
     "@prisma/adapter-better-sqlite3",
@@ -1802,40 +1870,46 @@ const nextConfig = {
 ### 16.3 反向代理要点（Caddy 示例）
 
 ```caddyfile
-youju.example.com {
-  encode zstd gzip
+{$YOUJU_DOMAIN} {
+  @health path /api/health
+  respond @health 404
+
   reverse_proxy app:3000 {
-    flush_interval -1
+    header_up X-Real-IP {remote_host}
   }
+}
+
+{$YOUJU_WWW_DOMAIN} {
+  redir https://{$YOUJU_DOMAIN}{uri} permanent
 }
 ```
 
-- 必须关闭响应缓冲，否则 SSE 会成块到达。
-- 请求体上限 1 MB（结算接口单独放宽）。
-- 只信任反代写入的 `X-Forwarded-For`。
+- SSE 响应带 `Content-Type: text/event-stream` 且无 `Content-Length`，Caddy 会自动立即刷出；不设置 `flush_interval -1`，以保留客户端断开时取消上游请求的行为。
+- 请求体大小由应用层限制；不要依赖 Caddy 放宽。
+- Caddy 默认忽略客户端传入的 `X-Forwarded-*`，只信任自身写入的值；`TRUST_PROXY=true` 仅用于 app 只在 Caddy 之后的部署。
 - HTTP/2 对外，规避 HTTP/1.1 的 6 连接限制。
 
 ### 16.4 进程与数据库
 
-- 启动顺序：等待卷挂载 → `prisma migrate deploy` → 恢复中断的结算（SETTLING → LOCKED + 审计）→ 启动 Next。
+- 启动顺序：卷挂载 → 手动运行 `migrate` 服务完成 `prisma migrate deploy` → 启动 app（instrumentation 恢复 SETTLING）→ Next 监听。**app 容器不自动执行迁移。**
 - 单实例，迁移不带并发保护；不要同时启动两个容器执行迁移。
 - 优雅关闭：停止接收新请求 → 关闭 SSE → 等待在途事务与结算计算完成 → 退出。若结算进行中，优先让它完成 apply；超时则保持 SETTLING，下次启动恢复为 LOCKED。
 - 启动时不自动应用任何未完成结算；只做恢复与审计。
-- 健康检查：`GET /api/health`（DB `SELECT 1`、构建版本、运行时长）；不暴露敏感配置。
-- 日志：stdout JSON；Docker `json-file` 轮转（如 10 MB × 5）。
+- 健康检查：`GET /api/health`（DB `SELECT 1`、构建版本、运行时长）；不暴露敏感配置；Caddy 对公网返回 404。
+- 日志：stdout JSON；Docker `json-file` 轮转（compose 配置 10 MB × 3）。
 - 监控最小集：可用性、5xx 率、DB 大小、磁盘、备份成功、SSE 连接数、SETTLING 停留时间。
 
 ### 16.5 环境变量
 
 ```dotenv
+# 本地开发；生产容器使用 file:/app/data/youju.db
 DATABASE_URL="file:./data/youju.db"
 APP_URL="http://localhost:3000"
 BETTER_AUTH_SECRET="<openssl rand -base64 32>"
 NODE_ENV="development"
 TRUST_PROXY="false"
 TRUSTED_ORIGINS=""
-ALLOW_GUEST="true"
-REGISTRATION_MODE="invite"   # open | invite | closed
+# 游客始终可用；公开注册关闭，注册仅接受邀请码。
 LOG_LEVEL="info"
 ```
 
@@ -1938,8 +2012,8 @@ LOG_LEVEL="info"
 | 扩展字段 | ✅ 客户端注册/update-user 注入 role/status 被忽略；普通用户不能修改 |
 | 邀请码 | ✅ 生成/撤销/次数/过期/使用情况；预占-消费-释放；并发不超额；失败回滚 |
 | Session 策略 | ✅ 方案 A 已确认；7 天；全量撤销端点与 CLI；Secret 轮换文档 |
-| 游客迁移 | ✅ 单事务 + GuestLink 幂等；合成失败步骤回滚测试；真实游戏表步骤待 P2 |
+| 游客迁移 | ✅ 单事务 + GuestLink 幂等；合成失败步骤回滚测试；P2-A 已补房间/游戏/聊天/行动外键迁移与冲突回滚 |
 | 自动测试 | ✅ Vitest 43/43；认证 HTTP 25/25；房间 HTTP 42/42 |
 | 房间子阶段 | ✅ LOBBY/CLOSED；随机码/人数/房主转移/关闭/聊天/SSE/最小 UI |
 
-**结论：P1 认证与房间子阶段完成，等待负责人验收。** 未进入 P2，未实现密令/群岛玩法。房间 UI 的浏览器人工检查、P2 真实游戏表迁移步骤、P4 安全项仍待后续。
+**结论：P1 认证与房间子阶段完成；P2-A 引擎与 P2-B 示例游戏已完成并等待负责人审查。** 未实现密令/群岛玩法，未进入 P3。房间/对局 UI 的浏览器人工检查、P4 安全项仍待后续；游客游戏表迁移已在 P2-A 补齐。

@@ -1,0 +1,201 @@
+{
+  "startedAt": "2026-11-26T05:42:38.298Z",
+  "checks": [
+    {
+      "name": "source database migrated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source auth accounts seeded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source long-term data seeded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "age identity generated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong identity generated for negative test",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup succeeded while source was writable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup is encrypted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup validation is ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup produced checksum sidecar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup produced metadata sidecar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "offsite backup copied",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "daily retention directory has backup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "retention directory contains no plaintext database",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "retention prunes expired daily backup",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup failure is rejected without retention entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "backup failure sends alert webhook",
+      "ok": true,
+      "detail": "backup_failed"
+    },
+    {
+      "name": "corrupt source backup fails",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong age identity is rejected without target",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "corrupt encrypted backup is rejected without target",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restore refuses existing target without force",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "valid backup restores to fresh target",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restored database has key tables and business rows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restored database passes data smoke",
+      "ok": true,
+      "detail": "vent\":\"restore_smoke_succeeded\",\"db\":\"/root/youju-acceptance/data/p4-1-restored.db\",\"validation\":{\"integrity\":\"ok\",\"tables\":20,\"migrations\":8,\"users\":11,\"accounts\":6,\"sessions\":6,\"rooms\":0,\"games\":2,\"days\":2,\"submissions\":1,\"revisions\":1,\"snapshots\":1,\"audits\":9,\"settlingDays\":1},\"requireData\":true}"
+    },
+    {
+      "name": "restored database starts production server",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "startup recovery on restored database turns SETTLING into LOCKED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "restored database recovery audit uses SYSTEM",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin login works after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin game data readable after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room create works after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room readable after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration-safe creates pre-migration backup and succeeds",
+      "ok": true,
+      "detail": "Loaded Prisma config from prisma7.config.ts.\n\nPrisma schema loaded from prisma/schema.prisma."
+    }
+  ],
+  "finishedAt": "2026-11-26T05:42:46.664Z",
+  "encryptionMode": "external-age",
+  "sourceValidation": {
+    "integrity": "ok",
+    "tables": 20,
+    "migrations": 8,
+    "users": 11,
+    "accounts": 6,
+    "sessions": 6,
+    "rooms": 0,
+    "games": 2,
+    "days": 2,
+    "submissions": 1,
+    "revisions": 1,
+    "snapshots": 1,
+    "audits": 9,
+    "settlingDays": 1
+  },
+  "restoredValidation": {
+    "integrity": "ok",
+    "tables": 20,
+    "migrations": 8,
+    "users": 11,
+    "accounts": 6,
+    "sessions": 6,
+    "rooms": 0,
+    "games": 2,
+    "days": 2,
+    "submissions": 1,
+    "revisions": 1,
+    "snapshots": 1,
+    "audits": 9,
+    "settlingDays": 1
+  },
+  "backup": {
+    "path": "/root/youju-acceptance/data/p4-1-backups/daily/youju-20261126T054243852Z-3a771d99.db.gz.age",
+    "bytes": 17572,
+    "offsite": "/root/youju-acceptance/data/p4-1-offsite/youju-20261126T054243852Z-3a771d99.db.gz.age",
+    "sha256": "b12f797b198da78a2b28e7f0d665ceb8d2e2bafab9e906caaca36f7ec0854373"
+  },
+  "serverLogTail": "▲ Next.js 16.4.6\n- Local:         http://localhost:3240\n- Network:       http://10.255.255.254:3240\n✓ Ready in 152ms\n✓ Running next.config.ts took 90ms\n⚠ \"next start\" does not work with \"output: standalone\" configuration. Use \"node .next/standalone/server.js\" instead.\n"
+}

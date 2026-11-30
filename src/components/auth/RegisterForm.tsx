@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { FOCUS_RING } from "@/components/focus-ring";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -50,31 +51,31 @@ export function RegisterForm() {
     <div className="w-full rounded-2xl border border-line bg-surface p-6 sm:p-8">
       <form onSubmit={submit} className="space-y-4">
         <label className="block">
-          <span className="text-sm text-ink-muted">昵称</span>
+          <span className="text-[15px] text-ink-muted">昵称</span>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
             minLength={2}
             maxLength={16}
             required
-            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
             placeholder="例如：夜航员"
           />
         </label>
         <label className="block">
-          <span className="text-sm text-ink-muted">邮箱</span>
+          <span className="text-[15px] text-ink-muted">邮箱</span>
           <input
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             type="email"
             required
             autoComplete="email"
-            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
             placeholder="you@example.com"
           />
         </label>
         <label className="block">
-          <span className="text-sm text-ink-muted">密码</span>
+          <span className="text-[15px] text-ink-muted">密码</span>
           <input
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -83,24 +84,28 @@ export function RegisterForm() {
             maxLength={128}
             required
             autoComplete="new-password"
-            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
             placeholder="至少 10 位"
           />
         </label>
         <label className="block">
-          <span className="text-sm text-ink-muted">邀请码</span>
+          <span className="text-[15px] text-ink-muted">邀请码</span>
           <input
             value={inviteCode}
             onChange={(event) => setInviteCode(event.target.value)}
             required
             maxLength={32}
-            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono uppercase tracking-wider text-ink outline-none focus:border-brand"
+            className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono uppercase tracking-wider text-ink focus:border-brand"
             placeholder="XXXX-XXXX"
           />
         </label>
 
         {error ? (
-          <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            aria-atomic="true"
+            className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-[15px] text-danger"
+          >
             {error}
           </p>
         ) : null}
@@ -108,13 +113,13 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-medium text-canvas transition-opacity disabled:opacity-60"
+          className={`min-h-11 w-full rounded-xl bg-brand px-4 text-[15px] font-medium text-canvas transition-opacity ${FOCUS_RING} disabled:opacity-60`}
         >
           {pending ? "注册中…" : "注册并进入"}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-ink-muted">
+      <p className="mt-5 text-center text-[15px] text-ink-muted">
         已有账号？{" "}
         <Link href="/enter" className="text-brand hover:underline">
           返回登录

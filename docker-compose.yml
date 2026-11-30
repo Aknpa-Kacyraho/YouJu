@@ -1,0 +1,115 @@
+name: youju
+
+# 运行目录约定：/opt/youju
+#   docker-compose.yml
+#   Caddyfile
+#   .env                  （chmod 600；由 deploy/youju.env.example 复制）
+#
+# 镜像在本地构建后传输到 VPS，VPS 上不执行 npm ci / next build。
+# 迁移与备份通过 `docker compose --profile tools run --rm ...` 手动执行。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  app:
+    image: ${YOUJU_IMAGE:?set YOUJU_IMAGE in .env}
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      DATABASE_URL: "file:/app/data/youju.db"
+      NODE_OPTIONS: "--max-old-space-size=640"
+    volumes:
+      - data:/app/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 768m
+    cpus: "1.5"
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      YOUJU_DOMAIN: ${YOUJU_DOMAIN:?set YOUJU_DOMAIN in .env}
+      YOUJU_WWW_DOMAIN: ${YOUJU_WWW_DOMAIN:?set YOUJU_WWW_DOMAIN in .env}
+      YOUJU_PLAY_DOMAIN: ${YOUJU_PLAY_DOMAIN:?set YOUJU_PLAY_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    stop_grace_period: 10s
+    mem_limit: 256m
+    logging: *default-logging
+
+  # 一次性迁移：先做迁移前备份，再 prisma migrate deploy。
+  # 首次部署数据库不存在时会跳过备份。
+  migrate:
+    image: ${YOUJU_TOOLS_IMAGE:?set YOUJU_TOOLS_IMAGE in .env}
+    profiles: ["tools"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: "file:/app/data/youju.db"
+    command: ["node", "scripts/migrate-deploy-safe.mjs"]
+    volumes:
+      - data:/app/data
+      - backups:/app/backups
+    restart: "no"
+    init: true
+    mem_limit: 512m
+    logging: *default-logging
+
+  # 一次性备份：写入 backups 命名卷；异地复制用 deploy/docker-compose.offsite.yml。
+  backup:
+    image: ${YOUJU_TOOLS_IMAGE:?set YOUJU_TOOLS_IMAGE in .env}
+    profiles: ["tools"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: "file:/app/data/youju.db"
+      BACKUP_DIR: "/app/backups"
+    command: ["node", "scripts/backup-db.mjs"]
+    volumes:
+      - data:/app/data
+      - backups:/app/backups
+    restart: "no"
+    init: true
+    mem_limit: 512m
+    logging: *default-logging
+
+volumes:
+  data:
+  backups:
+  caddy_data:
+  caddy_config:

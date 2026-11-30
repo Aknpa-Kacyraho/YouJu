@@ -1,6 +1,7 @@
 # 游局（YouJu）项目计划
 
-> 状态：P2-A 契约层已完成；等待房间→游戏生命周期确认
+> 状态：P3 已正式验收；P4-0 部署形态已确认（VPS + Docker + Caddy）；P4-1 本机真实 age 31/31（2026-11-26 复验）且本机恢复演练通过；等待 VPS/真实电脑离线副本/独立恢复验收；P4-HUB Phase 0/1/2 已通过，Phase 2.5.1 视觉与文案报告级验收通过并冻结；Phase 3 已配置 Social 三个真实链接，完成 YouJu 介绍与三张真实界面截图、Music 10 首真实曲目；About 保留简短页面；Games 已移出 Phase 3 交付目标；Phase 3.1 已验收冻结，截图 caption/alt、Open Graph 与 Home 音乐描述均已修正；Phase 3.2 轨道 A 决策已冻结；ICP / DNSPod / SSH 已按负责人确认；P4-1 本机 WSL2 + Docker Engine 已安装（Ubuntu 26.04 在 D:，Docker Engine 29.1.3），youju-tools 镜像已构建（age 1.1.1）；VPS/真实电脑离线副本/独立恢复待验收；生产密钥方案 B（简化）已确定（单 identity；单份电脑离线副本），本机测试备份恢复演练已通过（31/31）；生产 identity 已生成并本地验证（2026-11-26）；未接入 VPS；保存路径 `D:\YouJu-Secrets`（ACL 仅当前用户）；真实电脑加密备份副本待建立；多 recipient / 轮换本机 7/7 作为未来 C 参考；P4 轻量生产标准已冻结（不采购对象存储；单份电脑离线副本；飞书告警可选或每周人工检查）；基础镜像 digest 上游核对通过，Dockerfile 未改；仓库根 `Opencode.pem` 已移出、副本核验完成、腾讯云已绑定，轮换暂不要求；YouJu 公开仓库/演示链接与 Journal 待补充；P4-HUB 轨道 A 已部署并通过线上验收（2026-11-26）：`kacyraho.site` 个人站、`play` 全路径 404、www 301、根域 API 404；VPS Docker/Caddy 已运行，80/443 已放通；P4-1 生产备份/独立恢复仍未验收；未 commit/push。
+> 2026-11-28 更新：P4-1 VPS 真实 age 备份、`D:\YouJu-Backups` 离线副本、WSL2 独立恢复、生产 migration 已完成；app `youju:0.1.2` healthy、10 条 migration；每日 03:15 备份 cron + logrotate 已装；生产管理员 `kacyraho@163.com` 已创建但 TOTP 未绑定；ICP 个人备案已提交、审核中，`play` 子域被 DNSPod 拦截，`play` 仍 404；E 待 ICP 审核通过 + TOTP。
 > 日期：2026-11-23
 > 负责人：项目负责人（产品/运营/最终决策）
 > 实现：AI 开发工程师
@@ -276,7 +277,7 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 - [x] 注册必须使用有效邀请码；无邀请码/失效邀请码被拒绝
 - [x] 管理员可生成、撤销邀请码并设置使用次数；次数用尽后不可用
 - [x] 注册 → 登出 → 登录，Session 保持（API）
-- [x] 游客升级注册时，迁移事务与 GuestLink 幂等框架完成；真实游戏表步骤待 P2
+- [x] 游客升级注册时，迁移事务与 GuestLink 幂等框架完成；P2-A 已补房间/游戏/聊天/行动外键迁移与冲突回滚
 - [x] 未登录访问需要注册的 API 返回 401；普通用户访问管理 API 返回 403
 - [x] 游客不能访问长期游戏/管理接口；只能执行明确允许的操作（守卫已实现）
 - [x] 错误密码不区分“账号不存在/密码错误”
@@ -298,38 +299,37 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 - [x] 集成测试覆盖房间操作、聊天、SSE 资源清理
 - [ ] 全局布局：顶部导航、用户菜单、移动端导航
 
-> **P1 房间子阶段完成（2026-11-23）**：报告见 `docs/verification/p1-rooms-acceptance.md`。房间状态仅 `LOBBY/CLOSED`，未进入 P2，未实现游戏玩法。UI 功能验收见 `docs/verification/p1-ui-acceptance.md`；桌面 1280/真实手机 375 视口建议负责人复核。
+> **P1 房间子阶段完成（2026-11-23）**：报告见 `docs/verification/p1-rooms-acceptance.md`。P1 房间状态为 `LOBBY/CLOSED`，未实现游戏玩法；P2-A 已扩展为 `LOBBY/IN_GAME/FINISHED/CLOSED`。UI 功能验收见 `docs/verification/p1-ui-acceptance.md`；桌面 1280/真实手机 375 视口建议负责人复核。
 
 ### P2 游戏引擎、SSE 与示例快速游戏（约 4～6 天）
 
 > **P2 分两段**：P2-A 引擎基础设施（契约、注册表、持久化、Action、投影、事件、房间关联）；P2-B 示例游戏。不要同时设计引擎和完整游戏。
-> **当前状态**：P2-A 纯契约层已完成（`src/games/contract.ts`、`shared/rng.ts`、`registry.ts`，52 项测试通过）；房间→游戏状态机提案见 `docs/decisions/p2-room-game-lifecycle.md`，等待确认后再改数据库/房间 API。
+> **状态（2026-11-24）**：P2-A 引擎与 P2-B 示例游戏完成，等待负责人审查；P3 未开始。验收报告见 `docs/verification/p2a-acceptance.md`、`docs/verification/p2b-acceptance.md`。
 
-**任务**
+**任务（P2-A 已完成）**
 
-- `GameDefinition` 契约、类型擦除注册表、示例游戏
-- 引擎：创建对局、加载、动作流水线、事务、幂等、状态解析/序列化、投影
-- SSE Hub：订阅、广播版本信号、心跳、断线清理、进程内单例
-- 通用对局壳：玩家列表、阶段、倒计时、日志、连接状态
-- 动作提交 API、视图 API、SSE API
-- 示例快速游戏 `demo-quick`（2～4 人，极小规则）
-- 引擎集成测试与投影泄漏测试工具
-- 重启后对局状态与动作幂等恢复
+- [x] `GameDefinition` 契约、`defineGame` 校验、注册表、确定性 RNG。
+- [x] `Game / GamePlayer / GameAction` 持久化与迁移。
+- [x] 房间 `LOBBY → IN_GAME → FINISHED → CLOSED`；事务开局、玩家快照、幂等/并发保护。
+- [x] Action 流水线：Session + GamePlayer 身份、`(gameId, actionId)` 幂等、`(gameId, seq)` 保序、revision 乐观并发。
+- [x] 按玩家投影；不返回 `Game.state` 或他人秘密；投影泄漏测试。
+- [x] 结束后 Game/Room 同事务 FINISHED；IN_GAME/FINISHED 房间行为。
+- [x] 对局 SSE 版本通知，只发信号。
+- [x] 65 项 Vitest、64 项独立 HTTP 验收、`npm run verify` 通过。
 
-**验收**
+**P2-B（已完成，等待审查）**
 
-- [ ] 两个账号可创建/加入房间、准备、开局
-- [ ] 示例游戏可完成一局；双方视图按玩家不同
-- [ ] 同一 `actionId` 重复提交只应用一次
-- [ ] 非房间成员不能加入对局；非对局玩家不能提交动作
-- [ ] 非法动作返回 422，且不改变状态
-- [ ] 断线重连后客户端视图版本与服务端一致
-- [ ] 服务重启后对局可继续，已应用动作不重复
-- [ ] SSE 每 15 秒心跳；断开后浏览器自动重连；服务端无连接泄漏
-- [ ] 投影测试能证明玩家 A 的视图不含玩家 B 的秘密字段
-- [ ] 规则模块不依赖 Next/React/Prisma（ESLint 边界规则生效）
+- [x] 原创 4～6 人快速游戏 `demo-quick`「暗牌竞速」：3 轮、私有手牌、暗牌、公开胜局与揭晓。
+- [x] 对局 UI：手牌、出牌状态、公开胜局、已揭晓轮次、规则、公开日志、结束结果。
+- [x] 房间侧栏：游戏列表、人数校验、房主开始、进入对局/查看结果。
+- [x] 规则单测、固定 seed 重放、投影泄漏、平台集成、独立 HTTP 验收与桌面/窄屏 UI 验收。
+- [x] 74 项 Vitest、73 项独立 HTTP 验收、`npm run verify` 通过。
+- [x] 规则文档：`docs/rules/demo-quick.md`；验收报告：`docs/verification/p2b-acceptance.md`。
+
 
 ### P3 长期游戏框架与示例长期游戏（约 5～7 天）
+
+> **P3 设计提案（2026-11-24）**：`docs/decisions/p3-persistent-game-design.md`。P3-1 已完成并通过架构审查；P3-2 服务层设计：`docs/decisions/p3-2-service-design.md`，实施计划：`docs/decisions/p3-2-implementation-plan.md`（待审查，未实现）。
 
 **任务**
 
@@ -368,7 +368,7 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 - 安全响应头、CSP（先 Report-Only 或 nonce 方案验证）
 - 健康检查、日志轮转、磁盘监控
 - 错误页、维护模式
-- 压力测试：并发动作、SSE 连接、慢查询
+- 轻量验证：5 SSE 连接短测、慢查询；真实压力出现后再扩展
 - 隐私说明/服务条款最小版本
 
 **验收**
@@ -381,6 +381,86 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 - [ ] 结算中断模拟后，重启恢复流程符合预期
 - [ ] 安全头检查通过；无明文密钥进入日志
 - [ ] 运维手册包含启动、停止、迁移、备份、恢复、回滚步骤
+
+### P4-HUB 个人网站与游局双入口（Phase 2.5.1 已验收冻结，Phase 3 内容待启动）
+
+**定位**
+
+- `kacyraho.site`：Kacyraho Personal Hub，六个栏目：Home、Projects、Games、Music、Journal、About。
+- `play.kacyraho.site`：游局，现有路径不变。
+- `www.kacyraho.site`：301 到根域。
+- 方案 B：一个 Next.js 应用、一个 Node 进程；个人站页面静态化，不接数据库、Cookie 和游局认证。
+
+**Phase 0 已完成（仅文档）**
+
+- 双入口 Host 路由优先级、`/games` 不重定向约束、根域 `/api/*` 404、play `/site/*` 跳转。
+- Caddy / Next Proxy / Service 职责矩阵。
+- 静态资源契约（`icon.png`、`robots.ts`、`sitemap.ts`、`public/hub`）。
+- 路由、认证、静态资源、RSC、SSE、SEO 测试矩阵。
+- 详细设计：`docs/decisions/p4-hub-routing.md`。
+
+**Phase 1 已完成（本地）**
+
+- `src/proxy.ts` + Host 路由单元测试（16/16）。
+- 个人站 layout、Home、Social、六个栏目占位页。
+- 生产 standalone HTTP 验证 92/92；浏览器导航/后退/前进通过。
+- 未修改 P3 引擎、数据库、游局 API/认证路径。
+- Caddy/Compose 的实际双入口修改留到 P4-4。
+- Phase 1 报告：`docs/verification/p4-hub-phase-1-acceptance.md`。
+
+**Phase 2 已完成（本地）**
+
+- Projects 详情补充 YouJu 架构与开发状态；Games/Music/Journal/About 内容结构与空状态。
+- 375px iframe 逐页无水平溢出；640/1280 生产构建截图检查。
+- robots 单一实现 `public/site/robots.txt`；play trailing-slash/API 回归测试补齐。
+- 验收报告：`docs/verification/p4-hub-phase-2-acceptance.md`。
+
+**Phase 2.5 视觉与文案（已验收冻结）**
+
+- 按 `docs/decisions/p4-hub-visual-language.md` 重构 Home、Projects、Games、Music、Journal、About。
+- 采用 Quiet, Sharp & Celestial 文案：中文标题、英文氛围标签/状态、`In Development`。
+- 移除编号眉题、英文口号、空状态卡片、Social 卡片和大部分装饰。
+- 375px 逐页无水平溢出；640/1280 截图与灰度检查通过。
+- 验收报告：`docs/verification/p4-hub-visual-language-implementation.md`。
+- 视觉与文案冻结；下一阶段只补真实内容，计划见 `docs/decisions/p4-hub-content-plan.md`。
+- `OFF SCREEN` 暂时保留；Music 已有真实内容，Games 已移出交付目标，后续只按实际观感判断是否仍然合适。
+
+**Phase 3 内容填充（进行中）**
+
+- Social：GitHub / Steam / 网易云音乐三个真实链接已接入。
+- YouJu：介绍、架构、进度完成；三张真实界面截图（入口 / 房间 / 对局）已接入项目页；未发现公开 YouJu 仓库，在线体验待部署。
+- Music：网易云公开歌单中的 10 首真实曲目已接入，不使用封面、不嵌入播放器。
+- About：保留简短自我介绍与社交入口，不再扩展。
+- Games：已移出 Phase 3 交付目标；保留现有页面与空状态「还没有整理。」，不公开 Steam 游戏库。
+- Journal：仍为空状态，等待真实文章。
+
+**Phase 3.1 内容收尾（已验收冻结）**
+
+- YouJu 截图公开安全审计：通过，无高/中风险；房间截图 caption/alt 已修正。
+- 全站内容完整性验收：通过；七个页面、内部/外部链接、图片、空状态、375/640/1280 排版和基础 SEO 均通过。
+- 两项建议已修正：Open Graph 改为 per-page（7/7 对齐）；Home 音乐描述与 Music 页同步。
+- H1/H3 标题层级暂不处理，保留为可选观察。
+- 阶段结论：2026-11-25 报告级验收通过，内容与视觉冻结。
+- 验收报告：`docs/verification/p4-hub-phase-3-1-screenshot-audit.md`、`docs/verification/p4-hub-phase-3-1-content-audit.md`、`docs/verification/p4-hub-phase-3-1-content-fixes.md`。
+
+**Phase 3.2 发布决策（轨道 A 已冻结）**
+
+- 决策已冻结；ICP / DNSPod / SSH 已按负责人确认；P4-1 本机真实 age 31/31（复验）且本机恢复演练通过，VPS/真实电脑离线副本/独立恢复待验收；仍未获部署授权。
+- P4-1 本机 WSL2 + Docker Engine 已安装（Ubuntu 26.04 在 D:，Docker 29.1.3）；youju-tools 镜像已构建（age 1.1.1）；VPS/真实电脑离线副本/独立恢复待验收；生产密钥方案 B（简化）已确定（单 identity；单份电脑离线副本），本机测试备份恢复演练已通过（31/31）；生产 identity 已生成并本地验证（2026-11-26）；未接入 VPS；保存路径 `D:\YouJu-Secrets`（ACL 仅当前用户）；真实电脑加密备份副本待建立；多 recipient / 轮换本机 7/7 作为未来 C 参考；P4 轻量生产标准已冻结（不采购对象存储；单份电脑离线副本；飞书告警可选或每周人工检查）；基础镜像 digest 上游核对通过，Dockerfile 未改；VPS Docker/Caddy 已运行，80/443 已放通；P4-1 生产备份/独立恢复待验收。
+- 轨道 A：`kacyraho.site` 公开；`play.kacyraho.site` 由 Caddy 对所有路径统一维护/404；YouJu 不提供在线体验链接。
+- 发布门禁收敛为个人站最小发布面；P4-1 真实 age 等既有 S0 保留，不豁免。
+- 轨道 B（游局公开）暂缓，P4-2～P4-4 全量门禁保留。
+- 公开面：内容、链接、SEO、OG 已就绪；YouJu 仓库/在线体验不阻塞 A。
+- `Opencode.pem`：已移出、副本核验完成、腾讯云已绑定；轮换暂不要求，如未来发现暴露再撤销/轮换。
+- 阻塞项：80/443 与 HTTPS、P4-1 VPS/真实电脑离线副本/独立恢复未验收、个人站 Caddy/Compose/env、P4-2 公开面安全、P4-3 最低可观测性。
+- 详细清单：`docs/decisions/p4-hub-phase-3-2-release-readiness.md`。
+
+**验收方向**
+
+- 根域 `/games` 与 `/games/*` 永不重定向到 play。
+- 根域 `/api/*` 404；play 现有 API/SSE 正常。
+- 未配置 Social 链接显示“链接待配置”，不生成假 URL。
+- 真实生产构建下 RSC 导航、刷新、前进/后退正常。
 
 ### P5 密令完整玩法（规则确认后，约 5～8 天）
 
@@ -575,11 +655,12 @@ SQLite 需要持久文件系统，SSE 需要长连接，管理员结算和定时
 - 管理员操作必须有审计。
 - 支持暂停/恢复游戏日。
 - 结算失败可重试；进程中断可安全恢复。
-- 管理员 TOTP 双因素认证是**正式公网部署前的必要安全要求**，不阻塞当前开发。
+- 管理员 TOTP 双因素认证是**游局公开或管理面暴露前的必要安全要求**；轨道 A 仅公开个人站时可延后，不阻塞当前开发。
+- **实现状态（2026-11-26）**：P4-2.3 已在本机完成 Better Auth `twoFactor`、服务端强制校验、登录二次验证 UI、管理员安全页、加密恢复码与 CLI 重置；P4-2.4.2 已补齐 9 个管理端点限流并清理假配置；P4-2.5 只读安全收尾盘点完成；P4-2.6 已完成审计邮箱清理、TOTP 辅助端点 no-store 与三个玩家 mutation 限流。当前全量 179/179 测试与构建通过，P4-2.3、P4-2.4.2、P4-2.5、P4-2.6 均已报告级验收通过。生产管理员绑定与部署验收未做。
 
-**待确认**：是否只有你一个管理员、是否需要第二个管理员账号；TOTP 的具体实现时机（建议 P4 上线前）。
+**待确认**：是否只有你一个管理员、是否需要第二个管理员账号；TOTP 已在本机实现，生产绑定安排在开放 play 前。
 
-**推荐**：初期单管理员 + 强密码；P4 上线前启用 TOTP；结算使用预览 + previewHash + 快照 + 二次确认。
+**推荐**：初期单管理员 + 强密码；TOTP 已在本机实现，开放 play 前完成生产绑定；结算使用预览 + previewHash + 快照 + 二次确认。
 
 ### D8. 视觉方向
 
@@ -712,5 +793,62 @@ P0 已通过（2026-11-23）。实际结果：
 | `docs/verification/p1-rooms-acceptance.md` | P1 房间子阶段验收报告 |
 | `docs/verification/p1-ui-acceptance.md` | P1 UI 人工验收记录 |
 | `docs/decisions/p2-room-game-lifecycle.md` | P2-A 房间→游戏生命周期提案 |
+| `docs/verification/p2a-acceptance.md` | P2-A 引擎验收报告 |
+| `docs/verification/p2b-acceptance.md` | P2-B 示例游戏验收报告 |
+| `docs/rules/demo-quick.md` | `demo-quick` 暗牌竞速规则 |
+| `docs/decisions/p3-persistent-game-design.md` | P3 长期游戏架构设计提案 |
+| `docs/decisions/p3-1-implementation-plan.md` | P3-1 Schema 与契约实施计划 |
+| `docs/verification/p3-1-acceptance.md` | P3-1 实施验收报告 |
+| `docs/decisions/p3-2-service-design.md` | P3-2 长期游戏服务层设计 |
+| `docs/decisions/p3-2-implementation-plan.md` | P3-2 实施计划 |
+| `docs/verification/p3-2-1-acceptance.md` | P3-2-1 创建与管理员 API 验收报告 |
+| `docs/verification/p3-2-2-acceptance.md` | P3-2-2 GameDay 服务验收报告 |
+| `docs/verification/p3-2-3-acceptance.md` | P3-2-3 Submission 服务验收报告 |
+| `docs/verification/p3-2-4-acceptance.md` | P3-2-4 视图/历史/SSE 验收报告 |
+| `docs/verification/p3-2-acceptance.md` | P3-2 端到端安全验收报告 |
+| `docs/verification/p1-auth-audit.md` | P1-AUTH 注册端点绕过专项审计 |
+| `docs/decisions/p3-3-settlement-design.md` | P3-3 结算架构设计 |
+| `docs/decisions/p3-3-implementation-plan.md` | P3-3 实施计划 |
+| `docs/verification/p3-3-1-acceptance.md` | P3-3-1 LOCK/PREVIEW 验收报告 |
+| `docs/verification/p3-3-2-acceptance.md` | P3-3-2 SETTLE 验收报告 |
+| `docs/verification/p3-3-3-acceptance.md` | P3-3-3 RECOVERY/ROLLBACK 验收报告 |
+| `docs/verification/p3-3-4-acceptance.md` | P3-3-4 最终端到端验收报告 |
+| `docs/decisions/p4-risk-register.md` | P4 风险清单与实施顺序 |
+| `docs/decisions/p4-4-vps-deployment-plan.md` | P4-4 VPS 部署准备与实施计划 |
+| `docs/decisions/p4-hub-routing.md` | P4-HUB Phase 0：个人站与游局双入口路由设计 |
+| `docs/verification/p4-hub-phase-1-acceptance.md` | P4-HUB Phase 1：Host 路由与个人站骨架验收报告 |
+| `docs/verification/p4-hub-phase-2-acceptance.md` | P4-HUB Phase 2：内容结构与响应式验收报告 |
+| `docs/decisions/p4-hub-visual-language.md` | P4-HUB 视觉语言与文案规范 |
+| `docs/verification/p4-hub-visual-language-implementation.md` | P4-HUB 视觉语言集中实现验收报告 |
+| `docs/decisions/p4-hub-content-plan.md` | P4-HUB Phase 3 内容填充计划 |
+| `docs/verification/p4-hub-phase-3-1-screenshot-audit.md` | P4-HUB Phase 3.1 YouJu 截图公开安全审计 |
+| `docs/verification/p4-hub-phase-3-1-content-audit.md` | P4-HUB Phase 3.1 全站内容完整性验收 |
+| `docs/verification/p4-hub-phase-3-1-content-fixes.md` | P4-HUB Phase 3.1 Open Graph 与 Home 音乐描述修正验收 |
+| `docs/decisions/p4-hub-phase-3-2-release-readiness.md` | P4-HUB Phase 3.2 轨道 A 发布决策与验收清单 |
+| `docs/verification/p4-hub-track-a-deployment-acceptance.md` | P4-HUB 轨道 A 首次部署与线上验收 |
+| `docs/verification/p4-hub-operations-baseline.md` | P4-HUB 线上维护基线（现状、人工检查、限制） |
+| `docs/decisions/p4-2-p4-3-scope.md` | P4-2 / P4-3 范围决策与实施状态（P4-2.3 已实施，其余未实施） |
+| `docs/verification/p4-2-1-auth-inventory.md` | P4-2.1 认证与权限现状盘点 |
+| `docs/verification/p4-2-2-permission-matrix.md` | P4-2.2 资源归属与权限测试矩阵 |
+| `docs/verification/p4-2-2-1-sse-revocation.md` | P4-2.2.1 SSE 权限撤销修复与验收 |
+| `docs/decisions/p4-2-3-totp-design.md` | P4-2.3 管理员 TOTP 设计与实现记录 |
+| `docs/verification/p4-2-3-admin-totp.md` | P4-2.3 管理员 TOTP 实现与验收 |
+| `docs/verification/p4-2-4-1-admin-rate-limit-config-inventory.md` | P4-2.4.1 管理端点限流与配置口径盘点 |
+| `docs/verification/p4-2-4-2-admin-rate-limit-config.md` | P4-2.4.2 管理端点限流与配置清理实施 |
+| `docs/verification/p4-2-5-security-closeout.md` | P4-2.5 安全收尾盘点 |
+| `docs/verification/p4-2-6-security-hardening.md` | P4-2.6 安全小范围加固 |
+| `docs/verification/p4-2-final-acceptance.md` | P4-2 最终回归与冻结验收 |
+| `docs/verification/p4-3-1-observability-inventory.md` | P4-3.1 可观测性只读盘点 |
+| `docs/verification/p4-1-real-age-execution-checklist.md` | P4-1 真实 age 执行清单（准备阶段） |
+| `docs/verification/p4-1-real-age-local-acceptance.md` | P4-1 本机真实 age 验收报告（31/31） |
+| `docs/verification/p4-1-real-age-local-evidence.json` | P4-1 本机真实 age 验收证据 |
+| `docs/decisions/p4-1-production-key-management.md` | P4-1 生产 age 密钥管理与恢复决策（方案 B） |
+| `docs/decisions/p4-1-production-infrastructure-selection.md` | P4-1 对象存储、告警与镜像来源选型（未来参考） |
+| `docs/decisions/p4-lightweight-production-standard.md` | P4 个人项目轻量生产标准（当前验收口径） |
+| `docs/verification/p4-1-image-provenance-verification.md` | P4-1 基础镜像 digest 上游核验 |
+| `docs/verification/p4-1-multi-recipient-check.md` | P4-1 多 recipient / 轮换本机检查（7/7） |
+| `docs/verification/wsl2-docker-local-build-environment.md` | 本机 WSL2 + Docker Engine 构建环境记录 |
+| `docs/verification/p4-4-1-acceptance.md` | P4-4-1 部署文件与 standalone 验收报告 |
+| `docs/verification/p4-1-acceptance.md` | P4-1 数据安全基线验收报告 |
 | `docs/ops.md` | 部署、备份、恢复手册（P4 完善） |
 | `docs/decisions/` | 架构决策记录（ADR） |

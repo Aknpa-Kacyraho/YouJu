@@ -2,7 +2,7 @@ import "dotenv/config";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { anonymous } from "better-auth/plugins";
+import { anonymous, twoFactor } from "better-auth/plugins";
 import { prisma } from "../db/client";
 import { runGuestLinkMigration } from "./guest-migration";
 import { getTrustedOrigins } from "@/lib/request";
@@ -61,6 +61,8 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: getTrustedOrigins(),
+  // TOTP 重置只走本地/VPS CLI；不提供网页端禁用入口。
+  disabledPaths: ["/two-factor/disable"],
   plugins: [
     anonymous({
       onLinkAccount: async ({ anonymousUser, newUser }) => {
@@ -68,6 +70,18 @@ export const auth = betterAuth({
           anonymousUserId: anonymousUser.user.id,
           newUserId: newUser.user.id,
         });
+      },
+    }),
+    twoFactor({
+      issuer: "游局 YouJu",
+      skipVerificationOnEnable: false,
+      // 恢复码使用插件加密存储；每个恢复码只显示一次、成功后立即消费。
+      backupCodeOptions: { storeBackupCodes: "encrypted" },
+      // 管理员连续输错 10 次后锁定 15 分钟。
+      accountLockout: {
+        enabled: true,
+        maxFailedAttempts: 10,
+        durationSeconds: 900,
       },
     }),
     nextCookies(),

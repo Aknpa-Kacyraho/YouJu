@@ -1,10 +1,11 @@
 import { apiError, apiOk } from "@/lib/api";
+import { withApiLogging } from "@/lib/with-api-logging";
 import { getCurrentSession } from "@/platform/auth/guards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   try {
     const current = await getCurrentSession(request.headers);
     if (!current) {
@@ -22,3 +23,5 @@ export async function GET(request: Request) {
     return apiError(error);
   }
 }
+
+export const GET = withApiLogging("/api/auth/me", handleGet);

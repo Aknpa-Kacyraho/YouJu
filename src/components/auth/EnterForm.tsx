@@ -3,8 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { FOCUS_RING } from "@/components/focus-ring";
 
 type Mode = "guest" | "login";
+
+const COLOR_TRANSITION =
+  "transition-[color,background-color,border-color,text-decoration-color,fill,stroke]";
 
 export function EnterForm() {
   const router = useRouter();
@@ -12,6 +16,9 @@ export function EnterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [twoFactor, setTwoFactor] = useState(false);
+  const [useBackupCode, setUseBackupCode] = useState(false);
+  const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -22,18 +29,56 @@ export function EnterForm() {
     return payload?.error?.message ?? payload?.message ?? "操作失败，请重试";
   }
 
+  async function routeAfterSignIn() {
+    try {
+      const response = await fetch("/api/auth/me", { cache: "no-store" });
+      if (response.ok) {
+        const payload = (await response.json()) as {
+          data?: { user?: { role?: string; twoFactorEnabled?: boolean } };
+        };
+        const user = payload.data?.user;
+        if (user?.role === "ADMIN" && user.twoFactorEnabled === false) {
+          router.push("/admin/security");
+          router.refresh();
+          return;
+        }
+      }
+    } catch {
+      // 读取身份失败不阻塞登录；管理 API 仍会在服务端强制 TOTP。
+    }
+
+    router.push("/rooms");
+    router.refresh();
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
     setPending(true);
 
     try {
+      if (twoFactor) {
+        const endpoint = useBackupCode
+          ? "/api/auth/two-factor/verify-backup-code"
+          : "/api/auth/two-factor/verify-totp";
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+
+        if (!response.ok) {
+          setError(await readError(response));
+          return;
+        }
+
+        await routeAfterSignIn();
+        return;
+      }
+
       const endpoint =
         mode === "guest" ? "/api/auth/guest" : "/api/auth/sign-in/email";
-      const body =
-        mode === "guest"
-          ? { name }
-          : { email, password };
+      const body = mode === "guest" ? { name } : { email, password };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -46,8 +91,31 @@ export function EnterForm() {
         return;
       }
 
-      router.push("/rooms");
-      router.refresh();
+      if (mode === "guest") {
+        const payload = (await response.json().catch(() => null)) as {
+          data?: { nameUpdated?: boolean };
+        } | null;
+        if (payload?.data?.nameUpdated === false) {
+          router.push("/rooms?notice=guest-name-unsaved");
+          router.refresh();
+          return;
+        }
+      }
+
+      if (mode === "login") {
+        const payload = (await response.json().catch(() => null)) as {
+          twoFactorRedirect?: boolean;
+        } | null;
+        if (payload?.twoFactorRedirect) {
+          setTwoFactor(true);
+          setUseBackupCode(false);
+          setCode("");
+          setPassword("");
+          return;
+        }
+      }
+
+      await routeAfterSignIn();
     } catch {
       setError("网络异常，请稍后重试");
     } finally {
@@ -55,33 +123,91 @@ export function EnterForm() {
     }
   }
 
+  function resetTwoFactor() {
+    setTwoFactor(false);
+    setUseBackupCode(false);
+    setCode("");
+    setError("");
+  }
+
   return (
     <div className="w-full rounded-2xl border border-line bg-surface p-6 sm:p-8">
-      <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-raised p-1">
-        <button
-          type="button"
-          onClick={() => setMode("guest")}
-          className={`min-h-10 rounded-lg text-sm transition-colors ${
-            mode === "guest" ? "bg-brand/15 text-brand" : "text-ink-muted"
-          }`}
+      {twoFactor ? (
+        <div className="rounded-xl border border-brand/30 bg-brand/10 px-4 py-3 text-[15px] text-ink">
+          已通过密码验证。请输入{useBackupCode ? "恢复码" : "认证器中的 6 位验证码"}完成登录。
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-label="登录方式"
+          className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-raised p-1"
         >
-          游客进入
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("login")}
-          className={`min-h-10 rounded-lg text-sm transition-colors ${
-            mode === "login" ? "bg-brand/15 text-brand" : "text-ink-muted"
-          }`}
-        >
-          邮箱登录
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => setMode("guest")}
+            aria-pressed={mode === "guest"}
+            className={`min-h-11 rounded-lg text-[15px] ${COLOR_TRANSITION} ${FOCUS_RING} ${
+              mode === "guest" ? "bg-brand/15 text-brand" : "text-ink-muted"
+            }`}
+          >
+            游客进入
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("login")}
+            aria-pressed={mode === "login"}
+            className={`min-h-11 rounded-lg text-[15px] ${COLOR_TRANSITION} ${FOCUS_RING} ${
+              mode === "login" ? "bg-brand/15 text-brand" : "text-ink-muted"
+            }`}
+          >
+            邮箱登录
+          </button>
+        </div>
+      )}
 
       <form onSubmit={submit} className="mt-6 space-y-4">
-        {mode === "guest" ? (
+        {twoFactor ? (
+          <>
+            <label className="block">
+              <span className="text-[15px] text-ink-muted">
+                {useBackupCode ? "恢复码" : "6 位验证码"}
+              </span>
+              <input
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                required
+                autoFocus
+                autoComplete="one-time-code"
+                inputMode={useBackupCode ? "text" : "numeric"}
+                maxLength={useBackupCode ? 32 : 6}
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 font-mono text-lg tracking-[0.2em] text-ink focus:border-brand"
+                placeholder={useBackupCode ? "xxxxx-xxxxx" : "123456"}
+              />
+            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[15px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setUseBackupCode((value) => !value);
+                  setCode("");
+                  setError("");
+                }}
+                className="min-h-11 text-brand hover:underline"
+              >
+                {useBackupCode ? "改用验证器验证码" : "使用恢复码"}
+              </button>
+              <button
+                type="button"
+                onClick={resetTwoFactor}
+                className="min-h-11 text-ink-muted hover:text-ink"
+              >
+                返回登录
+              </button>
+            </div>
+          </>
+        ) : mode === "guest" ? (
           <label className="block">
-            <span className="text-sm text-ink-muted">昵称</span>
+            <span className="text-[15px] text-ink-muted">昵称</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -89,26 +215,26 @@ export function EnterForm() {
               maxLength={16}
               required
               autoComplete="nickname"
-              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+              className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
               placeholder="例如：夜航员"
             />
           </label>
         ) : (
           <>
             <label className="block">
-              <span className="text-sm text-ink-muted">邮箱</span>
+              <span className="text-[15px] text-ink-muted">邮箱</span>
               <input
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 type="email"
                 required
                 autoComplete="email"
-                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
                 placeholder="you@example.com"
               />
             </label>
             <label className="block">
-              <span className="text-sm text-ink-muted">密码</span>
+              <span className="text-[15px] text-ink-muted">密码</span>
               <input
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
@@ -117,7 +243,7 @@ export function EnterForm() {
                 maxLength={128}
                 required
                 autoComplete="current-password"
-                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink outline-none focus:border-brand"
+                className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
                 placeholder="至少 10 位"
               />
             </label>
@@ -125,7 +251,11 @@ export function EnterForm() {
         )}
 
         {error ? (
-          <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            aria-atomic="true"
+            className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-[15px] text-danger"
+          >
             {error}
           </p>
         ) : null}
@@ -133,18 +263,26 @@ export function EnterForm() {
         <button
           type="submit"
           disabled={pending}
-          className="min-h-11 w-full rounded-xl bg-brand px-4 text-sm font-medium text-canvas transition-opacity disabled:opacity-60"
+          className={`min-h-11 w-full rounded-xl bg-brand px-4 text-[15px] font-medium text-canvas transition-opacity ${FOCUS_RING} disabled:opacity-60`}
         >
-          {pending ? "处理中…" : mode === "guest" ? "以游客身份进入" : "登录"}
+          {pending
+            ? "处理中…"
+            : twoFactor
+              ? "验证并登录"
+              : mode === "guest"
+                ? "以游客身份进入"
+                : "登录"}
         </button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-ink-muted">
-        已有邀请码？{" "}
-        <Link href="/register" className="text-brand hover:underline">
-          注册账号
-        </Link>
-      </p>
+      {twoFactor ? null : (
+        <p className="mt-5 text-center text-[15px] text-ink-muted">
+          已有邀请码？{" "}
+          <Link href="/register" className="text-brand hover:underline">
+            注册账号
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

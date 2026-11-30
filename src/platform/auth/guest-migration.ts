@@ -9,11 +9,59 @@ export type GuestMigrationStep = (
 ) => Promise<void>;
 
 /**
- * P1 阶段还没有 GamePlayer/GameAction/Submission 等游戏表；
- * P2 引入后在此追加迁移步骤，并补充对应的失败回滚测试。
- * 每个步骤必须在传入的事务内完成，冲突时抛错。
+ * 游客升级时必须把旧匿名用户的所有外键迁移到新注册用户。
+ * 顺序不重要，但任何唯一约束冲突都必须抛错，让整个事务回滚并保留匿名用户。
  */
-export const GUEST_MIGRATION_STEPS: GuestMigrationStep[] = [];
+export const GUEST_MIGRATION_STEPS: GuestMigrationStep[] = [
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.room.updateMany({
+      where: { hostId: anonymousUserId },
+      data: { hostId: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.roomMember.updateMany({
+      where: { userId: anonymousUserId },
+      data: { userId: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.game.updateMany({
+      where: { createdById: anonymousUserId },
+      data: { createdById: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.gamePlayer.updateMany({
+      where: { userId: anonymousUserId },
+      data: { userId: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.gameAction.updateMany({
+      where: { actorId: anonymousUserId },
+      data: { actorId: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.chatMessage.updateMany({
+      where: { userId: anonymousUserId },
+      data: { userId: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.chatMessage.updateMany({
+      where: { deletedById: anonymousUserId },
+      data: { deletedById: newUserId },
+    });
+  },
+  async (tx, anonymousUserId, newUserId) => {
+    await tx.inviteRedemption.updateMany({
+      where: { userId: anonymousUserId },
+      data: { userId: newUserId },
+    });
+  },
+];
 
 export interface GuestLinkInput {
   anonymousUserId: string;

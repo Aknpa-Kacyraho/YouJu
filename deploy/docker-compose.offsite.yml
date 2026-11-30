@@ -1,0 +1,18 @@
+# 可选覆盖文件：把备份复制到宿主机上的第二个目录。
+# 真正的异地备份仍需在宿主机用 rclone/rsync/对象存储同步出去。
+#
+# 用法：
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.offsite.yml \
+#     --profile tools run --rm backup
+#
+# 使用前：
+#   1. 在 .env 设置 BACKUP_OFFSITE_DIR=/mnt/youju-offsite
+#   2. 把下面 source 改成宿主机上的真实目录（不要放在 youju 数据卷内）
+#   3. 该目录不会自动清理，需自行配置保留策略
+
+services:
+  backup:
+    volumes:
+      - type: bind
+        source: /srv/youju-offsite
+        target: /mnt/youju-offsite

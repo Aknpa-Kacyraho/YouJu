@@ -1,13 +1,78 @@
 import { auth } from "@/platform/auth/auth";
 import { guestSchema } from "@/platform/auth/schemas";
 import { apiError } from "@/lib/api";
+import { logger, safeError } from "@/lib/logger";
+import { requestIdFromHeaders } from "@/lib/request-id";
+import { withApiLogging } from "@/lib/with-api-logging";
 import { consumeRateLimit, getClientIp } from "@/platform/rate-limit/limiter";
 import { assertSameOrigin } from "@/lib/request";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
+const NAME_UPDATE_ATTEMPTS = 2;
+
+function parseCookieNames(setCookies: string[]): string | undefined {
+  const names = setCookies
+    .map((cookie) => cookie.split("=")[0]?.trim())
+    .filter((name): name is string => Boolean(name));
+  return names.length > 0 ? names.join(",") : undefined;
+}
+
+function getAppHost(): string | undefined {
+  const appUrl = process.env["APP_URL"];
+  if (!appUrl) return undefined;
+  try {
+    return new URL(appUrl).host || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getDeploymentVersion(): string | undefined {
+  const raw = process.env["APP_VERSION"] ?? process.env["GIT_COMMIT_SHA"];
+  const version = raw?.trim();
+  return version ? version : undefined;
+}
+
+/**
+ * updateUser 失败最多重试一次；仍失败时返回最后一次错误，由调用方决定响应。
+ */
+async function tryUpdateGuestName(
+  headers: Headers,
+  name: string,
+): Promise<{ ok: true } | { ok: false; error: unknown }> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < NAME_UPDATE_ATTEMPTS; attempt += 1) {
+    try {
+      await auth.api.updateUser({ body: { name }, headers });
+      return { ok: true };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  return { ok: false, error: lastError };
+}
+
+/**
+ * 更新失败时从 Session 读取数据库实际昵称；读不到时由调用方回退到
+ * signInAnonymous 返回的初始昵称，绝不回退到本次提交的昵称。
+ */
+async function resolveActualGuestName(
+  headers: Headers,
+): Promise<string | undefined> {
+  try {
+    const session = await auth.api.getSession({ headers });
+    return typeof session?.user?.name === "string"
+      ? session.user.name
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function handlePost(request: Request) {
+  const requestId = requestIdFromHeaders(request.headers);
   try {
     assertSameOrigin(request);
     const body = guestSchema.parse(await request.json());
@@ -59,16 +124,59 @@ export async function POST(request: Request) {
       .filter(Boolean)
       .join("; ");
 
-    if (cookieHeader) {
-      await auth.api
-        .updateUser({
-          body: { name: body.name },
-          headers: new Headers({ cookie: cookieHeader }),
-        })
-        .catch((error) => {
-          // 昵称更新失败不丢弃已创建的游客 Session；客户端可重试 update-user。
-          console.error("guest_name_update_failed", error);
+    let nameUpdated = false;
+    let resolvedName = payload?.user?.name;
+
+    if (!cookieHeader) {
+      logger.error("guest_name_update_failed", {
+        requestId,
+        route: "/api/auth/guest",
+        method: "POST",
+        count: 0,
+        cookiePresent: false,
+        cookieName: parseCookieNames(setCookies),
+        appHost: getAppHost(),
+        appVersion: getDeploymentVersion(),
+        reason: "missing_session_cookie",
+      });
+    } else {
+      // 复用原始请求头（保留 Origin/Host 等上下文），只把旧 Cookie 换成
+      // signInAnonymous 刚签发的新 Session Cookie。
+      const updateHeaders = new Headers(request.headers);
+      updateHeaders.set("cookie", cookieHeader);
+
+      const updateResult = await tryUpdateGuestName(updateHeaders, body.name);
+      if (updateResult.ok) {
+        nameUpdated = true;
+        resolvedName = body.name;
+      } else {
+        resolvedName =
+          (await resolveActualGuestName(updateHeaders)) ?? resolvedName;
+        // 只记录 Cookie 名称/是否存在、APP_URL host、部署版本与安全错误字段；
+        // 不记录 Cookie 值/长度、原始请求头、IP、邮箱、昵称。
+        logger.error("guest_name_update_failed", {
+          requestId,
+          route: "/api/auth/guest",
+          method: "POST",
+          count: NAME_UPDATE_ATTEMPTS,
+          cookiePresent: true,
+          cookieName: parseCookieNames(setCookies),
+          appHost: getAppHost(),
+          appVersion: getDeploymentVersion(),
+          reason: "update_failed",
+          ...safeError(updateResult.error),
         });
+      }
+    }
+
+    const responseUser: Record<string, unknown> = payload?.user
+      ? { ...payload.user }
+      : { isAnonymous: true };
+
+    if (nameUpdated) {
+      responseUser.name = body.name;
+    } else if (resolvedName) {
+      responseUser.name = resolvedName;
     }
 
     const headers = new Headers({
@@ -83,14 +191,19 @@ export async function POST(request: Request) {
       JSON.stringify({
         ok: true,
         data: {
-          user: payload?.user
-            ? { ...payload.user, name: body.name }
-            : { name: body.name, isAnonymous: true },
+          user: responseUser,
+          nameUpdated,
         },
       }),
       { status: 200, headers },
     );
   } catch (error) {
-    return apiError(error);
+    return apiError(error, {
+      requestId,
+      route: "/api/auth/guest",
+      method: "POST",
+    });
   }
 }
+
+export const POST = withApiLogging("/api/auth/guest", handlePost);

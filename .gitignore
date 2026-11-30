@@ -21,16 +21,19 @@
 /coverage
 /.tmp
 
-# env
+# env / keys
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 # database / backups
 /data/*
 !/data/.gitkeep
 /backups/*
 !/backups/.gitkeep
+/deploy/offsite/
 /prisma/*.db
 /prisma/*.db-journal
 /prisma/*.db-wal
@@ -53,3 +56,8 @@ next-env.d.ts
 # os
 .DS_Store
 Thumbs.db
+
+# local agent artifacts
+/.opencode/
+/.playwright-mcp/
+/.tmp-t091b-build.txt

@@ -1,4 +1,7 @@
 import type { AnyGameDefinition } from "./contract";
+import { coopStation } from "./coop-station/definition";
+import { demoQuick } from "./demo-quick/definition";
+import { engineFixture } from "./fixture/definition";
 
 export class GameRegistry {
   private readonly definitions = new Map<string, AnyGameDefinition>();
@@ -44,4 +47,14 @@ export function getGameDefinition(gameType: string): AnyGameDefinition {
 
 export function listGameDefinitions(): readonly AnyGameDefinition[] {
   return gameRegistry.list();
+}
+
+registerGame(demoQuick);
+registerGame(coopStation);
+
+if (
+  process.env["ENABLE_ENGINE_FIXTURE"] === "true" &&
+  !gameRegistry.has(engineFixture.meta.id)
+) {
+  registerGame(engineFixture);
 }

@@ -1,0 +1,9 @@
+# /etc/cron.d/youju-backup
+# 每天 03:15（服务器本地时区）执行一次加密备份。
+# 安装前确认 /opt/youju/.env 权限为 600，且 BACKUP_AGE_RECIPIENT 已配置。
+# 日志写入 /var/log/youju-backup.log，建议同时配置 logrotate。
+
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+15 3 * * * root cd /opt/youju && docker compose --profile tools run --rm backup >> /var/log/youju-backup.log 2>&1
