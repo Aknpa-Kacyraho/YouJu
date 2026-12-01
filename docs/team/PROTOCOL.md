@@ -137,22 +137,18 @@ docs/team/
 
 建议上限 4–6 个长期下属；再多，调度和上下文成本会超过收益。
 
-## 11. Skill 化路线
+## 11. 通用 skill（已落地）
 
-目标：把通用部分打包成 `team-orchestrator` skill（或 `multi-agent-team`），项目只保留差异。
+通用部分已抽成全局 skill `team-orchestrator`，仓库 <https://github.com/Aknpa-Kacyraho/team-orchestrator>，安装位置 `~/.config/opencode/skills/team-orchestrator/`：
 
-前置条件：本项目跑通 **≥2 个完整任务周期**（派活 → 实施 → 验收 → 恢复一次）。
-
-产出物：
-
-- `SKILL.md`：何时用、角色模板、加人规则、恢复流程。
+- `SKILL.md`：何时用、恢复流程、派活/验收、记忆纪律、加人规则。
 - `templates/`：PROTOCOL / CHARTER / MEMORY / STATUS / BOARD / sessions.json。
-- `scripts/`：可选的恢复检查（校验 sessions.json、STATUS、BOARD 一致性）。
-- `/team` 命令。
+- `scripts/team-check.mjs`：只读一致性检查（`node scripts/team-check.mjs <项目根目录>`）。
+- `/team`：全局命令 `~/.config/opencode/commands/team.md`，加载 skill 后按本仓库协议恢复。
 
 分层原则：
 
 - 通用：协议、记忆纪律、恢复流程、加人规则。
-- 项目特定：目录所有权、红线、验收命令、产品设计规范。
+- 项目特定：目录所有权、红线、验收命令、产品设计规范、权限与 git/部署流程。
 
-不要提前抽象；不要把游局/个人站规则写进通用 skill。
+**本文件仍是本项目权威**；与 skill 冲突时以本文件为准。不要把游局/个人站规则写回通用 skill。

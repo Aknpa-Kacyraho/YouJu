@@ -12,7 +12,9 @@
 
 不要在 `team/platform`、`team/rules`、`team/ui` 的子会话里输入——它们没有调度权限。
 
-如果没有 `/team` 命令，直接粘贴这段：
+`/team` 由全局 skill `team-orchestrator` 驱动；本项目只保留 `docs/team/` 差异（协议、角色、所有权、验收命令）。
+
+如果 `/team` 不可用，直接粘贴这段：
 
 ```text
 读 docs/team/BOARD.md、docs/team/sessions.json、docs/team/ARCHITECT.md，恢复总设计师状态；再读 platform/rules/ui 的 STATUS.md，逐个续接下属并汇报团队状态。

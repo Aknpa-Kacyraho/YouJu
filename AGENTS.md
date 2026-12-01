@@ -5,7 +5,7 @@
 
 ## 0. 当前硬边界（2026-11-30）
 
-- `play.kacyraho.site` 仍全路径 404：ICP 备案审核中。**不得用隧道、镜像、临时 DNS/白名单绕过备案开放 play**；任何开放动作需逐项授权。
+- `play.kacyraho.site` 仍全路径 404：ICP 备案已通过（`蜀ICP备2026076032号`），play 仍是 Caddy 轨道 A 的主动关闭，未授权开放。**不得用隧道、镜像、临时 DNS/白名单绕过备案开放 play**；任何开放动作需逐项授权。
 - 未明确授权：不连接/修改 VPS、不部署、不执行生产 migration、不改 Caddy/DNS、不 commit/push、不删除数据或备份。
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 视为冻结范围；修改前先说明理由并重新验收。
 - UI 基础建设已收尾：不主动重开视觉规范重构或反复调焦点/字号/间距，只修实际 bug。
@@ -37,6 +37,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 ```
 
 - **不要用 `next start`**：`output: "standalone"` 不兼容；生产启动走 `npm.cmd start`。
+- 本机看个人站必须带 Host：`http://site.localhost:3000`；游局用 `http://play.localhost:3000`。直接 `localhost:3000` 会绕过 `Host` 路由，命中的是 `src/app/page.tsx`（游局首页）。
 - `data/test.db` 由 `tests/global-setup.ts` 每次删除并 `prisma migrate deploy`；Vitest `fileParallelism: false`。不要与其他进程/agent 并发访问 `test.db`，也不要边跑测试边 build。
 - 并行跑测试/verify 前先建 `docs/team/locks/test.lock` 或 `verify.lock`，结束删除。
 - `data/youju.db` 是有状态开发库；跑 `dev` 前用 `npx.cmd prisma migrate status` 确认，需要时 `npm.cmd run db:migrate`，不要删除。
@@ -108,10 +109,10 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - 只信任 Caddy 规范化后的 `Host`，不用 `X-Forwarded-Host` 选择入口；`next.config.ts` 的 `skipTrailingSlashRedirect` 必须保留。
 - play 开放前必须完成 ICP 备案、真实备份/独立恢复、P4-3/P4-4 门禁，并逐项授权；生产管理员 TOTP 已绑定。2GB VPS 不在机器上 `npm ci`/`next build`，本地构建后传输。
 - **VPS 上不要运行 `docker compose config` / `--format json`**：会把 `BETTER_AUTH_SECRET`、数据库 URL 等 env 明文输出。查状态用 `docker compose ps`、`docker inspect`、`docker exec`；必须看 env 时先脱敏。
-- 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.21`，回滚 `0.1.20`；备份脚本变更不需要重建 app。
+- 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.25`（备案名展示），回滚 `0.1.24`；备份脚本变更不需要重建 app。
 - **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，且 tag 指向实际部署的代码提交；回滚镜像也保留对应 tag。远端是私有 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
 - Studio E2E 按 `docs/team/E2E-GUIDE.md`：不要向所有者索要生产密码/TOTP，不在生产建临时管理员；隔离库 + 临时 ADMIN + 正常 TOTP 绑定；Server Action 要等 POST 响应，不能只等 URL。
-- 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`，会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。
+- 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`，会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。`/team` 由全局 `team-orchestrator` skill 驱动，仓库只保留 `docs/team/` 差异。
 - 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认。
 - 不擅自扩大范围；不写未使用抽象；不静默修改已确认规则；不新增运行时依赖（先说明用途、替代方案、体积/维护风险并获确认）。
 - 不自动 commit/push；提交信息用 Conventional Commits；提交前 `npm.cmd run verify`。
