@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { RatingRadar } from "@/components/hub/rating-radar";
-import { gameRatingKeys } from "@/content/games";
+import { gameRatingKeys, hasGameRatings } from "@/content/games";
 import { getGame } from "@/lib/site-content";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
@@ -97,25 +97,27 @@ export default async function GamePage({ params }: GamePageProps) {
         </div>
       </section>
 
-      <section className="hub-game-rating-section" aria-labelledby="game-rating">
-        <div className="hub-game-rating-copy">
-          <h2 id="game-rating" className="hub-game-section-title">
-            评分
-          </h2>
-          <p className="hub-game-rating-lead">
-            八个维度，0–10 分。评分由站点所有者填写；未填写时显示为「—」。
-          </p>
-          <dl className="hub-game-rating-list">
-            {gameRatingKeys.map(({ key, label }) => (
-              <div key={key}>
-                <dt>{label}</dt>
-                <dd>{entry.ratings[key] ?? "—"}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <RatingRadar title={entry.title} ratings={entry.ratings} size={320} />
-      </section>
+      {hasGameRatings(entry.ratings) ? (
+        <section className="hub-game-rating-section" aria-labelledby="game-rating">
+          <div className="hub-game-rating-copy">
+            <h2 id="game-rating" className="hub-game-section-title">
+              评分
+            </h2>
+            <p className="hub-game-rating-lead">
+              八个维度，0–10 分。评分由站点所有者填写。
+            </p>
+            <dl className="hub-game-rating-list">
+              {gameRatingKeys.map(({ key, label }) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>{entry.ratings[key] ?? "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <RatingRadar title={entry.title} ratings={entry.ratings} size={320} />
+        </section>
+      ) : null}
 
       <p className="hub-game-source">{entry.sourceNote}</p>
     </div>

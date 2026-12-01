@@ -786,6 +786,37 @@ a.hub-social-row:hover .hub-social-icon {
   max-width: 680px;
 }
 
+.hub-prose h2 {
+  margin: 28px 0 10px;
+  color: var(--hub-ink);
+  font-family: var(--hub-font-serif);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.hub-prose ul {
+  margin: 0 0 14px;
+  padding-left: 1.25rem;
+  color: var(--hub-muted);
+  font-size: 0.95rem;
+  line-height: 1.85;
+}
+
+.hub-prose li {
+  margin-bottom: 6px;
+}
+
+.hub-prose a {
+  color: var(--hub-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hub-line);
+  text-underline-offset: 3px;
+}
+
+.hub-prose a:hover {
+  color: var(--hub-accent);
+}
+
 .hub-prose p {
   margin: 0 0 14px;
   color: var(--hub-muted);

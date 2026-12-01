@@ -39,6 +39,10 @@ const emptyRatings: GameRatings = {
   replay: null,
 };
 
+export function hasGameRatings(ratings: GameRatings): boolean {
+  return gameRatingKeys.some(({ key }) => typeof ratings[key] === "number");
+}
+
 // 评分由站点所有者填写；未填写时前台显示「待评分」。
 export const gameEntries: GameEntry[] = [
   {

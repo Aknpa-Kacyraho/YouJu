@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { PageIntro } from "@/components/hub/page-intro";
+import { hasGameRatings } from "@/content/games";
 import { socialLinks } from "@/content/site";
 import { readGames } from "@/lib/site-content";
 import { sitePageMetadata } from "@/lib/site-metadata";
@@ -76,10 +77,12 @@ export default async function GamesPage() {
                   </h2>
                   <p className="hub-game-original">{entry.originalTitle}</p>
                   <p className="hub-game-review">{entry.review}</p>
-                  <p className="hub-game-score-note">
-                    评分待填写
-                    <span>详情页查看雷达图</span>
-                  </p>
+                  {hasGameRatings(entry.ratings) ? (
+                    <p className="hub-game-score-note">
+                      查看评分
+                      <span>详情页八维雷达图</span>
+                    </p>
+                  ) : null}
                 </div>
               </article>
             ))}

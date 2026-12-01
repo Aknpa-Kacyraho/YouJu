@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FOCUS_RING } from "@/components/focus-ring";
+import { siteConfig } from "@/content/site";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -119,7 +120,25 @@ export function RegisterForm() {
         </button>
       </form>
 
-      <p className="mt-5 text-center text-[15px] text-ink-muted">
+      <p className="mt-4 text-center text-xs leading-5 text-ink-muted">
+        注册即表示你已阅读并同意{" "}
+        <a
+          href={`${siteConfig.url}/terms`}
+          className="text-brand hover:underline"
+        >
+          用户协议
+        </a>{" "}
+        和{" "}
+        <a
+          href={`${siteConfig.url}/privacy`}
+          className="text-brand hover:underline"
+        >
+          隐私政策
+        </a>
+        。
+      </p>
+
+      <p className="mt-3 text-center text-[15px] text-ink-muted">
         已有账号？{" "}
         <Link href="/enter" className="text-brand hover:underline">
           返回登录

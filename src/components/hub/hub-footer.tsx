@@ -16,6 +16,8 @@ export function HubFooter() {
               {item.label}
             </Link>
           ))}
+          <Link href="/privacy">隐私</Link>
+          <Link href="/terms">条款</Link>
         </nav>
         <p className="hub-footer-meta">
           <span>{siteConfig.playLive ? "游局" : "游局 · 准备开放"}</span>

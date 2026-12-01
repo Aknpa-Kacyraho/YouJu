@@ -13,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/music",
     "/journal",
     "/about",
+    "/privacy",
+    "/terms",
   ];
 
   const projectPages = projects.map((project) => `/projects/${project.slug}`);

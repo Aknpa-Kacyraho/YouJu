@@ -9,6 +9,7 @@ import {
 } from "@/content/games";
 import {
   journalCategories,
+  journalEntries,
   type JournalEntry,
   type JournalCategory,
 } from "@/content/journal";
@@ -181,9 +182,13 @@ export async function writeGames(games: GameEntry[]): Promise<void> {
   await writeJsonFile(gamesFile, parsed);
 }
 
+function seedPosts(): JournalEntry[] {
+  return journalEntries.map((post) => ({ ...post, body: [...post.body] }));
+}
+
 export async function readPosts(): Promise<JournalEntry[]> {
   const raw = await readJsonFile<unknown>(postsFile);
-  if (raw === null) return [];
+  if (raw === null) return seedPosts();
   return postsSchema.parse(raw) as JournalEntry[];
 }
 

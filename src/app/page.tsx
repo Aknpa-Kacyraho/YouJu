@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Gamepad2, Waves } from "lucide-react";
 import { icp } from "@/content/legal";
+import { siteConfig } from "@/content/site";
 
 export default function Home() {
   return (
@@ -96,6 +97,18 @@ export default function Home() {
             rel="noopener noreferrer"
           >
             {icp.number}
+          </a>
+          <a
+            className="inline-flex min-h-11 items-center text-sm text-ink-muted transition-colors hover:text-brand"
+            href={`${siteConfig.url}/privacy`}
+          >
+            隐私
+          </a>
+          <a
+            className="inline-flex min-h-11 items-center text-sm text-ink-muted transition-colors hover:text-brand"
+            href={`${siteConfig.url}/terms`}
+          >
+            条款
           </a>
         </div>
       </footer>
