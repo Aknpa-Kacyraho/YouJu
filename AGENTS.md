@@ -15,8 +15,9 @@
 - 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）已验收。M2 媒体库（0.1.20；0.1.21 为移动端修复）功能与隔离 E2E 通过，但**生产管理员真实上传、反向代理链路、真实媒体恢复仍未验证**；状态是 Pending Production Acceptance，不要把 64/349 写成生产闭环。T-106 同样只完成隔离 E2E。
 - **Studio M2 验收冻结**：不开发 M2.1、不重构媒体存储；只有真实管理员上传、首次含媒体备份、VPS 外 age identity 恢复演练都完成后，才允许把 M2 标为 `DONE / Production Accepted`。
 - 未确认的音乐删除会由服务端拒绝；0.1.19 起通过 `useActionState` 在编辑页内联提示，不再 500。服务端确认检查必须保留，不要只依赖 checkbox。
-- `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-30 生产快照只有 `games.json`（尚未上传媒体；已验证 manifest 含 `mediaSourceDir=/app/data/media`），`audit.log` 不在快照，异地未配置；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
+- `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-30 生产快照只有 `games.json`（尚未上传媒体；已验证 manifest 含 `mediaSourceDir=/app/data/media`），`audit.log` 不在快照；真正异地副本不做，同机副本见 `D:\YouJu-Backups`；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
 - P4-1 SQLite `db:backup` cron 已于 2026-11-29 安装（03:00，flock + tools 容器只读数据卷）；手动备份和临时身份恢复/基础 Smoke 已通过。生产 age identity 仍不在 VPS，完整恢复仍需离线演练。
+- **备份与联系方式范围（2026-12-01）**：真正异地/离线副本与专用联系邮箱明确不做；公开联系继续用 GitHub，`D:\YouJu-Backups` 只作为同机 VPS 外副本。不要再把这两项列为待办。
 
 ## 1. 命令与环境
 
