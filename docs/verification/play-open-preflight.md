@@ -55,6 +55,8 @@ npm.cmd run test -- tests/integration/room-hub.test.ts tests/unit/sse-client-syn
 
 结果：**6 文件 / 52 项通过**。
 
+生产 TLS/域名下的受控 UI 2p 预演见 `play-ui-preflight-production.md`：临时 app + 独立 DB + IP 白名单，双浏览器完成登录/建房/加入/开局，已回滚且公众仍 404。
+
 ## 6. 开放前仍未完成
 
 - 生产反向代理下的真实浏览器 SSE、登录与 2p 完整一局。
