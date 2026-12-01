@@ -21,6 +21,7 @@ export function HubFooter() {
         </nav>
         <p className="hub-footer-meta">
           <span>{siteConfig.playLive ? "游局" : "游局 · 准备开放"}</span>
+          <span>备案网站名称：{icp.siteName}</span>
           <span>© {new Date().getFullYear()} Kacyraho</span>
           <a
             className="hub-footer-icp"

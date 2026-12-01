@@ -1,4 +1,5 @@
 import { SocialLinks } from "@/components/hub/social-links";
+import { icp } from "@/content/legal";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
 export const metadata = sitePageMetadata({
@@ -52,6 +53,10 @@ export default function AboutPage() {
             <div className="hub-about-fact">
               <dt>兴趣</dt>
               <dd>游戏、音乐、ACG、绘画。</dd>
+            </div>
+            <div className="hub-about-fact">
+              <dt>备案</dt>
+              <dd>{icp.siteName}（ICP 备案网站名称）</dd>
             </div>
           </dl>
         </div>
