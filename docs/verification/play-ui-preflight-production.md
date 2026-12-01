@@ -18,6 +18,7 @@
 - 双方进入 `/games/<id>`，页面均显示“实时已连接”和完整棋盘/私有线索
 - 房主显示“轮到你行动”，第二人显示“等待 UIAlpha”
 - 游戏 SSE 请求存在：`/api/games/<id>/stream`
+- 真实行动：房主点击“跳过” → `POST /actions` 200；房主变为“等待 TurnBeta”，第二人立即变为“轮到你行动”，SSE 同步生效
 - 两个页面无 console error
 - 预演期间测试机访问 play 200；VPS 源 IP 访问仍 404
 
