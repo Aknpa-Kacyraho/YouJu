@@ -277,7 +277,7 @@ export function EnterForm() {
       </form>
 
       <p className="mt-4 text-center text-xs leading-5 text-ink-muted">
-        继续即表示你已阅读并同意{" "}
+        继续即表示你已满 14 周岁，并已阅读同意{" "}
         <a
           href={`${siteConfig.url}/terms`}
           className="text-brand hover:underline"

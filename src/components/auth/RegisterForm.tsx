@@ -120,23 +120,30 @@ export function RegisterForm() {
         </button>
       </form>
 
-      <p className="mt-4 text-center text-xs leading-5 text-ink-muted">
-        注册即表示你已阅读并同意{" "}
-        <a
-          href={`${siteConfig.url}/terms`}
-          className="text-brand hover:underline"
-        >
-          用户协议
-        </a>{" "}
-        和{" "}
-        <a
-          href={`${siteConfig.url}/privacy`}
-          className="text-brand hover:underline"
-        >
-          隐私政策
-        </a>
-        。
-      </p>
+      <label className="mt-4 flex items-start gap-2 text-left text-xs leading-5 text-ink-muted">
+        <input
+          type="checkbox"
+          required
+          className="mt-1 size-4 shrink-0 accent-brand"
+        />
+        <span>
+          我已满 14 周岁，并已阅读同意{" "}
+          <a
+            href={`${siteConfig.url}/terms`}
+            className="text-brand hover:underline"
+          >
+            用户协议
+          </a>{" "}
+          和{" "}
+          <a
+            href={`${siteConfig.url}/privacy`}
+            className="text-brand hover:underline"
+          >
+            隐私政策
+          </a>
+          。
+        </span>
+      </label>
 
       <p className="mt-3 text-center text-[15px] text-ink-muted">
         已有账号？{" "}
