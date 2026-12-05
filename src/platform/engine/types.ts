@@ -26,6 +26,7 @@ export interface GameViewPayload {
   deadlineAt: number | null;
   finished: boolean;
   selfSeat: number;
+  submittedSeats: number[];
   players: Array<{
     seat: number;
     displayName: string;
@@ -56,4 +57,7 @@ export interface GameActionResult {
   status: "ACTIVE" | "FINISHED";
   finished: boolean;
   idempotent: boolean;
+  /** 同时行动：本轮还在等待其他玩家。 */
+  pending?: boolean;
+  submittedSeats?: number[];
 }

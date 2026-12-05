@@ -9,6 +9,8 @@ export interface GameMeta {
   name: string;
   description: string;
   modes: readonly GameMode[];
+  /** 默认 sequential；simultaneous 表示全员提交后统一结算。 */
+  turnMode?: "sequential" | "simultaneous";
   players: {
     min: number;
     max: number;
@@ -55,6 +57,12 @@ export interface GameAction {
   actionId: string;
   type: string;
   payload: JsonObject;
+}
+
+/** 同时行动：一个座位在本轮提交的行动。 */
+export interface RoundAction {
+  seat: number;
+  action: GameAction;
 }
 
 export interface Submission {
@@ -125,6 +133,13 @@ export interface GameDefinition<TState, TView> {
     ctx: ActionContext,
   ): GameResult<StateChange<TState>>;
 
+  /** 同时行动游戏必须实现：全员提交后统一结算一次。纯函数，无 IO。 */
+  resolveRound?(
+    state: TState,
+    actions: readonly RoundAction[],
+    ctx: GameContext,
+  ): GameResult<StateChange<TState>>;
+
   /** 长期游戏必须实现。必须确定性。 */
   settle?(
     state: TState,
@@ -161,6 +176,11 @@ export interface AnyGameDefinition {
     action: GameAction,
     ctx: ActionContext,
   ): GameResult<StateChange<unknown>>;
+  resolveRound?(
+    state: unknown,
+    actions: readonly RoundAction[],
+    ctx: GameContext,
+  ): GameResult<StateChange<unknown>>;
   settle?(
     state: unknown,
     submissions: readonly Submission[],
@@ -193,7 +213,17 @@ export function defineGame<TState, TView>(
     throw new Error(`Game ${meta.id} stateVersion must be a positive integer`);
   }
   if (meta.modes.includes("quick") && typeof definition.act !== "function") {
-    throw new Error(`Quick game ${meta.id} must implement act`);
+    if (meta.turnMode !== "simultaneous" || typeof definition.resolveRound !== "function") {
+      throw new Error(`Quick game ${meta.id} must implement act`);
+    }
+  }
+  if (
+    meta.turnMode === "simultaneous" &&
+    typeof definition.resolveRound !== "function"
+  ) {
+    throw new Error(
+      `Simultaneous game ${meta.id} must implement resolveRound`,
+    );
   }
   if (
     meta.modes.includes("persistent") &&

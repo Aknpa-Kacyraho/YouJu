@@ -10,6 +10,7 @@ import {
   readRuntimeStatus,
   requireGameDefinition,
 } from "./definitions";
+import { applySimultaneousAction } from "./game-simultaneous";
 import type { ApplyActionInput, GameActionResult } from "./types";
 
 function isRetryableWriteConflict(error: unknown): boolean {
@@ -34,7 +35,7 @@ function idempotentResult(
   };
 }
 
-export async function applyGameAction(
+async function applySequentialAction(
   gameId: string,
   input: ApplyActionInput,
   now = Date.now(),
@@ -261,4 +262,21 @@ export async function applyGameAction(
   throw lastError instanceof Error
     ? lastError
     : new AppError("CONFLICT", 409, "行动冲突，请重试");
+}
+
+export async function applyGameAction(
+  gameId: string,
+  input: ApplyActionInput,
+  now = Date.now(),
+): Promise<GameActionResult> {
+  const game = await prisma.game.findUnique({
+    where: { id: gameId },
+    select: { gameType: true },
+  });
+  if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
+  const definition = requireGameDefinition(game.gameType);
+  if (definition.meta.turnMode === "simultaneous") {
+    return applySimultaneousAction(gameId, input, now);
+  }
+  return applySequentialAction(gameId, input, now);
 }

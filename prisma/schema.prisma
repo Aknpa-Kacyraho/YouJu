@@ -45,6 +45,7 @@ model User {
   createdGames        Game[]             @relation("GameCreator")
   gamePlayers         GamePlayer[]
   gameActions         GameAction[]
+  actionSubmissions   GameActionSubmission[]
   lockedDays          GameDay[]          @relation("DayLocker")
   pausedDays          GameDay[]          @relation("DayPauser")
   settledDays         GameDay[]          @relation("DaySettler")
@@ -277,6 +278,7 @@ model Game {
   room        Room?
   players     GamePlayer[]
   actions     GameAction[]
+  actionSubmissions GameActionSubmission[]
   days        GameDay[]
   snapshots   GameSnapshot[]
   submissions Submission[]
@@ -321,6 +323,25 @@ model GameAction {
   @@unique([gameId, actionId])
   @@unique([gameId, seq])
   @@index([gameId, createdAt])
+}
+
+// 同时行动：全员提交后统一结算；提交内容在结算前不进入 Game.state。
+model GameActionSubmission {
+  id        String   @id @default(cuid())
+  gameId    String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  round     Int
+  seat      Int
+  actionId  String
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  type      String
+  payload   Json
+  createdAt DateTime @default(now())
+
+  @@unique([gameId, round, seat])
+  @@unique([gameId, actionId])
+  @@index([gameId, round])
 }
 
 enum DayStatus {

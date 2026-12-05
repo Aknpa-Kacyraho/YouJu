@@ -39,6 +39,7 @@ function buildView(
   view: unknown,
   runtime: ReturnType<typeof readRuntimeStatus>,
   gameName: string,
+  submittedSeats: number[],
 ): GameViewPayload {
   return {
     gameId: game.id,
@@ -53,6 +54,7 @@ function buildView(
     deadlineAt: runtime.deadlineAt,
     finished: runtime.finished || game.status === "FINISHED",
     selfSeat: player.seat,
+    submittedSeats,
     players: game.players.map((item) => ({
       seat: item.seat,
       displayName: item.displayName,
@@ -94,6 +96,11 @@ export async function getGameView(
     seat: player.seat,
   };
   const view = projectGameView(definition, state, viewer);
+  const submissions = await prisma.gameActionSubmission.findMany({
+    where: { gameId, round: game.revision },
+    select: { seat: true },
+    orderBy: { seat: "asc" },
+  });
 
   return buildView(
     game,
@@ -101,6 +108,7 @@ export async function getGameView(
     view,
     runtime,
     definition.meta.name,
+    submissions.map((submission) => submission.seat),
   );
 }
 

@@ -1,4 +1,5 @@
 import type { AnyGameDefinition } from "./contract";
+import { catMouse } from "./cat-mouse/definition";
 import { coopStation } from "./coop-station/definition";
 import { demoQuick } from "./demo-quick/definition";
 import { engineFixture } from "./fixture/definition";
@@ -51,6 +52,7 @@ export function listGameDefinitions(): readonly AnyGameDefinition[] {
 
 registerGame(demoQuick);
 registerGame(coopStation);
+registerGame(catMouse);
 
 if (
   process.env["ENABLE_ENGINE_FIXTURE"] === "true" &&

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CatMouseBoard } from "./cat-mouse/ui/CatMouseBoard";
 import { CoopStationBoard } from "./coop-station/ui/CoopStationBoard";
 import { DemoQuickBoard } from "./demo-quick/ui/DemoQuickBoard";
 
@@ -27,6 +28,8 @@ export function GameBoard({
   gameId: string;
 }) {
   switch (gameType) {
+    case "cat-mouse":
+      return <CatMouseBoard gameId={gameId} />;
     case "coop-station":
       return <CoopStationBoard gameId={gameId} />;
     case "demo-quick":
