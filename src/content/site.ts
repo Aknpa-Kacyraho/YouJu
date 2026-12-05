@@ -21,7 +21,7 @@ export const siteConfig = {
   description: "Kacyraho 的个人空间：项目、游戏、音乐和开发记录。",
   url: "https://kacyraho.site",
   playUrl: "https://play.kacyraho.site",
-  playLive: false,
+  playLive: true,
   nav: [
     { href: "/", label: "Home" },
     { href: "/projects", label: "Projects" },

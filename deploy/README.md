@@ -1,6 +1,6 @@
 # 游局 VPS 部署手册（P4-4-1）
 
-> **P4-HUB Phase 0 已确认双入口，轨道 A 配置已落地并完成首次部署**：`kacyraho.site` 个人站，`play.kacyraho.site` 统一 404，`www.kacyraho.site` 301 到根域。
+> **P4-HUB Phase 0 已确认双入口；play 已于 2026-12-05 公开开放**：`kacyraho.site` 个人站，`play.kacyraho.site` 反代游局 app，`www.kacyraho.site` 301 到根域。
 > 路由设计：`docs/decisions/p4-hub-routing.md`。2026-11-26 线上验收通过；P4-1 未接入。
 > 目标形态：Ubuntu Server 26.04 LTS + Docker Compose + Caddy + Next.js standalone + 单实例 Node + SQLite + SSE。
 > 本手册区分：**本地 Windows 命令**、**VPS Ubuntu 命令**、**必须由负责人人工执行的操作**。
@@ -14,7 +14,7 @@
 Internet
   │ 80/443
   ▼
-Caddy 容器（自动 HTTPS；根域反代个人站；play 统一 404；www → 根域）
+Caddy 容器（自动 HTTPS；根域反代个人站；play 反代游局；www → 根域）
   │ app:3000（仅 Docker 内部网络）
   ▼
 app 容器（Next.js standalone，非 root，768MB 限制）
@@ -30,7 +30,7 @@ tools 容器（按需运行，不对外）
 | --- | --- |
 | `Dockerfile` | `runner` 运行镜像、`tools` 迁移/备份镜像、`deps`/`builder` 构建阶段 |
 | `docker-compose.yml` | app、caddy、migrate、backup 服务与资源/日志限制 |
-| `Caddyfile` | 自动 HTTPS、根域个人站反代、play 全路径 404、www 301、安全头 |
+| `Caddyfile` | 自动 HTTPS、根域个人站反代、play 反代游局、www 301、安全头 |
 | `.dockerignore` | 排除 `.env`、数据、备份、密钥、本地生成物 |
 | `deploy/youju.env.example` | 生产环境变量模板（只有占位符） |
 | `deploy/docker-compose.offsite.yml` | 可选的异地备份目录覆盖 |
@@ -38,7 +38,7 @@ tools 容器（按需运行，不对外）
 | `scripts/prepare-standalone.mjs` | 构建后复制 `public` 与 `.next/static` |
 | `scripts/start-standalone.mjs` | 本地 `npm start` 入口，解析相对数据库路径 |
 
-**规范域名是根域 `kacyraho.site`；`www` 301 到根域；`play` 在轨道 A 统一 404，不反代 app。**
+**规范域名是根域 `kacyraho.site`；`www` 301 到根域；`play` 反代 app:3000，公网 `/api/health` 继续 404。**
 
 ---
 
@@ -224,7 +224,7 @@ curl -I https://www.kacyraho.site
 # 根域 /games 必须 200，不能跳 play
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://kacyraho.site/games
 
-# play 轨道 A：所有路径统一 404，不能有应用响应/登录跳转
+# play 已开放：首页 200，公网健康检查仍 404
 curl -s -o /dev/null -w '%{http_code}\n' https://play.kacyraho.site/
 curl -s -o /dev/null -w '%{http_code}\n' https://play.kacyraho.site/api/health
 curl -s -o /dev/null -w '%{http_code}\n' https://play.kacyraho.site/rooms
@@ -234,7 +234,7 @@ ss -lntp | grep -E ':(80|443|3000)\b'
 docker compose port app 3000
 ```
 
-期望：根域 `/api/*` 404、内部健康 200；80 跳 443；www 301 到根域；根域 `/games` 200 且无 play 跳转；play 全路径 404；3000 无输出。
+期望：根域 `/api/*` 404、内部健康 200；80 跳 443；www 301 到根域；根域 `/games` 200 且无 play 跳转；play 首页 200、公网健康检查 404；3000 无输出。
 
 ### 5.2 SSE 验证
 
@@ -384,7 +384,7 @@ docker compose up -d app caddy
 - [ ] 真实 age 备份 + 独立恢复 + 业务 smoke 通过。
 - [ ] 备份失败 webhook 可用。
 - [ ] `.env` 权限 600，日志无 Secret。
-- [ ] 游局公开邀请真实用户前，完成 P4-2 的 TOTP、CSP、完整安全头；轨道 A 仅个人站时不暴露管理面。
+- [ ] 游局已公开（2026-12-05）；TOTP、CSP、完整安全头已完成 P4-2 验收。
 - [ ] ICP 备案完成（广州地域公网服务）。
 
 ---

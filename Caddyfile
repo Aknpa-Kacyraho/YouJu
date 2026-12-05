@@ -1,4 +1,4 @@
-# 根域 = 个人站；play = 轨道 A 统一关闭；www 永久跳转到根域。
+# 根域 = 个人站；play = 游局；www 永久跳转到根域。
 # 域名通过 compose 的环境变量注入，不在仓库写死生产域名。
 {
 	# 只启用 HTTP/1.1 与 HTTP/2；不发布 UDP 443，避免 HTTP/3 不可达时回退。
@@ -40,14 +40,19 @@
 	redir https://{$YOUJU_DOMAIN}{uri} permanent
 }
 
-# 轨道 A：play 暂不开放。所有路径统一 404，不反代 app。
+# play 正式开放：反代到 app；健康检查继续只允许容器内部访问。
 {$YOUJU_PLAY_DOMAIN} {
 	import security_headers
 
+	@health path /api/health
+	respond @health 404
+
+	# 未公开索引前保持 noindex；需要被搜索引擎收录时再移除。
 	header {
-		Cache-Control "no-store"
 		X-Robots-Tag "noindex"
 	}
 
-	respond 404
+	reverse_proxy app:3000 {
+		header_up X-Real-IP {remote_host}
+	}
 }

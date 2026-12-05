@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { icp } from "@/content/legal";
+import { icp, police } from "@/content/legal";
 import { siteConfig } from "@/content/site";
 
 export function HubFooter() {
@@ -30,6 +30,14 @@ export function HubFooter() {
             rel="noopener noreferrer"
           >
             {icp.number}
+          </a>
+          <a
+            className="hub-footer-icp"
+            href={police.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {police.number}
           </a>
         </p>
       </div>

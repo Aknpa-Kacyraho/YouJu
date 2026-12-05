@@ -1,5 +1,5 @@
 import { SocialLinks } from "@/components/hub/social-links";
-import { icp } from "@/content/legal";
+import { icp, police } from "@/content/legal";
 import { sitePageMetadata } from "@/lib/site-metadata";
 
 export const metadata = sitePageMetadata({
@@ -56,7 +56,25 @@ export default function AboutPage() {
             </div>
             <div className="hub-about-fact">
               <dt>备案</dt>
-              <dd>{icp.siteName}（ICP 备案网站名称）</dd>
+              <dd>
+                {icp.siteName}（ICP 备案网站名称）
+                <br />
+                <a
+                  href={icp.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {icp.number}
+                </a>
+                <br />
+                <a
+                  href={police.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {police.number}
+                </a>
+              </dd>
             </div>
           </dl>
         </div>

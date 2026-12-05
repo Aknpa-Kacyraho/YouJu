@@ -19,6 +19,19 @@ export interface JournalEntry {
 // 没有 Studio posts.json 时作为公开站的真实初始记录。
 export const journalEntries: JournalEntry[] = [
   {
+    slug: "police-filing-2026-12-05",
+    title: "公安联网备案通过",
+    date: "2026-12-05",
+    category: "site",
+    summary:
+      "网站完成公安联网备案，备案号川公网安备51130202000678号，页脚已补充查询入口。",
+    body: [
+      "2026-12-05，kacyraho.site 的公安联网备案通过，公安备案号为川公网安备51130202000678号。",
+      "页脚已加入公安备案号与全国互联网安全管理服务平台查询链接；ICP 备案号同步更新为蜀ICP备2026076032号-1。",
+      "备案门禁已完成，游局的公开开放验收继续进行。",
+    ],
+  },
+  {
     slug: "icp-filing-2026-11-30",
     title: "个人网站完成 ICP 备案",
     date: "2026-11-30",

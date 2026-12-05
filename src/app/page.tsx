@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Gamepad2, Waves } from "lucide-react";
-import { icp } from "@/content/legal";
+import { icp, police } from "@/content/legal";
 import { siteConfig } from "@/content/site";
 
 export default function Home() {
@@ -97,6 +97,14 @@ export default function Home() {
             rel="noopener noreferrer"
           >
             {icp.number}
+          </a>
+          <a
+            className="inline-flex min-h-11 items-center text-sm text-ink-muted transition-colors hover:text-brand"
+            href={police.href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {police.number}
           </a>
           <a
             className="inline-flex min-h-11 items-center text-sm text-ink-muted transition-colors hover:text-brand"
