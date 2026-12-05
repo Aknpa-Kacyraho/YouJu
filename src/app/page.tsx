@@ -55,9 +55,9 @@ export default function Home() {
             </div>
             <h2 className="mt-8 text-2xl font-medium text-ink">快速游戏</h2>
             <p className="mt-3 text-[15px] leading-6 text-ink-muted">
-              4～6 人实时开局，几分钟一局。当前可在房间内体验示例牌局。
+              2 人协作或 4～6 人示例局，几分钟一局。进入房间即可开局。
             </p>
-            <p className="mt-8 text-xs text-ink-muted">进入房间即可体验示例牌局</p>
+            <p className="mt-8 text-xs text-ink-muted">进入房间即可开始《共谋》</p>
           </div>
         </article>
 
