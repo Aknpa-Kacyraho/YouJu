@@ -3,6 +3,7 @@ import { catMouse } from "./cat-mouse/definition";
 import { coopStation } from "./coop-station/definition";
 import { demoQuick } from "./demo-quick/definition";
 import { engineFixture } from "./fixture/definition";
+import { sync } from "./sync/definition";
 
 export class GameRegistry {
   private readonly definitions = new Map<string, AnyGameDefinition>();
@@ -53,6 +54,7 @@ export function listGameDefinitions(): readonly AnyGameDefinition[] {
 registerGame(demoQuick);
 registerGame(coopStation);
 registerGame(catMouse);
+registerGame(sync);
 
 if (
   process.env["ENABLE_ENGINE_FIXTURE"] === "true" &&
