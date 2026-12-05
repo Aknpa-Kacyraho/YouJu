@@ -432,6 +432,15 @@ export function CoopStationBoard({ gameId }: { gameId: string }) {
               {view.round}/{view.totalRounds} 回合 · 压力 {view.pressure}/
               {view.maxPressure} · {statusText}
             </p>
+            {view.nextFaultRound !== null ? (
+              <p className="mt-1 text-[13px] text-ink-muted">
+                下一次故障：第 {view.nextFaultRound} 回合结束（压力 +1、泄漏、模块旋转）
+              </p>
+            ) : view.phase === "playing" ? (
+              <p className="mt-1 text-[13px] text-ink-muted">
+                本局不再触发故障；第 {view.totalRounds} 回合结束判定目标。
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -613,6 +622,7 @@ export function CoopStationBoard({ gameId }: { gameId: string }) {
                 <li>· 每人每回合 1 个棋盘行动；公开线索免费，每回合最多 1 条。</li>
                 <li>· 模块安装权拆分；从货舱安装必须由授权玩家执行。</li>
                 <li>· 偶数回合结束触发故障：压力 +1、泄漏、已安装模块旋转。</li>
+                <li>· 需要撑过第 6 回合；第 6 回合故障前压力过高会立即失败，必要时提前维修。</li>
                 <li>· 压力到 3 或 8 回合结束未完成全部目标则失败。</li>
               </ul>
             </section>

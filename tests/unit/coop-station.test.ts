@@ -437,6 +437,12 @@ describe("coop-station projection", () => {
 
     expect(view0.privateClues.every((clue) => clue.ownerSeat === 0)).toBe(true);
     expect(view1.privateClues.every((clue) => clue.ownerSeat === 1)).toBe(true);
+    expect(view0.nextFaultRound).toBe(2);
+    const lateView = projectCoopStation(
+      { ...state, round: 7 },
+      { kind: "player", userId: "user-0", seat: 0 },
+    );
+    expect(lateView.nextFaultRound).toBeNull();
     expect(view0.publicClues).toHaveLength(0);
     expect(view0).not.toHaveProperty("solution");
     const serialized = JSON.stringify(view0);
@@ -503,6 +509,7 @@ describe("coop-station projection", () => {
 
     expect(view.finished).toBe(true);
     expect(view.turnSeat).toBeNull();
+    expect(view.nextFaultRound).toBeNull();
     expect(view.outcome).not.toBeNull();
     expect(view.outcome?.won).toBe(true);
     expect(view.outcome?.solution).toEqual(finished.solution);

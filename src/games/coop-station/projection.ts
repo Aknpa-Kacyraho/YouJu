@@ -25,6 +25,18 @@ function buildZones(state: CoopStationState): ZoneView[] {
   });
 }
 
+/**
+ * 与服务端故障规则保持一致：偶数回合结束触发，最后一回合直接结算。
+ * 只投影“下一次”，玩家不需要自己推导。
+ */
+function nextFaultRound(state: CoopStationState): number | null {
+  if (state.phase === "finished") return null;
+  for (let round = state.round; round < state.totalRounds; round += 1) {
+    if (round % 2 === 0) return round;
+  }
+  return null;
+}
+
 function buildOutcome(state: CoopStationState): CoopOutcomeView {
   const completion = state.completion ?? countCompletion(state);
   const won =
@@ -76,6 +88,7 @@ export function projectCoopStation(
     pressure: state.pressure,
     maxPressure: COOP_MAX_PRESSURE,
     faults: state.faults,
+    nextFaultRound: nextFaultRound(state),
     board: {
       zones: buildZones(state),
       obstacles: state.board.obstacles.map((obstacle) => ({ ...obstacle })),

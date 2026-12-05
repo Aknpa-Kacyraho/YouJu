@@ -192,6 +192,8 @@ export interface CoopStationView {
   pressure: number;
   maxPressure: number;
   faults: number;
+  /** 下一次触发故障的回合；最后一回合直接结算，不会触发故障。 */
+  nextFaultRound: number | null;
   board: {
     zones: ZoneView[];
     obstacles: Obstacle[];
