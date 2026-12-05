@@ -368,6 +368,16 @@ export function CatMouseBoard({ gameId }: { gameId: string }) {
                   搜查
                 </button>
               </div>
+              {view.searchHistory.length ? (
+                <div className="mt-3 border-t border-line/50 pt-2 text-[12px] text-ink-muted">
+                  {view.searchHistory.slice(-3).map((entry) => (
+                    <p key={`${entry.round}-${entry.target}`}>
+                      第 {entry.round} 轮 {entry.target}：
+                      {entry.result === "hot" ? "热" : "冷"}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
             </section>
           )}
 

@@ -42,6 +42,9 @@ export function projectCatMouse(
     exits: [...state.exits],
     fakes: isMouse ? state.mouse.fakes : null,
     searches: isMouse ? null : state.cat.searches,
+    searchHistory: isMouse
+      ? []
+      : state.cat.searchHistory.map((entry) => ({ ...entry })),
     lastTrace: state.lastTrace,
     log: [...state.log],
     outcome: state.phase === "finished" ? buildOutcome(state) : null,

@@ -68,6 +68,11 @@ export interface CatMouseView {
   exits: string[];
   fakes: number | null;
   searches: number | null;
+  searchHistory: Array<{
+    round: number;
+    target: string;
+    result: "hot" | "cold";
+  }>;
   lastTrace: Direction | null;
   log: string[];
   outcome: CatMouseOutcomeView | null;

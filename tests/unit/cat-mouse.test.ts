@@ -217,6 +217,10 @@ describe("cat-mouse projection", () => {
     });
     expect(mouseView.searches).toBeNull();
     expect(catView.searches).toBe(2);
+    expect(mouseView.searchHistory).toEqual([]);
+    expect(catView.searchHistory).toEqual([
+      { round: 1, target: "A1", result: "hot" },
+    ]);
     expect(JSON.stringify(mouseView)).not.toContain("hot");
     expect(JSON.stringify(mouseView)).not.toContain("A1：");
   });
