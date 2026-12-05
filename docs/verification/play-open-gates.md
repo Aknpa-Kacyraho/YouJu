@@ -62,7 +62,7 @@
 
 1. ~~独立恢复~~：**已完成（2026-12-05）**，见 `independent-restore-2026-12-05.md`。
 2. ~~维护窗口~~：**已完成（2026-12-05）**；备份 Caddyfile，应用反代配置，重建 Caddy 容器。
-3. ~~真实反代 smoke~~：**已完成**；`play/` 200、根域/`www` 不受影响、双游客完整局、终局同步、Cookie host-only、`/api/health` 公网 404、无 console error。详见 `play-open-2026-12-05.md`。
+3. ~~真实反代 smoke~~：**已完成**；`play/` 200、根域/`www` 不受影响、双游客完整局、终局同步、Cookie host-only、`/api/health` 公网 404、无 console error；SSE 断线重连与刷新投影通过。详见 `play-open-2026-12-05.md`。
 4. **回滚**：`cp Caddyfile.bak-20261205 Caddyfile` + `docker compose up -d --force-recreate caddy`；镜像回滚把 `YOUJU_IMAGE` 改回 `youju:0.1.25`。
 5. **M2**：真实管理员上传后，再做首次含媒体备份与恢复。
 
