@@ -1,0 +1,254 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import type { AuctionView } from "../rules/types";
+import { FOCUS_RING } from "@/components/focus-ring";
+
+interface GameDto {
+  gameId: string;
+  gameName: string;
+  revision: number;
+  phase: string;
+  finished: boolean;
+  selfSeat: number;
+  submittedSeats: number[];
+  view: AuctionView;
+}
+
+interface ApiEnvelope<T> {
+  ok: boolean;
+  data?: T;
+  error?: { message?: string; code?: string };
+}
+
+async function readError(response: Response): Promise<string> {
+  const payload = (await response.json().catch(() => null)) as
+    | ApiEnvelope<unknown>
+    | null;
+  return payload?.error?.message ?? "操作失败，请重试";
+}
+
+export function AuctionBoard({ gameId }: { gameId: string }) {
+  const [game, setGame] = useState<GameDto | null>(null);
+  const [error, setError] = useState("");
+  const [amount, setAmount] = useState("0");
+  const [submitting, setSubmitting] = useState(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      const payload = (await response.json()) as ApiEnvelope<{ game: GameDto }>;
+      if (payload.data?.game) {
+        setGame(payload.data.game);
+        setError("");
+      }
+    } catch {
+      setError("网络异常，请稍后重试。");
+    }
+  }, [gameId]);
+
+  useEffect(() => {
+    const kick = setTimeout(() => void refresh(), 0);
+    const timer = setInterval(() => void refresh(), 1200);
+    return () => {
+      clearTimeout(kick);
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  const view = game?.view;
+  const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
+  const finished = Boolean(game?.finished) || view?.phase === "finished";
+
+  async function submit() {
+    if (!view || submitting) return;
+    const value = Number(amount);
+    if (!Number.isInteger(value) || value < 0 || value > view.you.cash) {
+      setError("出价必须是 0 到现金之间的整数");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const response = await fetch(
+        `/api/games/${encodeURIComponent(gameId)}/actions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            actionId: crypto.randomUUID(),
+            type: "bid",
+            payload: { amount: value },
+          }),
+        },
+      );
+      if (!response.ok) setError(await readError(response));
+      await refresh();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (!game || !view) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-xl flex-col items-center justify-center px-6 text-center">
+        <p className="text-[15px] text-ink-muted">{error || "正在读取对局…"}</p>
+        <Link
+          href="/rooms"
+          className="mt-8 min-h-11 rounded-full border border-brand/30 bg-brand/10 px-5 text-[15px] leading-[44px] text-brand"
+        >
+          返回房间
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-5 py-6 sm:px-8">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Link href="/rooms" className="text-sm text-ink-muted hover:text-brand">
+            ← 返回房间
+          </Link>
+          <p className="mt-3 text-xs tracking-[0.25em] text-brand">AUCTION</p>
+          <h1 className="mt-2 font-display text-3xl font-semibold text-ink">落槌</h1>
+          <p className="mt-2 text-[15px] text-ink-muted">
+            第 {view.round}/{view.totalRounds} 轮 ·{" "}
+            {finished
+              ? "对局已结束"
+              : submitted
+                ? "已出价，等待其他玩家"
+                : "输入你的暗标"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
+        >
+          刷新
+        </button>
+      </header>
+
+      {error ? (
+        <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-[15px] text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <article className="rounded-2xl border border-line bg-surface p-4">
+          <h2 className="text-xl font-medium text-ink">本轮拍品</h2>
+          {view.lot ? (
+            <>
+              <p className="mt-2 text-[15px] text-ink">
+                {view.lot.category} · 估值区间 {view.lot.low}–{view.lot.high}
+              </p>
+              <p className="mt-1 text-[13px] text-brand">
+                你的情报：{view.lot.info}
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-[15px] text-ink-muted">没有拍品</p>
+          )}
+          {view.lastResult ? (
+            <p className="mt-4 border-t border-line/60 pt-3 text-[13px] text-ink-muted">
+              上一轮：{view.lastResult.category}，实际价值{" "}
+              {view.lastResult.actual}，
+              {view.lastResult.winner === null
+                ? "流拍"
+                : `座位 ${view.lastResult.winner + 1} 以 ${view.lastResult.price} 得标`}
+            </p>
+          ) : null}
+        </article>
+
+        <article className="rounded-2xl border border-line bg-surface p-4">
+          <h2 className="text-xl font-medium text-ink">你的状态</h2>
+          <p className="mt-2 text-[15px] text-ink">现金 {view.you.cash}</p>
+          <p className="mt-1 text-[14px] text-ink-muted">
+            藏品：{view.you.items.length ? view.you.items.map((item) => `${item.category}(${item.value})`).join("、") : "无"}
+          </p>
+          <p className="mt-1 text-[14px] text-brand">
+            合约：{view.you.contract.text}（+{view.you.contract.reward}）
+          </p>
+        </article>
+      </section>
+
+      {finished ? (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <h2 className="text-xl font-medium text-ink">结算</h2>
+          <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
+            {view.outcome?.ranking.map((entry) => (
+              <p key={entry.seat}>
+                座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
+                藏品 {entry.itemsValue}
+                {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
+              </p>
+            ))}
+          </div>
+        </section>
+      ) : submitted ? (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <p className="text-[15px] text-ink-muted">
+            已出价，等待其他玩家。全员出价后统一揭晓。
+          </p>
+        </section>
+      ) : (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <label className="text-[14px] text-ink-muted" htmlFor="bid">
+            出价（0–{view.you.cash}）
+          </label>
+          <div className="mt-2 flex gap-2">
+            <input
+              id="bid"
+              type="number"
+              min={0}
+              max={view.you.cash}
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              className="min-h-11 w-32 rounded-full border border-line bg-surface-raised px-4 text-[15px] text-ink"
+            />
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void submit()}
+              className={`min-h-11 flex-1 rounded-full bg-brand px-4 text-[15px] font-semibold text-[#1a1408] disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              提交暗标
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className="rounded-2xl border border-line bg-surface p-4">
+        <h2 className="text-lg font-medium text-ink">玩家</h2>
+        <div className="mt-2 grid gap-1 text-[14px] text-ink-muted sm:grid-cols-2">
+          {view.players.map((player) => (
+            <p key={player.seat}>
+              座位 {player.seat + 1}
+              {player.seat === game.selfSeat ? "（你）" : ""}：现金{" "}
+              {player.cash} · {player.itemCount} 件藏品
+            </p>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-line bg-surface p-4">
+        <h2 className="text-lg font-medium text-ink">记录</h2>
+        <div className="mt-2 max-h-48 overflow-auto text-[13px] text-ink-muted">
+          {view.log.slice(-10).map((line, index) => (
+            <p key={`${index}-${line}`} className="border-b border-line/40 py-1">
+              {line}
+            </p>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}

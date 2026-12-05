@@ -1,4 +1,5 @@
 import type { AnyGameDefinition } from "./contract";
+import { auction } from "./auction/definition";
 import { catMouse } from "./cat-mouse/definition";
 import { coopStation } from "./coop-station/definition";
 import { demoQuick } from "./demo-quick/definition";
@@ -55,6 +56,7 @@ registerGame(demoQuick);
 registerGame(coopStation);
 registerGame(catMouse);
 registerGame(sync);
+registerGame(auction);
 
 if (
   process.env["ENABLE_ENGINE_FIXTURE"] === "true" &&
