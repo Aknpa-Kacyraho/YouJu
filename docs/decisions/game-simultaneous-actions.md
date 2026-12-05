@@ -1,8 +1,8 @@
 # ADR：同时行动与统一结算（猫鼠 / 同步接入前提）
 
 - 日期：2026-12-05
-- 状态：**提案，未实现、未批准**
-- 关联：`docs/rules/cat-mouse.md`、`docs/rules/sync.md`、`tools/cat-mouse-prototype/`、`tools/sync-prototype/`
+- 状态：**最小版本已实现（0.1.29，仅猫鼠）**
+- 关联：`docs/rules/cat-mouse.md`、`tools/cat-mouse-prototype/`、`tools/sync-prototype/`
 - 目的：让正式游戏支持“双方/多方同时提交行动，服务端统一结算”，而不泄露先提交者的选择
 
 ## 背景
