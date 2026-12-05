@@ -19,6 +19,46 @@ export interface JournalEntry {
 // 没有 Studio posts.json 时作为公开站的真实初始记录。
 export const journalEntries: JournalEntry[] = [
   {
+    slug: "youju-games-2026-12-05",
+    title: "游局新增《猫鼠》《同步》《落槌》",
+    date: "2026-12-05",
+    category: "dev",
+    summary:
+      "三款新快速游戏上线，同时行动能力落地；游局现有四款正式游戏。",
+    body: [
+      "游局新增三款快速游戏：《猫鼠》2 人非对称追逃、《同步》3–4 人同时规划、《落槌》3–6 人暗标拍卖。",
+      "平台新增“同时行动”：所有人提交后才能统一结算，提交内容在结算前不会泄露给对手。",
+      "现有正式游戏：共谋（2p 合作）、猫鼠（2p 对抗）、同步（3–4p）、落槌（3–6p）；暗牌竞速仍为演示局。",
+      "生产版本 0.1.33；同时行动的上线版本为 0.1.29，猫鼠/同步/落槌分别随后接入。",
+    ],
+  },
+  {
+    slug: "youju-live-2026-12-05",
+    title: "游局公开开放",
+    date: "2026-12-05",
+    category: "site",
+    summary:
+      "play.kacyraho.site 从 404 切换为公开可玩，根域加入游局入口。",
+    body: [
+      "2026-12-05，play.kacyraho.site 正式公开开放：Caddy 反代到游局应用，公网可访问。",
+      "开放前完成了独立恢复演练、受控生产 UI 双人对局和完整失败/胜利终局验证。",
+      "根域页脚与页头加入游局入口；公安备案号与 ICP 备案号同步展示。",
+    ],
+  },
+  {
+    slug: "site-projects-2026-12-05",
+    title: "项目页更新：新增两个 GitHub 项目",
+    date: "2026-12-05",
+    category: "content",
+    summary:
+      "补上 Team Orchestrator 与 CS2 NPC Framework，并更新游局的项目状态。",
+    body: [
+      "项目页新增 Team Orchestrator（OpenCode 1+N 多 agent 团队 skill，MIT）与 CS2 NPC Framework（基于 cs_script 的 NPC 框架）。",
+      "游局项目状态更新为已公开开放，并列出当前四款快速游戏。",
+      "GitHub 主页目前有 6 个公开仓库；项目页不再遗漏新仓库。",
+    ],
+  },
+  {
     slug: "police-filing-2026-12-05",
     title: "公安联网备案通过",
     date: "2026-12-05",
