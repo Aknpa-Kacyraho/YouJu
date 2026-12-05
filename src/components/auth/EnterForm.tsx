@@ -25,10 +25,17 @@ export function EnterForm() {
   const [pending, setPending] = useState(false);
 
   async function readError(response: Response): Promise<string> {
+    if (response.status === 429) {
+      return "尝试过于频繁，请等待约 1 分钟再试。";
+    }
     const payload = (await response.json().catch(() => null)) as
       | { error?: { message?: string }; message?: string }
       | null;
-    return payload?.error?.message ?? payload?.message ?? "操作失败，请重试";
+    const message = payload?.error?.message ?? payload?.message;
+    if (message && /too many requests/i.test(message)) {
+      return "尝试过于频繁，请等待约 1 分钟再试。";
+    }
+    return message ?? "操作失败，请重试";
   }
 
   async function routeAfterSignIn() {
@@ -70,6 +77,12 @@ export function EnterForm() {
         });
 
         if (!response.ok) {
+          if (response.status === 401 && twoFactor) {
+            setError(
+              "验证码不正确或已过期。请确认手机时间已自动同步，再试一次。",
+            );
+            return;
+          }
           setError(await readError(response));
           return;
         }
