@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>同步原型</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0d1016; --panel: #161c26; --line: #2a3445; --ink: #e6ebf3; --muted: #8b97a8; --brand: #f0b35a; --danger: #e06060; --ok: #6cc08b; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 920px; margin: 0 auto; padding: 20px 16px 60px; }
+      h1 { font-size: 24px; margin: 8px 0 4px; }
+      h2 { font-size: 17px; margin: 0 0 10px; }
+      p { margin: 6px 0; color: var(--muted); }
+      .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      button, input, select { font: inherit; }
+      button { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #1d2633; color: var(--ink); padding: 0 14px; cursor: pointer; }
+      button:hover { border-color: var(--brand); }
+      button.active { border-color: var(--brand); color: var(--brand); }
+      button:disabled { opacity: .45; cursor: not-allowed; }
+      input, select { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: #111721; color: var(--ink); padding: 0 12px; }
+      input { width: 140px; }
+      .primary { background: var(--brand); color: #1a1408; border-color: var(--brand); font-weight: 600; }
+      .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+      .cell { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: #111721; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); position: relative; }
+      .cell .res { color: var(--ok); font-weight: 700; }
+      .cell .who { color: var(--brand); }
+      .cell.me { border-color: var(--brand); background: #2a2416; }
+      .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+      .log { max-height: 160px; overflow: auto; font-size: 13px; color: var(--muted); }
+      .log div { padding: 2px 0; border-bottom: 1px dashed #222b39; }
+      .hidden { display: none; }
+      .slot { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 8px; }
+      .slots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      @media (max-width: 600px) { .slots { grid-template-columns: 1fr; } }
+      .hint { color: var(--brand); }
+      .ok { color: var(--ok); }
+      .bad { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>同步 · 原型</h1>
+      <p>5×5 地图，5 轮。每轮同时提交 2 个行动：抢资源、干扰、护盾。固定优先级统一结算。</p>
+
+      <section id="lobby" class="panel">
+        <h2>开始</h2>
+        <div class="row">
+          <input id="nameInput" placeholder="昵称" maxlength="12" value="玩家" />
+          <button id="create" class="primary">创建房间</button>
+        </div>
+        <div class="row" style="margin-top: 8px">
+          <input id="codeInput" placeholder="房间码" maxlength="4" />
+          <button id="join">加入房间</button>
+        </div>
+        <p id="lobbyError" class="bad"></p>
+      </section>
+
+      <section id="game" class="panel hidden">
+        <div class="row" style="justify-content: space-between">
+          <div>
+            <h2 id="roomTitle">房间</h2>
+            <p>第 <strong id="round">1</strong>/5 轮 · 座位 <strong id="seat">1</strong></p>
+          </div>
+          <span id="phaseTag" class="tag">等待</span>
+        </div>
+        <p id="goalLine" class="hint"></p>
+        <div class="row" style="margin-top: 12px; align-items: flex-start">
+          <div id="board" class="grid"></div>
+          <div style="flex: 1; min-width: 240px">
+            <p id="statusLine"></p>
+            <div id="startBox" class="hidden">
+              <p>等待至少 3 人加入。房主可以开始。</p>
+              <button id="start" class="primary">开始对局</button>
+            </div>
+            <div id="actionBox" class="hidden">
+              <p>选择 2 个行动：</p>
+              <div class="slots">
+                <div class="slot" id="slot0"></div>
+                <div class="slot" id="slot1"></div>
+                <div class="slot" id="slot2"></div>
+              </div>
+              <button id="submit" class="primary" style="margin-top: 10px">提交行动</button>
+            </div>
+            <p id="outcome" class="ok hidden"></p>
+          </div>
+        </div>
+        <div class="panel" style="margin-top: 14px">
+          <h2>记录</h2>
+          <div id="log" class="log"></div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const STORAGE = "sync-prototype";
+      const DIRS = [["up", "上"], ["down", "下"], ["left", "左"], ["right", "右"]];
+      let session = JSON.parse(localStorage.getItem(STORAGE) || "null");
+      let state = null;
+      let slots = [null, null, null];
+
+      const $ = (id) => document.getElementById(id);
+
+      function renderBoard() {
+        const board = $("board");
+        board.innerHTML = "";
+        for (let row = 0; row < 5; row += 1) {
+          for (let col = 0; col < 5; col += 1) {
+            const cellKey = String.fromCharCode(65 + col) + (row + 1);
+            const el = document.createElement("div");
+            el.className = "cell";
+            const res = state.resources.find((item) => item.cell === cellKey);
+            if (res) {
+              const span = document.createElement("div");
+              span.className = "res";
+              span.textContent = "+" + res.value;
+              el.appendChild(span);
+            }
+            const label = document.createElement("div");
+            label.textContent = cellKey;
+            el.appendChild(label);
+            const here = state.players.filter((p) => p.position === cellKey);
+            if (here.length) {
+              const who = document.createElement("div");
+              who.className = "who";
+              who.textContent = here.map((p) => p.seat + 1).join(",");
+              el.appendChild(who);
+            }
+            if (state.you === cellKey) el.classList.add("me");
+            board.appendChild(el);
+          }
+        }
+      }
+
+      function actionLabel(action) {
+        if (!action) return "未选择";
+        if (action.type === "move") return "移动" + action.dir;
+        if (action.type === "collect") return "收集";
+        if (action.type === "interfere") return "干扰座位" + (action.target + 1);
+        if (action.type === "shield") return "护盾";
+        return "等待";
+      }
+
+      function renderSlot(index) {
+        const box = $("slot" + index);
+        box.innerHTML = "";
+        const title = document.createElement("p");
+        title.textContent = "行动 " + (index + 1) + "：" + actionLabel(slots[index]);
+        box.appendChild(title);
+
+        const kinds = [
+          ["move", "移动"],
+          ["collect", "收集"],
+          ["interfere", "干扰"],
+          ["shield", "护盾"],
+          ["wait", "等待"],
+        ];
+        const kindRow = document.createElement("div");
+        kindRow.className = "row";
+        for (const [kind, label] of kinds) {
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.onclick = () => {
+            if (kind === "move") slots[index] = { type: "move", dir: "up" };
+            else if (kind === "interfere") slots[index] = { type: "interfere", target: 0 };
+            else slots[index] = { type: kind };
+            renderSlot(index);
+          };
+          kindRow.appendChild(b);
+        }
+        box.appendChild(kindRow);
+
+        if (slots[index]?.type === "move") {
+          const row = document.createElement("div");
+          row.className = "row";
+          for (const [dir, label] of DIRS) {
+            const b = document.createElement("button");
+            b.textContent = label;
+            b.className = slots[index].dir === dir ? "active" : "";
+            b.onclick = () => { slots[index] = { type: "move", dir }; renderSlot(index); };
+            row.appendChild(b);
+          }
+          box.appendChild(row);
+        }
+
+        if (slots[index]?.type === "interfere") {
+          const row = document.createElement("div");
+          row.className = "row";
+          for (const player of state.players) {
+            if (player.seat === state.seat) continue;
+            const b = document.createElement("button");
+            b.textContent = "座位 " + (player.seat + 1);
+            b.className = slots[index].target === player.seat ? "active" : "";
+            b.onclick = () => { slots[index] = { type: "interfere", target: player.seat }; renderSlot(index); };
+            row.appendChild(b);
+          }
+          box.appendChild(row);
+        }
+      }
+
+      function render() {
+        if (!state) return;
+        $("roomTitle").textContent = "房间 " + state.code;
+        $("round").textContent = state.round;
+        $("seat").textContent = state.seat + 1;
+        $("phaseTag").textContent = state.phase === "playing" ? "进行中" : state.phase === "finished" ? "已结束" : "等待";
+        $("goalLine").textContent = state.goal ? "你的秘密目标：" + state.goal.text : "";
+        $("statusLine").textContent = state.waitingFor || "";
+        renderBoard();
+
+        const lobby = state.phase === "lobby";
+        $("startBox").classList.toggle("hidden", !lobby);
+        $("actionBox").classList.toggle("hidden", state.phase !== "playing");
+
+        if (state.phase === "playing") {
+          renderSlot(0);
+          renderSlot(1);
+          renderSlot(2);
+        }
+
+        $("log").innerHTML = state.log.map((line) => `<div>${line}</div>`).join("");
+
+        const outcome = $("outcome");
+        if (state.outcome) {
+          outcome.classList.remove("hidden");
+          outcome.textContent = "对局结束：" + state.outcome.ranking.map((item) => `座位${item.seat + 1} ${item.total}分(${item.goalDone ? "目标达成" : "目标未达成"})`).join("；");
+        } else {
+          outcome.classList.add("hidden");
+        }
+      }
+
+      async function api(path, body) {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        return response.json();
+      }
+
+      async function refresh() {
+        if (!session) return;
+        const response = await fetch(`/api/state?code=${session.code}&id=${session.id}`);
+        const data = await response.json();
+        if (!data.ok) { localStorage.removeItem(STORAGE); session = null; return; }
+        state = data.state;
+        $("lobby").classList.add("hidden");
+        $("game").classList.remove("hidden");
+        // 新轮次重置槽位
+        if (state.phase === "playing" && !state.submitted && slots.every((slot) => slot !== null)) {
+          // 保留选择，允许修改后再提交
+        }
+        render();
+      }
+
+      $("create").onclick = async () => {
+        const data = await api("/api/create", { name: $("nameInput").value || "玩家 1" });
+        session = { code: data.code, id: data.id, seat: data.seat };
+        localStorage.setItem(STORAGE, JSON.stringify(session));
+        await refresh();
+      };
+
+      $("join").onclick = async () => {
+        const code = $("codeInput").value.trim().toUpperCase();
+        if (!code) { $("lobbyError").textContent = "输入房间码"; return; }
+        const data = await api("/api/join", { code, name: $("nameInput").value || "玩家" });
+        if (!data.ok) { $("lobbyError").textContent = data.error; return; }
+        session = { code: data.code, id: data.id, seat: data.seat };
+        localStorage.setItem(STORAGE, JSON.stringify(session));
+        await refresh();
+      };
+
+      $("start").onclick = async () => {
+        const result = await api("/api/start", { code: session.code, id: session.id });
+        if (!result.ok) alert(result.error);
+        await refresh();
+      };
+
+      $("submit").onclick = async () => {
+        const actions = slots.filter(Boolean);
+        if (actions.length !== 3) { alert("请选择 3 个行动"); return; }
+        const result = await api("/api/action", { code: session.code, id: session.id, actions });
+        if (!result.ok) alert(result.error);
+        else { slots = [null, null, null]; }
+        await refresh();
+      };
+
+      setInterval(refresh, 800);
+      refresh().catch(() => {});
+    </script>
+  </body>
+</html>
