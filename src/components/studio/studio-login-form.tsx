@@ -20,6 +20,7 @@ export function StudioLoginForm() {
   const [password, setPassword] = useState("");
   const [useBackupCode, setUseBackupCode] = useState(false);
   const [code, setCode] = useState("");
+  const [trustDevice, setTrustDevice] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -37,7 +38,7 @@ export function StudioLoginForm() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({ code }),
+          body: JSON.stringify({ code, trustDevice }),
         });
 
         if (!response.ok) {
@@ -142,6 +143,14 @@ export function StudioLoginForm() {
                 返回登录
               </button>
             </div>
+            <label className="flex items-center gap-2 text-[14px] text-ink-muted">
+              <input
+                type="checkbox"
+                checked={trustDevice}
+                onChange={(event) => setTrustDevice(event.target.checked)}
+              />
+              在此设备上信任 30 天，期间不再要求验证码
+            </label>
           </>
         ) : (
           <>
