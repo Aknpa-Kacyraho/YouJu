@@ -32,7 +32,7 @@ async function readError(response: Response): Promise<string> {
 export function AuctionBoard({ gameId }: { gameId: string }) {
   const [game, setGame] = useState<GameDto | null>(null);
   const [error, setError] = useState("");
-  const [amount, setAmount] = useState("0");
+  const [amount, setAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -69,6 +69,10 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
 
   async function submit() {
     if (!view || submitting) return;
+    if (amount.trim() === "") {
+      setError("请输入出价");
+      return;
+    }
     const value = Number(amount);
     if (!Number.isInteger(value) || value < 0 || value > view.you.cash) {
       setError("出价必须是 0 到现金之间的整数");

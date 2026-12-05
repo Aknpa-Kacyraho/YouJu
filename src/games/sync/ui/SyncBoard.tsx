@@ -307,7 +307,7 @@ export function SyncBoard({ gameId }: { gameId: string }) {
             })}
           </div>
           <p className="mt-3 text-[12px] leading-5 text-ink-muted">
-            数字是座位号；资源格每轮刷新。碰撞会让双方回到原位并取消收集。
+            绿色 +N 是资源格，数字是座位号；资源每轮刷新。碰撞会让双方回到原位并取消收集。
           </p>
         </div>
 
