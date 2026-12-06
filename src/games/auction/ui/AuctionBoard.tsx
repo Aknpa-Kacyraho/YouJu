@@ -18,6 +18,7 @@ interface GameDto {
   selfSeat: number;
   submittedSeats: number[];
   isPractice?: boolean;
+  players: Array<{ seat: number; displayName: string }>;
   view: AuctionView;
   outcome?: { result?: string; reason?: string } | null;
 }
@@ -76,6 +77,9 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
   const view = game?.view;
   const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
   const finished = Boolean(game?.finished) || view?.phase === "finished";
+  const playerNames = new Map(
+    game?.players.map((player) => [player.seat, player.displayName]) ?? [],
+  );
   const introKey = `auction-intro:${gameId}`;
   const mounted = useSyncExternalStore(
     subscribeNoop,
@@ -187,6 +191,12 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           />
         </div>
       </header>
+
+      {game.isPractice ? (
+        <p className="rounded-xl border border-islands/30 bg-islands/10 px-4 py-3 text-[14px] leading-6 text-islands">
+          练习局 · 对手是系统机器人，不会读取你的出价；本局不计入赛后评价。
+        </p>
+      ) : null}
 
       {error ? (
         <p className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-[15px] text-danger">
@@ -302,7 +312,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
         <div className="mt-2 grid gap-1 text-[14px] text-ink-muted sm:grid-cols-2">
           {view.players.map((player) => (
             <p key={player.seat}>
-              座位 {player.seat + 1}
+              {playerNames.get(player.seat) ?? `座位 ${player.seat + 1}`}
               {player.seat === game.selfSeat ? "（你）" : ""}：现金{" "}
               {player.cash} · {player.itemCount} 件藏品
             </p>
