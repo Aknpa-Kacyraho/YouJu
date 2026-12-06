@@ -1,7 +1,7 @@
 # 《落槌》赛后一键反馈：验证记录
 
 - 日期：2026-12-06
-- 版本：`youju:0.1.42`
+- 版本：`youju:0.1.46`
 - 关联：`src/games/shared/GameFunFeedback.tsx`、`src/platform/feedback/schemas.ts`
 
 ## 背景
@@ -26,6 +26,8 @@
 - 反馈关联 `gameId / gameType / roomCode`，并复用现有 `/api/feedback`。
 - 每轮结算后的公开记录写入所有座位出价，平局也能看到双方出价，便于复盘“为什么输”。
 - 管理员反馈面板新增“赛后评价”类型和中文标签。
+- 管理员反馈 API 返回赛后评价汇总：好玩/一般/不好玩总数、好玩率、按游戏类型拆分；面板顶部直接显示。
+- 练习局服务端拒绝 FUN 评价，避免污染真人数据。
 - 普通 BUG/IDEA/OTHER 仍要求正文 ≥10 字；FUN 只接受三个固定值。
 - 一键反馈每小时每用户 20 次；普通反馈仍为 3 次。
 
@@ -34,7 +36,7 @@
 ```text
 npm.cmd run typecheck   # 通过
 npm.cmd run lint        # 0 errors（4 个既有 docs/reviews 警告）
-npm.cmd run test        # 71 files / 396 tests passed
+npm.cmd run test        # 72 files / 397 tests passed
 npm.cmd run build       # 通过
 ```
 
@@ -43,17 +45,20 @@ npm.cmd run build       # 通过
 - FUN/GOOD 可提交并关联对局；
 - 同一 requestId 重放返回同一条记录；
 - 同一 requestId 改 body 返回 409；
-- 普通反馈短正文仍返回 400。
+- 普通反馈短正文仍返回 400；
+- 管理员汇总返回 GOOD/OK/BAD 总数与按游戏拆分；
+- 练习局 FUN 评价被服务端拒绝。
 
 生产：
 
 ```text
-IMAGE=youju:0.1.42
+IMAGE=youju:0.1.46
 HEALTH=healthy
 PLAY=200
 ROOT=200
 HEALTH_PUBLIC=404
 FEEDBACK_ROUTE=401   # 路由存在，未登录被拒绝
+ADMIN_SUMMARY=401    # 路由存在，未登录被拒绝
 ```
 
 生产 bundle 已包含“这局玩起来怎么样”文案。
