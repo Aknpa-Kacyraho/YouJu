@@ -5,7 +5,7 @@
 
 ## 0. 当前硬边界
 
-- `play.kacyraho.site` 已于 **2026-12-05 公开开放**，Caddy 反代 `app:3000`，公网 `/api/health` 仍 404（刻意，不要为监控改成公开）；生产镜像 `youju:0.1.38`，回滚 `0.1.37`。ICP `蜀ICP备2026076032号-1` 与公安备案 `川公网安备51130202000678号` 均已通过并展示。不得用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，仍需逐项授权。开放记录见 `docs/verification/play-open-2026-12-05.md`。
+- `play.kacyraho.site` 已于 **2026-12-05 公开开放**，Caddy 反代 `app:3000`，公网 `/api/health` 仍 404（刻意，不要为监控改成公开）；生产镜像 `youju:0.1.39`，回滚 `youju:0.1.38`。ICP `蜀ICP备2026076032号-1` 与公安备案 `川公网安备51130202000678号` 均已通过并展示。不得用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，仍需逐项授权。开放记录见 `docs/verification/play-open-2026-12-05.md`。
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前先说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏注册了 `coop-station`《共谋》2p（归档）、`cat-mouse`《猫鼠》2p（归档）、`sync`《同步》3–4p、`auction`《落槌》2–6p，以及 4–6p demo `demo-quick`《暗牌竞速》；3p/4p《共谋》未实现。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
 - 当前主推《落槌》《同步》；《共谋》《猫鼠》已归档（保留代码/历史，不再从 `/api/games` 暴露）。处于维护期：优先真实玩家反馈、bug 与体验优化；新游戏/新玩法先提案、经外部评审并获用户确认后开工，不擅自扩张。
@@ -88,7 +88,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - Next 16 动态路由参数是 Promise：`const { id } = await params`。
 - SSE：`runtime = "nodejs"`、`dynamic = "force-dynamic"`、`X-Accel-Buffering: no`、`no-store`；只发信号/版本，不发状态或秘密；连接必须跟随权限撤销。
 - 前端默认 Server Component；需要状态/事件/浏览器 API 才 `"use client"`；不在客户端做规则判断；可执行操作以服务端返回为准；不做乐观状态变更。
-- 房间：FINISHED 只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。对局中不能直接 leave/close，游戏页用 `POST /api/games/:gameId/forfeit` 认输/放弃；全员离线 5 分钟或 60 分钟无行动由 instrumentation 清理，重连宽限期 2 分钟。
+- 房间：FINISHED 只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。对局中不能直接 leave/close，游戏页用 `POST /api/games/:gameId/forfeit` 认输/放弃；全员离线 5 分钟或 60 分钟无行动由 instrumentation 定时器 + 内部 `/api/health` 节流清理，重连宽限期 2 分钟。
 - UI：加载/空/错误/离线四态；键盘可操作；独立控件 ≥44px；375px 可完整操作；颜色不是唯一信息载体；尊重 `prefers-reduced-motion`；用 `@theme` token。
 - 移动端：`html:has(.hub-shell)` 必须是深色底；不要移除 `.hub-shell` 的 tap-highlight 关闭和 coarse 指针下隐藏 `.hub-atmosphere-grain`。T-111 只是缓解，真实 iPhone/Safari 仍待确认。
 - 错误用 `AppError` / `GameRuleError` 与稳定错误码；预期玩家错误用 4xx/返回值；未预期错误记服务端日志，客户端只看通用信息。
