@@ -24,12 +24,14 @@ export function GameForfeitButton({
   finished,
   cooperative = false,
   playerCount,
+  practice = false,
 }: {
   gameId: string;
   roomCode: string | null;
   finished: boolean;
   cooperative?: boolean;
   playerCount: number;
+  practice?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -37,16 +39,20 @@ export function GameForfeitButton({
 
   if (finished) return null;
 
-  const label = cooperative
-    ? "放弃本局"
-    : playerCount > 2
-      ? "退出并取消本局"
-      : "认输并退出";
-  const message = cooperative
-    ? "放弃后本局立即取消，结果会保留在历史记录中。确定？"
-    : playerCount > 2
-      ? "退出后本局将立即取消，所有玩家结束。确定？"
-      : "认输后本局立即结束，对手获胜。确定？";
+  const label = practice
+    ? "结束练习"
+    : cooperative
+      ? "放弃本局"
+      : playerCount > 2
+        ? "退出并取消本局"
+        : "认输并退出";
+  const message = practice
+    ? "结束后本局立即取消，结果会保留在历史记录中。确定？"
+    : cooperative
+      ? "放弃后本局立即取消，结果会保留在历史记录中。确定？"
+      : playerCount > 2
+        ? "退出后本局将立即取消，所有玩家结束。确定？"
+        : "认输后本局立即结束，对手获胜。确定？";
 
   async function forfeit() {
     if (!window.confirm(message)) return;

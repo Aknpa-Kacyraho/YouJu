@@ -188,6 +188,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
             roomCode={game.roomCode ?? null}
             finished={finished}
             playerCount={view.players.length}
+            practice={game.isPractice}
           />
         </div>
       </header>
