@@ -1,5 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { prisma } from "@/platform/db/client";
+import { isPracticeBot } from "@/platform/engine/bots";
 import { normalizeRoomCode } from "@/platform/rooms/codes";
 import { listGameDefinitions } from "@/games/registry";
 import type {
@@ -51,10 +52,12 @@ async function resolveContext(
   gameType: string | null;
   roomCode: string | null;
   pagePath: string | null;
+  isPractice: boolean;
 }> {
   let gameId: string | null = null;
   let gameType: string | null = null;
   let roomCode: string | null = null;
+  let isPractice = false;
 
   if (input.gameId) {
     const game = await prisma.game.findFirst({
@@ -66,12 +69,16 @@ async function resolveContext(
         id: true,
         gameType: true,
         room: { select: { code: true } },
+        players: { select: { userId: true }, take: 2 },
       },
     });
     if (game) {
       gameId = game.id;
       gameType = game.gameType;
       roomCode = game.room?.code ?? null;
+      isPractice = game.players.some((player) =>
+        isPracticeBot(player.userId),
+      );
     }
   } else {
     gameType = knownGameType(input.gameType);
@@ -94,6 +101,7 @@ async function resolveContext(
     gameType,
     roomCode,
     pagePath: sanitizePagePath(input.pagePath),
+    isPractice,
   };
 }
 
@@ -142,6 +150,13 @@ export async function createFeedback(
   if (replay) return replay;
 
   const context = await resolveContext(userId, input);
+  if (input.type === "FUN" && context.isPractice) {
+    throw new AppError(
+      "VALIDATION_FAILED",
+      422,
+      "练习局不参与赛后评价",
+    );
+  }
   try {
     const feedback = await prisma.feedback.create({
       data: {
@@ -170,6 +185,70 @@ export async function createFeedback(
     }
     throw error;
   }
+}
+
+export interface FunFeedbackRatingCounts {
+  good: number;
+  ok: number;
+  bad: number;
+  total: number;
+}
+
+export interface FunFeedbackSummary {
+  total: FunFeedbackRatingCounts;
+  byGame: Array<
+    FunFeedbackRatingCounts & {
+      gameType: string | null;
+    }
+  >;
+}
+
+/** 赛后评价聚合；只读，不返回用户或对局明细。 */
+export async function getFunFeedbackSummary(): Promise<FunFeedbackSummary> {
+  const rows = await prisma.feedback.groupBy({
+    by: ["gameType", "body"],
+    where: { type: "FUN" },
+    _count: { _all: true },
+  });
+
+  const total: FunFeedbackRatingCounts = {
+    good: 0,
+    ok: 0,
+    bad: 0,
+    total: 0,
+  };
+  const byGame = new Map<
+    string,
+    FunFeedbackRatingCounts & { gameType: string | null }
+  >();
+
+  for (const row of rows) {
+    const count = row._count._all;
+    const key =
+      row.body === "GOOD" ? "good" : row.body === "OK" ? "ok" : row.body === "BAD" ? "bad" : null;
+    if (!key) continue;
+    total[key] += count;
+    total.total += count;
+
+    const gameKey = row.gameType ?? "__unknown__";
+    const entry =
+      byGame.get(gameKey) ??
+      {
+        gameType: row.gameType,
+        good: 0,
+        ok: 0,
+        bad: 0,
+        total: 0,
+      };
+    entry[key] += count;
+    entry.total += count;
+    byGame.set(gameKey, entry);
+  }
+
+  return {
+    total,
+    byGame: [...byGame.values()].sort((left, right) => right.total - left.total),
+  };
 }
 
 export async function listFeedback(

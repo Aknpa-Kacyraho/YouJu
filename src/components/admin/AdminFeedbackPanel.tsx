@@ -17,6 +17,18 @@ interface FeedbackItem {
   createdAt: string;
 }
 
+interface FunCounts {
+  good: number;
+  ok: number;
+  bad: number;
+  total: number;
+}
+
+interface FunSummary {
+  total: FunCounts;
+  byGame: Array<FunCounts & { gameType: string | null }>;
+}
+
 interface ApiEnvelope<T> {
   ok: boolean;
   data?: T;
@@ -45,6 +57,7 @@ function formatTime(value: string): string {
 export function AdminFeedbackPanel() {
   const router = useRouter();
   const [items, setItems] = useState<FeedbackItem[]>([]);
+  const [summary, setSummary] = useState<FunSummary | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -54,6 +67,7 @@ export function AdminFeedbackPanel() {
     async (nextCursor?: string): Promise<{
       items: FeedbackItem[];
       nextCursor: string | null;
+      summary: FunSummary | null;
     } | null> => {
       const query = new URLSearchParams({ limit: "50" });
       if (nextCursor) query.set("cursor", nextCursor);
@@ -65,7 +79,7 @@ export function AdminFeedbackPanel() {
         return null;
       }
       const payload = (await response.json().catch(() => null)) as
-        | ApiEnvelope<{ items: FeedbackItem[]; nextCursor: string | null }>
+        | ApiEnvelope<{ items: FeedbackItem[]; nextCursor: string | null; summary: FunSummary | null }>
         | null;
       if (!response.ok || !payload?.data) {
         if (response.status === 403) {
@@ -89,6 +103,7 @@ export function AdminFeedbackPanel() {
       if (page) {
         setItems(page.items);
         setCursor(page.nextCursor);
+        setSummary(page.summary);
         setError("");
       }
       setLoading(false);
@@ -112,6 +127,7 @@ export function AdminFeedbackPanel() {
         ];
       });
       setCursor(page.nextCursor);
+      if (page.summary) setSummary(page.summary);
     }
     setLoadingMore(false);
   }
@@ -137,6 +153,30 @@ export function AdminFeedbackPanel() {
 
   return (
     <div className="space-y-3">
+      {summary && summary.total.total > 0 ? (
+        <section className="rounded-2xl border border-brand/30 bg-brand/5 p-4 sm:p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-medium text-ink">赛后评价</h2>
+            <p className="text-[13px] text-ink-muted">
+              共 {summary.total.total} 份 · 好玩率{" "}
+              {Math.round((summary.total.good / summary.total.total) * 100)}%
+            </p>
+          </div>
+          <p className="mt-2 text-[14px] text-ink-muted">
+            好玩 {summary.total.good} · 一般 {summary.total.ok} · 不好玩{" "}
+            {summary.total.bad}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-muted">
+            {summary.byGame.map((entry) => (
+              <span key={entry.gameType ?? "unknown"}>
+                {entry.gameType ?? "未关联"}：{entry.good}/{entry.ok}/
+                {entry.bad}（{entry.total}）
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {items.length === 0 ? (
         <p className="rounded-2xl border border-line bg-surface px-5 py-6 text-[15px] text-ink-muted">
           还没有反馈。

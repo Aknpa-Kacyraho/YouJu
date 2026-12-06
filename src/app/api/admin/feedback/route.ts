@@ -1,7 +1,10 @@
 import { apiError, apiOk, apiRateLimited } from "@/lib/api";
 import { requireAdmin } from "@/platform/auth/guards";
 import { feedbackListSchema } from "@/platform/feedback/schemas";
-import { listFeedback } from "@/platform/feedback/service";
+import {
+  getFunFeedbackSummary,
+  listFeedback,
+} from "@/platform/feedback/service";
 import { consumeRateLimit } from "@/platform/rate-limit/limiter";
 
 export const runtime = "nodejs";
@@ -24,7 +27,11 @@ export async function GET(request: Request) {
       limit: url.searchParams.get("limit") ?? undefined,
       cursor: url.searchParams.get("cursor") ?? undefined,
     });
-    return apiOk(await listFeedback(query));
+    const [page, summary] = await Promise.all([
+      listFeedback(query),
+      getFunFeedbackSummary(),
+    ]);
+    return apiOk({ ...page, summary });
   } catch (error) {
     return apiError(error);
   }

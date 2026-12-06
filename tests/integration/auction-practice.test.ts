@@ -7,6 +7,7 @@ import { POST as practiceRoute } from "@/app/api/practice/auction/route";
 import { GET as getGameRoute } from "@/app/api/games/[gameId]/route";
 import { POST as gameActionRoute } from "@/app/api/games/[gameId]/actions/route";
 import { POST as forfeitRoute } from "@/app/api/games/[gameId]/forfeit/route";
+import { POST as feedbackRoute } from "@/app/api/feedback/route";
 
 beforeEach(async () => {
   await resetDatabase();
@@ -122,6 +123,21 @@ describe("auction practice", () => {
 
     const after = await view(human.headers, gameId);
     expect(after.game.view.round).toBe(2);
+
+    const funFeedback = await feedbackRoute(
+      request("/api/feedback", {
+        method: "POST",
+        headers: human.headers,
+        body: {
+          requestId: `fun:${gameId}:s0`,
+          type: "FUN",
+          body: "GOOD",
+          gameId,
+          gameType: "auction",
+        },
+      }),
+    );
+    expect(funFeedback.status).toBe(422);
 
     const actions = await prisma.gameAction.findMany({
       where: { gameId, revisionAfter: 1 },

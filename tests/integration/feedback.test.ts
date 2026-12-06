@@ -4,6 +4,7 @@ import { prisma } from "@/platform/db/client";
 import { resetDatabase } from "../helpers/db";
 import { grantAdminWithTotp } from "../helpers/admin";
 import { POST as feedbackPost } from "@/app/api/feedback/route";
+import { getFunFeedbackSummary } from "@/platform/feedback/service";
 import { GET as adminFeedbackGet } from "@/app/api/admin/feedback/route";
 
 beforeEach(async () => {
@@ -305,6 +306,14 @@ describe("feedback", () => {
       body: "OK",
     });
     expect(conflict.status).toBe(409);
+
+    const summary = await getFunFeedbackSummary();
+    expect(summary.total).toMatchObject({ good: 1, total: 1 });
+    expect(summary.byGame[0]).toMatchObject({
+      gameType: "auction",
+      good: 1,
+      total: 1,
+    });
   });
 
   it("lists feedback only for a TOTP-verified admin with cursor pagination", async () => {
