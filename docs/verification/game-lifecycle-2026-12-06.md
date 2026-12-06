@@ -1,7 +1,7 @@
 # 对局生命周期与 2 人落槌：验证记录
 
 - 日期：2026-12-06
-- 版本：`youju:0.1.39`
+- 版本：`youju:0.1.40`
 - 相关：`docs/decisions/game-lifecycle.md`、`tests/integration/game-lifecycle.test.ts`
 
 ## 改动
@@ -11,6 +11,7 @@
 - instrumentation 启动清理循环：全员离线 5 分钟、单玩家离线 5 分钟、60 分钟无行动；启动宽限 2 分钟。
 - `/api/games` 过滤 `archived`；《共谋》《猫鼠》归档。
 - 《落槌》支持 2 人开局；游戏页增加认输/放弃按钮。
+- 《落槌》加入 60 秒、四步、可跳过的首次对局引导；不改规则/状态。
 - 网站项目页、Changelog、首页快速游戏文案同步。
 
 ## 本地验证
@@ -41,7 +42,7 @@ GET /api/health -> 200
 
 ## 生产验证
 
-2026-12-06 部署 `youju:0.1.39`（无数据库迁移）：
+2026-12-06 部署 `youju:0.1.40`（无数据库迁移）：
 
 ```text
 IMAGE=youju:0.1.37
@@ -56,7 +57,8 @@ FORFEIT_ROUTE=401   # 路由存在，未登录被拒绝
 - 容器日志出现 `game_lifecycle_started`；
 - 内部 health 触发清理扫描已确认：`game_lifecycle_scan count=6`；
 - 生产历史挂起的 6 个 ACTIVE 对局已被清理：`Game ACTIVE 6 -> 0`、`Room IN_GAME 6 -> 0`，日志 6 条 `game_lifecycle_ended / ALL_DISCONNECTED`；
-- 回滚镜像 `youju:0.1.38` 保留。
+- 生产 bundle 已包含《落槌》“60 秒上手”四步引导；
+- 回滚镜像 `youju:0.1.39` 保留。
 
 ## 未验证
 
