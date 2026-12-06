@@ -209,7 +209,7 @@ export function startGameCleanup(): void {
   globalForCleanup.__youjuGameCleanupStarted = true;
   readyAt = Date.now() + GAME_LIFECYCLE.startupGraceMs;
 
-  const timer = setInterval(() => {
+  setInterval(() => {
     void runGameCleanupOnce();
   }, GAME_LIFECYCLE.scanIntervalMs);
 

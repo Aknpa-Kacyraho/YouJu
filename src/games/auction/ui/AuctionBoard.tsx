@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { AuctionView } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
 import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
+import { AuctionIntro } from "./AuctionIntro";
 
 interface GameDto {
   gameId: string;
@@ -31,6 +32,10 @@ async function readError(response: Response): Promise<string> {
     | null;
   return payload?.error?.message ?? "操作失败，请重试";
 }
+
+const subscribeNoop = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 export function AuctionBoard({ gameId }: { gameId: string }) {
   const [game, setGame] = useState<GameDto | null>(null);
@@ -69,6 +74,35 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
   const view = game?.view;
   const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
   const finished = Boolean(game?.finished) || view?.phase === "finished";
+  const introKey = `auction-intro:${gameId}`;
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+  const [introDismissed, setIntroDismissed] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return Boolean(window.localStorage.getItem(introKey));
+    } catch {
+      return false;
+    }
+  });
+  const showIntro =
+    mounted &&
+    !introDismissed &&
+    !finished &&
+    !submitted &&
+    view?.round === 1;
+
+  function dismissIntro() {
+    try {
+      window.localStorage.setItem(introKey, "1");
+    } catch {
+      // 隐私模式下 localStorage 可能不可用；本次关闭即可。
+    }
+    setIntroDismissed(true);
+  }
 
   async function submit() {
     if (!view || submitting) return;
@@ -118,6 +152,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-5 py-6 sm:px-8">
+      {showIntro ? <AuctionIntro onDone={dismissIntro} /> : null}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/rooms" className="text-sm text-ink-muted hover:text-brand">
