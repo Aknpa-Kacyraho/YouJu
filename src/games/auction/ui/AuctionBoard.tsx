@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { AuctionView } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
 import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
+import { GameFunFeedback } from "@/games/shared/GameFunFeedback";
 import { AuctionIntro } from "./AuctionIntro";
 
 interface GameDto {
@@ -231,26 +232,36 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
       </section>
 
       {finished ? (
-        <section className="rounded-2xl border border-line bg-surface p-4">
-          <h2 className="text-xl font-medium text-ink">
-            {game.outcome?.result === "CANCELLED" ? "本局已取消" : "结算"}
-          </h2>
-          {game.outcome?.result === "CANCELLED" ? (
-            <p className="mt-2 text-[14px] text-ink-muted">
-              {game.outcome.reason}
-            </p>
-          ) : (
-            <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
-              {view.outcome?.ranking.map((entry) => (
-                <p key={entry.seat}>
-                  座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
-                  藏品 {entry.itemsValue}
-                  {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
-                </p>
-              ))}
-            </div>
-          )}
-        </section>
+        <>
+          <section className="rounded-2xl border border-line bg-surface p-4">
+            <h2 className="text-xl font-medium text-ink">
+              {game.outcome?.result === "CANCELLED" ? "本局已取消" : "结算"}
+            </h2>
+            {game.outcome?.result === "CANCELLED" ? (
+              <p className="mt-2 text-[14px] text-ink-muted">
+                {game.outcome.reason}
+              </p>
+            ) : (
+              <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
+                {view.outcome?.ranking.map((entry) => (
+                  <p key={entry.seat}>
+                    座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
+                    藏品 {entry.itemsValue}
+                    {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
+                  </p>
+                ))}
+              </div>
+            )}
+          </section>
+          <GameFunFeedback
+            gameId={game.gameId}
+            gameType="auction"
+            roomCode={game.roomCode ?? null}
+            selfSeat={game.selfSeat}
+            finished={finished}
+            cancelled={game.outcome?.result === "CANCELLED"}
+          />
+        </>
       ) : submitted ? (
         <section className="rounded-2xl border border-line bg-surface p-4">
           <p className="text-[15px] text-ink-muted">

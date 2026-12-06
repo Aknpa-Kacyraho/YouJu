@@ -6,7 +6,7 @@ import { FOCUS_RING } from "@/components/focus-ring";
 
 interface FeedbackItem {
   id: string;
-  type: "BUG" | "IDEA" | "OTHER";
+  type: "BUG" | "IDEA" | "OTHER" | "FUN";
   body: string;
   gameType: string | null;
   gameId: string | null;
@@ -27,6 +27,13 @@ const TYPE_LABELS: Record<FeedbackItem["type"], string> = {
   BUG: "Bug / 故障",
   IDEA: "玩法建议",
   OTHER: "其他",
+  FUN: "赛后评价",
+};
+
+const FUN_LABELS: Record<string, string> = {
+  GOOD: "好玩，愿意再来一局",
+  OK: "一般",
+  BAD: "不好玩",
 };
 
 function formatTime(value: string): string {
@@ -150,7 +157,9 @@ export function AdminFeedbackPanel() {
                 </time>
               </div>
               <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-7 text-ink">
-                {item.body}
+                {item.type === "FUN"
+                ? (FUN_LABELS[item.body] ?? item.body)
+                : item.body}
               </p>
               <p className="mt-3 break-words text-[12px] leading-5 text-ink-muted">
                 提交者：{item.userName}

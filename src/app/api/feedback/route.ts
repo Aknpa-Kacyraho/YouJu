@@ -31,8 +31,10 @@ async function handlePost(request: Request) {
     }
 
     const perUser = consumeRateLimit(
-      `feedback:create:user:${current.user.id}`,
-      3,
+      body.type === "FUN"
+        ? `feedback:fun:user:${current.user.id}`
+        : `feedback:create:user:${current.user.id}`,
+      body.type === "FUN" ? 20 : 3,
       60 * 60_000,
     );
     if (!perUser.allowed) {

@@ -246,6 +246,67 @@ describe("feedback", () => {
     expect(outsiderRow.gameType).toBeNull();
   });
 
+  it("accepts one-click fun ratings idempotently per game and seat", async () => {
+    const player = await signInGuest("评价玩家");
+    const gameId = `fun-game-${crypto.randomUUID()}`;
+
+    await prisma.game.create({
+      data: {
+        id: gameId,
+        gameType: "auction",
+        mode: "QUICK",
+        status: "FINISHED",
+        state: {},
+        schemaVersion: 1,
+        revision: 5,
+        seed: "fun-seed",
+        config: {},
+        phase: "finished",
+        createdById: player.userId,
+        players: {
+          create: {
+            userId: player.userId,
+            seat: 0,
+            displayName: "评价玩家",
+            isAnonymous: true,
+          },
+        },
+      },
+    });
+
+    const body = {
+      requestId: `fun:${gameId}:s0`,
+      type: "FUN",
+      body: "GOOD",
+      gameId,
+      gameType: "auction",
+      pagePath: `/games/${gameId}`,
+    };
+    const first = await submit(player.headers, body);
+    expect(first.status).toBe(200);
+    const row = await prisma.feedback.findFirstOrThrow({
+      where: { userId: player.userId },
+    });
+    expect(row).toMatchObject({
+      type: "FUN",
+      body: "GOOD",
+      gameId,
+      gameType: "auction",
+    });
+
+    const replay = await submit(player.headers, body);
+    expect(replay.status).toBe(200);
+    expect(
+      await prisma.feedback.count({ where: { userId: player.userId } }),
+    ).toBe(1);
+
+    const conflict = await submit(player.headers, {
+      ...body,
+      body: "OK",
+    });
+    expect(conflict.status).toBe(409);
+  });
+
   it("lists feedback only for a TOTP-verified admin with cursor pagination", async () => {
     const admin = await signInGuest("反馈管理员");
     await grantAdminWithTotp(admin.userId);
