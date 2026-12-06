@@ -3,6 +3,7 @@ import { prisma } from "@/platform/db/client";
 import { gameHub } from "@/platform/realtime/game-hub";
 import { ROOM_STATUS } from "@/platform/rooms/constants";
 import { endGame } from "./game-abandon";
+import { isPracticeBot } from "./bots";
 import { requireGameDefinition } from "./definitions";
 import { GAME_LIFECYCLE } from "./constants";
 
@@ -113,8 +114,17 @@ async function scan(now: number): Promise<void> {
       }
 
       const online = game.players.filter(
-        (player) => gameHub.userConnectionCount(game.id, player.userId) > 0,
+        (player) =>
+          !isPracticeBot(player.userId) &&
+          gameHub.userConnectionCount(game.id, player.userId) > 0,
       );
+      const humans = game.players.filter(
+        (player) => !isPracticeBot(player.userId),
+      );
+      if (humans.length === 0) {
+        clearGameState(game.id);
+        continue;
+      }
 
       if (online.length === 0) {
         const since = emptySince.get(game.id);
@@ -147,7 +157,7 @@ async function scan(now: number): Promise<void> {
       offlineSince.set(game.id, gameOffline);
       const onlineIds = new Set(online.map((player) => player.userId));
 
-      for (const player of game.players) {
+      for (const player of humans) {
         if (onlineIds.has(player.userId)) {
           gameOffline.delete(player.userId);
           continue;
@@ -171,7 +181,7 @@ async function scan(now: number): Promise<void> {
 
         if (
           policy === "forfeit-opponent" &&
-          game.players.length === 2 &&
+          humans.length === 2 &&
           online.length === 1
         ) {
           await endInactiveGame(game, {

@@ -19,6 +19,19 @@ export interface JournalEntry {
 // 没有 Studio posts.json 时作为公开站的真实初始记录。
 export const journalEntries: JournalEntry[] = [
   {
+    slug: "youju-auction-practice-2026-12-06",
+    title: "《落槌》练习模式",
+    date: "2026-12-06",
+    category: "dev",
+    summary:
+      "没有朋友在线时，可以先和机器人练习一局 2 人《落槌》。",
+    body: [
+      "房间入口新增“练习《落槌》”：创建一个真人和系统机器人的 2 人练习局，不用凑人。",
+      "机器人只使用公开估值和自己的私有情报出价，不会读取真实价值；练习局不进入赛后评价统计。",
+      "练习局仍然是服务器权威的完整对局，可以认输、自动清理，也可以用来熟悉暗标、揭晓和资金管理。",
+    ],
+  },
+  {
     slug: "youju-auction-feedback-2026-12-06",
     title: "《落槌》上手引导与赛后评价",
     date: "2026-12-06",

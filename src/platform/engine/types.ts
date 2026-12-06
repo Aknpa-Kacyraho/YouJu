@@ -27,6 +27,7 @@ export interface GameViewPayload {
   finished: boolean;
   selfSeat: number;
   submittedSeats: number[];
+  isPractice: boolean;
   players: Array<{
     seat: number;
     displayName: string;

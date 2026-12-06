@@ -9,6 +9,7 @@ import {
   requireGameDefinition,
 } from "./definitions";
 import type { GameAccess, GameViewPayload } from "./types";
+import { isPracticeBot } from "./bots";
 
 const gameInclude = {
   room: { select: { code: true } },
@@ -55,6 +56,7 @@ function buildView(
     finished: runtime.finished || game.status === "FINISHED",
     selfSeat: player.seat,
     submittedSeats,
+    isPractice: game.players.some((item) => isPracticeBot(item.userId)),
     players: game.players.map((item) => ({
       seat: item.seat,
       displayName: item.displayName,

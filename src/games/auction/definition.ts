@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineGame } from "../contract";
+import { auctionBotAction } from "./bot";
 import { projectAuction } from "./projection";
 import { resolveAuctionRound } from "./rules/actions";
 import {
@@ -26,6 +27,7 @@ export const auction = defineGame<AuctionState, AuctionView>({
   configSchema: z.object({}),
   parseState: parseAuctionState,
   create: (input) => createAuctionState(input.players, input.seed),
+  botAction: auctionBotAction,
   resolveRound: resolveAuctionRound,
   project: projectAuction,
   runtimeStatus: runtimeAuctionStatus,

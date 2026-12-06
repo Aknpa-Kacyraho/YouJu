@@ -27,7 +27,7 @@ export function RoomForms({ displayName }: { displayName: string }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState<
-    "create" | "join" | "quick" | null
+    "create" | "join" | "quick" | "practice" | null
   >(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const isOnline = useNetworkStatus();
@@ -97,8 +97,37 @@ export function RoomForms({ displayName }: { displayName: string }) {
     }
   }
 
-  async function join(event: FormEvent) {
-    event.preventDefault();
+  async function practice() {
+    if (!isOnline || pending !== null) return;
+    setError("");
+    setPending("practice");
+    try {
+      const response = await fetchWrite("/api/practice/auction", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (!response.ok) {
+        setError(await readError(response));
+        return;
+      }
+      const payload = (await response.json()) as {
+        data?: { gameId?: string };
+      };
+      const gameId = payload.data?.gameId;
+      if (!gameId) {
+        setError("练习局响应不完整，请重试。");
+        return;
+      }
+      router.push(`/games/${gameId}`);
+    } catch {
+      setError("练习局创建结果未知，请刷新页面确认后再试。");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function join(event: FormEvent) {    event.preventDefault();
     if (!isOnline) return;
     setError("");
     setPending("join");
@@ -196,15 +225,28 @@ export function RoomForms({ displayName }: { displayName: string }) {
           <p className="mt-1 text-sm text-ink-muted">
             一键创建 6 人房间，进入后把邀请码发给朋友。
           </p>
+          <p className="mt-1 text-[13px] text-ink-muted">
+            没有朋友在线？可以先和机器人练习一局《落槌》。
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={quickStart}
-          disabled={pending !== null || !isOnline}
-          className={`min-h-11 shrink-0 rounded-full border border-brand/40 bg-brand/10 px-5 text-[15px] font-medium text-brand ${COLOR_TRANSITION} ${FOCUS_RING} hover:bg-brand/15 disabled:opacity-60`}
-        >
-          {pending === "quick" ? "创建中…" : "快速开局"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={quickStart}
+            disabled={pending !== null || !isOnline}
+            className={`min-h-11 shrink-0 rounded-full border border-brand/40 bg-brand/10 px-5 text-[15px] font-medium text-brand ${COLOR_TRANSITION} ${FOCUS_RING} hover:bg-brand/15 disabled:opacity-60`}
+          >
+            {pending === "quick" ? "创建中…" : "快速开局"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void practice()}
+            disabled={pending !== null || !isOnline}
+            className={`min-h-11 shrink-0 rounded-full border border-islands/40 bg-islands/10 px-5 text-[15px] font-medium text-islands ${COLOR_TRANSITION} ${FOCUS_RING} hover:bg-islands/15 disabled:opacity-60`}
+          >
+            {pending === "practice" ? "创建中…" : "练习《落槌》"}
+          </button>
+        </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

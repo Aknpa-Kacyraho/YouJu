@@ -13,6 +13,7 @@ import {
   type RoomStatusValue,
 } from "@/platform/rooms/constants";
 import { requireGameDefinition } from "./definitions";
+import { isPracticeBot } from "./bots";
 
 export interface EndGameInput {
   gameId: string;
@@ -233,6 +234,14 @@ export async function forfeitGame(
   }
 
   const definition = requireGameDefinition(game.gameType);
+  if (game.players.some((entry) => isPracticeBot(entry.userId))) {
+    return endGame({
+      gameId,
+      result: "CANCELLED",
+      endReason: "PLAYER_LEFT",
+      reason: "练习局已结束",
+    });
+  }
   if (
     definition.meta.departurePolicy === "forfeit-opponent" &&
     game.players.length === 2

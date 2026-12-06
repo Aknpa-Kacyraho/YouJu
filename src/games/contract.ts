@@ -153,6 +153,9 @@ export interface GameDefinition<TState, TView> {
     ctx: ActionContext,
   ): GameResult<StateChange<TState>>;
 
+  /** 练习模式：机器人座位的行动；纯函数，不得读取真实隐藏状态。 */
+  botAction?(state: TState, seat: number, ctx: GameContext): GameAction;
+
   /** 同时行动游戏必须实现：全员提交后统一结算一次。纯函数，无 IO。 */
   resolveRound?(
     state: TState,
@@ -196,6 +199,7 @@ export interface AnyGameDefinition {
     action: GameAction,
     ctx: ActionContext,
   ): GameResult<StateChange<unknown>>;
+  botAction?(state: unknown, seat: number, ctx: GameContext): GameAction;
   resolveRound?(
     state: unknown,
     actions: readonly RoundAction[],

@@ -17,6 +17,7 @@ interface GameDto {
   finished: boolean;
   selfSeat: number;
   submittedSeats: number[];
+  isPractice?: boolean;
   view: AuctionView;
   outcome?: { result?: string; reason?: string } | null;
 }
@@ -260,6 +261,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
             selfSeat={game.selfSeat}
             finished={finished}
             cancelled={game.outcome?.result === "CANCELLED"}
+            practice={game.isPractice}
           />
         </>
       ) : submitted ? (

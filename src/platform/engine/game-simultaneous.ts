@@ -6,6 +6,7 @@ import { ROOM_STATUS } from "@/platform/rooms/constants";
 import { gameHub } from "@/platform/realtime/game-hub";
 import { roomHub } from "@/platform/realtime/room-hub";
 import { assertJsonSerializable } from "@/games/shared/json";
+import { isPracticeBot } from "./bots";
 import {
   parseGameState,
   readRuntimeStatus,
@@ -117,7 +118,18 @@ export async function applySimultaneousAction(
         });
 
         const seats = await pendingSeats(tx, gameId, round);
-        if (seats.length < game.players.length) {
+        const pendingSet = new Set(seats);
+        const missing = game.players.filter(
+          (player) => !pendingSet.has(player.seat),
+        );
+        const botSeats = missing.filter((player) =>
+          isPracticeBot(player.userId),
+        );
+        const botAction = definition.botAction;
+        if (
+          missing.length > 0 &&
+          (botSeats.length !== missing.length || !botAction)
+        ) {
           return {
             gameId,
             revision: game.revision,
@@ -136,9 +148,19 @@ export async function applySimultaneousAction(
         });
 
         const state = parseGameState(definition, game.state);
-        const actionResult = definition.resolveRound(
-          state,
-          submissions.map((submission) => ({
+        const botActions = botAction
+          ? botSeats.map((player) => {
+              const action = botAction(state, player.seat, { now });
+              assertJsonSerializable(action.payload);
+              return {
+                seat: player.seat,
+                actorId: player.userId,
+                action,
+              };
+            })
+          : [];
+        const roundActions = [
+          ...submissions.map((submission) => ({
             seat: submission.seat,
             action: {
               actionId: submission.actionId,
@@ -146,6 +168,14 @@ export async function applySimultaneousAction(
               payload: submission.payload as JsonObject,
             },
           })),
+          ...botActions.map((entry) => ({
+            seat: entry.seat,
+            action: entry.action,
+          })),
+        ];
+        const actionResult = definition.resolveRound(
+          state,
+          roundActions,
           { now },
         );
 
@@ -210,16 +240,32 @@ export async function applySimultaneousAction(
           select: { seq: true },
         });
         let seq = lastAction?.seq ?? 0;
-        for (const submission of submissions) {
+        const auditActions = [
+          ...submissions.map((submission) => ({
+            actionId: submission.actionId,
+            actorId: submission.actorId,
+            type: submission.type,
+            payload: submission.payload as Prisma.InputJsonValue,
+            seat: submission.seat,
+          })),
+          ...botActions.map((entry) => ({
+            actionId: entry.action.actionId,
+            actorId: entry.actorId,
+            type: entry.action.type,
+            payload: entry.action.payload as Prisma.InputJsonValue,
+            seat: entry.seat,
+          })),
+        ].sort((left, right) => left.seat - right.seat);
+        for (const action of auditActions) {
           seq += 1;
           await tx.gameAction.create({
             data: {
               gameId,
-              actionId: submission.actionId,
+              actionId: action.actionId,
               seq,
-              actorId: submission.actorId,
-              type: submission.type,
-              payload: submission.payload as Prisma.InputJsonValue,
+              actorId: action.actorId,
+              type: action.type,
+              payload: action.payload,
               revisionAfter: nextRevision,
             },
           });

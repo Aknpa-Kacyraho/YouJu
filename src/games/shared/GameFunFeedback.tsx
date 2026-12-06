@@ -31,6 +31,7 @@ export function GameFunFeedback({
   selfSeat,
   finished,
   cancelled = false,
+  practice = false,
 }: {
   gameId: string;
   gameType: string;
@@ -38,13 +39,14 @@ export function GameFunFeedback({
   selfSeat: number;
   finished: boolean;
   cancelled?: boolean;
+  practice?: boolean;
 }) {
   const router = useRouter();
   const [rating, setRating] = useState<Rating | null>(null);
   const [pending, setPending] = useState<Rating | null>(null);
   const [error, setError] = useState("");
 
-  if (!finished || cancelled) return null;
+  if (!finished || cancelled || practice) return null;
 
   const query = new URLSearchParams({ gameType, gameId });
   if (roomCode) query.set("roomCode", roomCode);
