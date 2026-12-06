@@ -1,7 +1,7 @@
 # 对局生命周期与 2 人落槌：验证记录
 
 - 日期：2026-12-06
-- 版本：`youju:0.1.37`
+- 版本：`youju:0.1.38`
 - 相关：`docs/decisions/game-lifecycle.md`、`tests/integration/game-lifecycle.test.ts`
 
 ## 改动
@@ -41,7 +41,7 @@ GET /api/health -> 200
 
 ## 生产验证
 
-2026-12-06 部署 `youju:0.1.37`（无数据库迁移）：
+2026-12-06 部署 `youju:0.1.38`（无数据库迁移）：
 
 ```text
 IMAGE=youju:0.1.37
@@ -54,7 +54,7 @@ FORFEIT_ROUTE=401   # 路由存在，未登录被拒绝
 
 - play 首页已显示“2～6 人”“落槌”“同步”新文案；
 - 容器日志出现 `game_lifecycle_started`；
-- 回滚镜像 `youju:0.1.36` 保留。
+- 回滚镜像 `youju:0.1.37` 保留。
 
 ## 未验证
 
