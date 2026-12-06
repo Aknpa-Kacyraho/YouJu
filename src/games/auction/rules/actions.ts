@@ -128,13 +128,17 @@ export function resolveAuctionRound(
   });
 
   const log = [...state.log];
+  const bidSummary = [...bids.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([seat, amount]) => `座位 ${seat + 1} 出价 ${amount}`)
+    .join("，");
   if (awarded === null) {
     log.push(
-      `第 ${state.round} 轮：${lot.category}（${lot.low}–${lot.high}）流拍，实际价值 ${lot.actual}`,
+      `第 ${state.round} 轮：${bidSummary}，流拍（${lot.category}，实际价值 ${lot.actual}）`,
     );
   } else {
     log.push(
-      `第 ${state.round} 轮：座位 ${awarded + 1} 以 ${top} 拍得${lot.category}，实际价值 ${lot.actual}`,
+      `第 ${state.round} 轮：${bidSummary}；座位 ${awarded + 1} 以 ${top} 拍得${lot.category}，实际价值 ${lot.actual}`,
     );
   }
 

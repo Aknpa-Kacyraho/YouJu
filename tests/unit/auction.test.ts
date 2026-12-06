@@ -68,6 +68,8 @@ describe("auction rounds", () => {
     expect(winner.items).toHaveLength(1);
     expect(change.state.lastResult?.winner).toBe(0);
     expect(change.state.lastResult?.price).toBe(30);
+    expect(change.state.log.some((line) => line.includes("座位 2 出价 20"))).toBe(true);
+    expect(change.state.log.some((line) => line.includes("座位 3 出价 10"))).toBe(true);
     expect(change.state.round).toBe(2);
   });
 
@@ -77,6 +79,8 @@ describe("auction rounds", () => {
     expect(change.state.lastResult?.winner).toBeNull();
     expect(change.state.players[0]?.cash).toBe(100);
     expect(change.state.players[0]?.items).toHaveLength(0);
+    expect(change.state.log.some((line) => line.includes("座位 1 出价 30"))).toBe(true);
+    expect(change.state.log.some((line) => line.includes("座位 2 出价 30"))).toBe(true);
   });
 
   it("passes when everyone bids zero", () => {
