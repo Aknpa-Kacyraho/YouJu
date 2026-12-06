@@ -456,6 +456,7 @@ export function CoopStationBoard({ gameId }: { gameId: string }) {
               roomCode={game.roomCode}
               finished={gameFinished}
               cooperative
+              playerCount={game.players.length}
             />
           </div>
         </div>

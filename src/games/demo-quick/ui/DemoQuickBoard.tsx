@@ -453,6 +453,7 @@ export function DemoQuickBoard({ gameId }: { gameId: string }) {
               gameId={game.gameId}
               roomCode={game.roomCode}
               finished={gameFinished}
+              playerCount={game.players.length}
             />
           </div>
         </div>

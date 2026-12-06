@@ -189,6 +189,7 @@ export function CatMouseBoard({ gameId }: { gameId: string }) {
             gameId={game.gameId}
             roomCode={game.roomCode ?? null}
             finished={finished}
+            playerCount={2}
           />
         </div>
       </header>

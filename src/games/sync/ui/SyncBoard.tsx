@@ -271,6 +271,7 @@ export function SyncBoard({ gameId }: { gameId: string }) {
             gameId={game.gameId}
             roomCode={game.roomCode ?? null}
             finished={finished}
+            playerCount={view.players.length}
           />
         </div>
       </header>

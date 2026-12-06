@@ -23,11 +23,13 @@ export function GameForfeitButton({
   roomCode,
   finished,
   cooperative = false,
+  playerCount,
 }: {
   gameId: string;
   roomCode: string | null;
   finished: boolean;
   cooperative?: boolean;
+  playerCount: number;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -35,10 +37,18 @@ export function GameForfeitButton({
 
   if (finished) return null;
 
+  const label = cooperative
+    ? "放弃本局"
+    : playerCount > 2
+      ? "退出并取消本局"
+      : "认输并退出";
+  const message = cooperative
+    ? "放弃后本局立即取消，结果会保留在历史记录中。确定？"
+    : playerCount > 2
+      ? "退出后本局将立即取消，所有玩家结束。确定？"
+      : "认输后本局立即结束，对手获胜。确定？";
+
   async function forfeit() {
-    const message = cooperative
-      ? "放弃后本局立即取消，结果会保留在历史记录中。确定？"
-      : "认输后本局立即结束，结果会保留在历史记录中。确定？";
     if (!window.confirm(message)) return;
 
     setPending(true);
@@ -77,7 +87,7 @@ export function GameForfeitButton({
         disabled={pending}
         className={`min-h-11 rounded-full border border-danger/40 px-4 text-[15px] text-danger hover:bg-danger/10 disabled:opacity-60 ${FOCUS_RING}`}
       >
-        {pending ? "结束中…" : cooperative ? "放弃本局" : "认输并退出"}
+        {pending ? "结束中…" : label}
       </button>
       {error ? (
         <p className="max-w-56 text-right text-[12px] text-danger">{error}</p>
