@@ -11,6 +11,11 @@ export interface GameMeta {
   modes: readonly GameMode[];
   /** 默认 sequential；simultaneous 表示全员提交后统一结算。 */
   turnMode?: "sequential" | "simultaneous";
+  /**
+   * 玩家退出/离线超时后的默认处理。
+   * cancel：整局取消；forfeit-opponent：2p 竞技局判对手获胜。
+   */
+  departurePolicy?: "cancel" | "forfeit-opponent";
   players: {
     min: number;
     max: number;
@@ -83,10 +88,25 @@ export interface GameRuntimeStatus {
   finished: boolean;
 }
 
+export type GameEndReason =
+  | "NORMAL"
+  | "PLAYER_FORFEIT"
+  | "HOST_ABANDONED"
+  | "ALL_DISCONNECTED"
+  | "INACTIVITY_TIMEOUT"
+  | "PLAYER_LEFT"
+  | "INSUFFICIENT_PLAYERS";
+
+export type GameEndResult = "COMPLETED" | "FORFEIT" | "CANCELLED";
+
 export interface GameOutcome {
   winnerSeats: readonly number[];
   reason: string;
   summary: JsonObject;
+  /** 结束原因；旧对局可能没有。 */
+  endReason?: GameEndReason;
+  /** 结束方式；旧对局可能没有。 */
+  result?: GameEndResult;
 }
 
 export type GameEventDraft =

@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Direction, SyncView } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
+import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 
 interface GameDto {
   gameId: string;
   gameName: string;
+  roomCode: string | null;
   revision: number;
   phase: string;
   finished: boolean;
   selfSeat: number;
   submittedSeats: number[];
   view: SyncView;
+  outcome?: { result?: string; reason?: string } | null;
 }
 
 interface ApiEnvelope<T> {
@@ -256,13 +259,20 @@ export function SyncBoard({ gameId }: { gameId: string }) {
                 : "选择 3 个行动"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
-        >
-          刷新
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
+          >
+            刷新
+          </button>
+          <GameForfeitButton
+            gameId={game.gameId}
+            roomCode={game.roomCode ?? null}
+            finished={finished}
+          />
+        </div>
       </header>
 
       {error ? (
@@ -314,15 +324,23 @@ export function SyncBoard({ gameId }: { gameId: string }) {
         <div className="flex flex-col gap-3">
           {finished ? (
             <section className="rounded-2xl border border-line bg-surface p-4">
-              <h2 className="text-xl font-medium text-ink">结算</h2>
-              <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
-                {view.outcome?.ranking.map((entry) => (
-                  <p key={entry.seat}>
-                    座位 {entry.seat + 1}：{entry.total} 分
-                    {entry.goalDone ? "（目标达成）" : "（目标未达成）"}
-                  </p>
-                ))}
-              </div>
+              <h2 className="text-xl font-medium text-ink">
+                {game.outcome?.result === "CANCELLED" ? "本局已取消" : "结算"}
+              </h2>
+              {game.outcome?.result === "CANCELLED" ? (
+                <p className="mt-2 text-[14px] text-ink-muted">
+                  {game.outcome.reason}
+                </p>
+              ) : (
+                <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
+                  {view.outcome?.ranking.map((entry) => (
+                    <p key={entry.seat}>
+                      座位 {entry.seat + 1}：{entry.total} 分
+                      {entry.goalDone ? "（目标达成）" : "（目标未达成）"}
+                    </p>
+                  ))}
+                </div>
+              )}
             </section>
           ) : submitted ? (
             <section className="rounded-2xl border border-line bg-surface p-4">

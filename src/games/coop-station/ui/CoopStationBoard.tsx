@@ -17,6 +17,7 @@ import {
 import { useNetworkStatus } from "@/components/rooms/use-network-status";
 import { fetchWrite } from "@/components/rooms/write-request";
 import { FOCUS_RING } from "@/components/focus-ring";
+import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 import { CoopBoard } from "./CoopBoard";
 import { CoopActionPanel } from "./CoopActionPanel";
 import { CoopCluePanel } from "./CoopCluePanel";
@@ -442,13 +443,21 @@ export function CoopStationBoard({ gameId }: { gameId: string }) {
               </p>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={() => void confirmAction()}
-            className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
-          >
-            刷新
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void confirmAction()}
+              className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
+            >
+              刷新
+            </button>
+            <GameForfeitButton
+              gameId={game.gameId}
+              roomCode={game.roomCode}
+              finished={gameFinished}
+              cooperative
+            />
+          </div>
         </div>
       </header>
 

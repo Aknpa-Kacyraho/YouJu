@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CatMouseView, Direction } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
+import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 
 interface GameDto {
   gameId: string;
   gameName: string;
+  roomCode: string | null;
   revision: number;
   phase: string;
   finished: boolean;
   selfSeat: number;
   submittedSeats: number[];
   view: CatMouseView;
+  outcome?: { result?: string; reason?: string } | null;
 }
 
 interface ApiEnvelope<T> {
@@ -174,13 +177,20 @@ export function CatMouseBoard({ gameId }: { gameId: string }) {
                 : "轮到你选择行动"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
-        >
-          刷新
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
+          >
+            刷新
+          </button>
+          <GameForfeitButton
+            gameId={game.gameId}
+            roomCode={game.roomCode ?? null}
+            finished={finished}
+          />
+        </div>
       </header>
 
       {error ? (
@@ -249,14 +259,22 @@ export function CatMouseBoard({ gameId }: { gameId: string }) {
           {finished ? (
             <section className="rounded-2xl border border-line bg-surface p-4">
               <h2 className="text-xl font-medium text-ink">
-                {view.outcome?.won ? "你赢了" : "你输了"}
+                {game.outcome?.result === "CANCELLED"
+                  ? "本局已取消"
+                  : view.outcome?.won
+                    ? "你赢了"
+                    : "你输了"}
               </h2>
               <p className="mt-2 text-[14px] text-ink-muted">
-                {view.outcome?.reason}
+                {game.outcome?.result === "CANCELLED"
+                  ? game.outcome.reason
+                  : view.outcome?.reason}
               </p>
-              <p className="mt-2 text-[13px] text-ink-muted">
-                出口：{view.outcome?.exit}
-              </p>
+              {game.outcome?.result === "CANCELLED" ? null : (
+                <p className="mt-2 text-[13px] text-ink-muted">
+                  出口：{view.outcome?.exit}
+                </p>
+              )}
             </section>
           ) : submitted ? (
             <section className="rounded-2xl border border-line bg-surface p-4">

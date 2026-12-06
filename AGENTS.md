@@ -1,27 +1,22 @@
 # AGENTS.md — 游局 / Kacyraho
 
 > 冲突优先级：**安全与数据完整性 > 本文件 > `ARCHITECTURE.md` > 其他文档**。发现冲突先报告，不自行取舍。
-> 默认中文交流、写文档和提交说明。任务真相与冻结状态以 `docs/team/BOARD.md`、`PROJECT_PLAN.md` 为准；`README.md` 的阶段状态段是历史快照。
+> 默认中文交流、写文档和提交说明。任务与冻结状态以 `docs/team/BOARD.md`、`PROJECT_PLAN.md` 为准；`README.md` 的阶段状态段是历史快照。生产版本与开放状态以验证记录和线上为准（部分团队文档仍停留上线前）。
 
-## 0. 当前硬边界（2026-11-30）
+## 0. 当前硬边界
 
-- `play.kacyraho.site` 仍全路径 404：ICP 备案已通过（`蜀ICP备2026076032号`），play 仍是 Caddy 轨道 A 的主动关闭，未授权开放。**不得用隧道、镜像、临时 DNS/白名单绕过备案开放 play**；任何开放动作需逐项授权。
-- 未明确授权：不连接/修改 VPS、不部署、不执行生产 migration、不改 Caddy/DNS、不 commit/push、不删除数据或备份。
-- 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 视为冻结范围；修改前先说明理由并重新验收。
-- UI 基础建设已收尾：不主动重开视觉规范重构或反复调焦点/字号/间距，只修实际 bug。
-- 游戏只注册了 2p `coop-station`《共谋》；3p/4p 未实现，等真实 2p 反馈。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
-- 长期游戏的**执行结算、回滚、失败恢复**没有 UI，是刻意边界；`生成预览` 不是结算。新增这些操作需单独审查权限、状态机、审计与不可逆影响。
-- FINISHED 房间只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。
-- 个人站 Studio：生产管理员 TOTP 已绑定；音乐 M1（T-105 / STUDIO-MUSIC-01）已验收。M2 媒体库（0.1.20；0.1.21 为移动端修复）功能与隔离 E2E 通过，但**生产管理员真实上传、反向代理链路、真实媒体恢复仍未验证**；状态是 Pending Production Acceptance，不要把 64/349 写成生产闭环。T-106 同样只完成隔离 E2E。
-- **Studio M2 验收冻结**：不开发 M2.1、不重构媒体存储；只有真实管理员上传、首次含媒体备份、VPS 外 age identity 恢复演练都完成后，才允许把 M2 标为 `DONE / Production Accepted`。
-- 未确认的音乐删除会由服务端拒绝；0.1.19 起通过 `useActionState` 在编辑页内联提示，不再 500。服务端确认检查必须保留，不要只依赖 checkbox。
-- `data/studio` JSON/`.bak` 与 `data/media/*` 已纳入每日 03:20 age 加密备份（STUDIO-DATA-01 + M2）；但截至 2026-11-30 生产快照只有 `games.json`（尚未上传媒体；已验证 manifest 含 `mediaSourceDir=/app/data/media`），`audit.log` 不在快照；真正异地副本不做，同机副本见 `D:\YouJu-Backups`；真实恢复需要 VPS 外的 age identity。证据见 `docs/verification/studio-data-01.md`、`studio-media-m2.md`。
-- P4-1 SQLite `db:backup` cron 已于 2026-11-29 安装（03:00，flock + tools 容器只读数据卷）；手动备份和临时身份恢复/基础 Smoke 已通过。生产 age identity 仍不在 VPS，完整恢复仍需离线演练。
-- **备份与联系方式范围（2026-12-01）**：真正异地/离线副本与专用联系邮箱明确不做；公开联系继续用 GitHub，`D:\YouJu-Backups` 只作为同机 VPS 外副本。不要再把这两项列为待办。
+- `play.kacyraho.site` 已于 **2026-12-05 公开开放**，Caddy 反代 `app:3000`，公网 `/api/health` 仍 404（刻意，不要为监控改成公开）；生产镜像 `youju:0.1.36`，回滚 `0.1.35`。ICP `蜀ICP备2026076032号-1` 与公安备案 `川公网安备51130202000678号` 均已通过并展示。不得用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，仍需逐项授权。开放记录见 `docs/verification/play-open-2026-12-05.md`。
+- 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前先说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
+- 快速游戏注册了 `coop-station`《共谋》2p（归档）、`cat-mouse`《猫鼠》2p（归档）、`sync`《同步》3–4p、`auction`《落槌》2–6p，以及 4–6p demo `demo-quick`《暗牌竞速》；3p/4p《共谋》未实现。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
+- 当前主推《落槌》《同步》；《共谋》《猫鼠》已归档（保留代码/历史，不再从 `/api/games` 暴露）。处于维护期：优先真实玩家反馈、bug 与体验优化；新游戏/新玩法先提案、经外部评审并获用户确认后开工，不擅自扩张。
+- 长期游戏的执行结算、回滚、失败恢复没有 UI，是刻意边界；`生成预览` 不是结算。新增这些操作需单独审查权限、状态机、审计与不可逆影响。
+- Studio M2 媒体库仍是 Pending Production Acceptance：生产管理员真实上传、反向代理链路、真实媒体恢复未验证。不开发 M2.1、不重构媒体存储；三项验收完成前不得标 `DONE / Production Accepted`。
+- 备份与联系方式范围已定：不做异地/离线副本和专用联系邮箱；`D:\YouJu-Backups` 只是同机 VPS 外副本。不要重新列为待办。
 
 ## 1. 命令与环境
 
-Windows PowerShell 禁止 `npm.ps1`；始终用 `npm.cmd` / `npx.cmd`。Node 版本见 `.nvmrc`（26.7.0）。
+- Windows PowerShell 禁止 `npm.ps1`；始终用 `npm.cmd` / `npx.cmd`。Node 版本见 `.nvmrc`（26.7.0）。
+- **Docker 只在 WSL2**（Ubuntu-26.04，Docker 29.1.3）：Windows PowerShell 没有 `docker`。构建/镜像操作走 `wsl.exe -e bash ...`；本地构建 `docker buildx build --platform linux/amd64 --target runner -t youju:X.Y.Z --load .`，tools 镜像用 `--target tools -t youju-tools:X.Y.Z`；VPS 只 `docker load`，不在 2GB 机器上 build。
 
 ```powershell
 npm.cmd install
@@ -38,28 +33,31 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 ```
 
 - **不要用 `next start`**：`output: "standalone"` 不兼容；生产启动走 `npm.cmd start`。
-- 本机看个人站必须带 Host：`http://site.localhost:3000`；游局用 `http://play.localhost:3000`。直接 `localhost:3000` 会绕过 `Host` 路由，命中的是 `src/app/page.tsx`（游局首页）。
-- `data/test.db` 由 `tests/global-setup.ts` 每次删除并 `prisma migrate deploy`；Vitest `fileParallelism: false`。不要与其他进程/agent 并发访问 `test.db`，也不要边跑测试边 build。
+- 本地 build 前先停掉正在运行的 `npm.cmd start`/standalone 实例；否则 `.next/standalone` 里 `better-sqlite3` 的原生文件被锁，build 会失败。
+- 本机看个人站必须带 Host：`http://site.localhost:3000`；游局 Host 路由用 `http://play.localhost:3000`。直接 `localhost:3000` 会绕过 `Host` 路由，命中的是 `src/app/page.tsx`（游局首页）。
+- 但游局**登录/API** 要用 `http://localhost:3000`（`.env` 的 `APP_URL` 是它）；用 `play.localhost:3000` 登录会因同源校验返回 403。
+- `data/test.db` 由 `tests/global-setup.ts` 每次删除并 `prisma migrate deploy`；Vitest `fileParallelism: false`，测试文件必须在 `tests/**/*.test.ts`。不要与其他进程/agent 并发访问 `test.db`，也不要边跑测试边 build。
 - 并行跑测试/verify 前先建 `docs/team/locks/test.lock` 或 `verify.lock`，结束删除。
 - `data/youju.db` 是有状态开发库；跑 `dev` 前用 `npx.cmd prisma migrate status` 确认，需要时 `npm.cmd run db:migrate`，不要删除。
 - DB/管理：`db:migrate` 开发迁移；`db:deploy` 先备份再迁移；`db:deploy:raw` 只用于可丢弃库；`db:backup`/`db:restore`/`db:restore:smoke`；`admin:create`/`admin:revoke-sessions`/`admin:reset-2fa`。
-- Studio 备份/恢复逻辑在 `src/lib/studio-backup.ts` + `scripts/studio-*.ts`；生产由 `youju-tools` 容器 + `/opt/youju/studio-tools` 只读挂载运行，**不是 app 容器**。改脚本后同步 VPS 源文件，不要因此重建 app 镜像。
+- Studio 备份/恢复逻辑在 `src/lib/studio-backup.ts` + `scripts/studio-*.ts`；默认读 `data/studio`、写 `backups/studio`，生产由 `youju-tools` 容器 + `/opt/youju/studio-tools` 只读挂载运行，**不是 app 容器**。`STUDIO_DATA_DIR`/`STUDIO_BACKUP_DIR` 可覆盖，`BACKUP_AGE_RECIPIENT` 控制 age 加密；生产 age identity 不在 VPS，完整恢复需离线演练。改脚本后同步 VPS 源文件，不要因此重建 app 镜像。
 - 媒体由 `src/lib/media.ts` 读取；新增媒体字段/格式必须同步 `MediaItem` schema、公开路由和备份 manifest 的媒体白名单。
-- Studio 备份默认读 `data/studio`、写 `backups/studio`；生产用 `STUDIO_DATA_DIR`/`STUDIO_BACKUP_DIR` 覆盖，age 加密由 `BACKUP_AGE_RECIPIENT` 控制。
 - 禁止对真实数据库执行 `prisma migrate reset`、`prisma db push` 或直接编辑 SQLite；禁止 `docker compose down -v`、删除 `data`/`backups` 卷。
 - `npm.cmd run build` 生成 `src/generated/prisma` 与 `.next/standalone`；生成物不提交、不手改。Prisma 只从 `src/generated/prisma` 导入，不从 `@prisma/client` 默认导入。
-- 依赖固定版本，不要 `npm install <pkg>@latest`（Prisma latest 可能指向 8 RC）；认证固定 `better-auth@1.7.27`。升级 Next/React/Prisma/Tailwind/Better Auth 需单独立项并跑通完整验证。
+- 改中文文件用 `edit`/`write` 工具；不要用 PowerShell `Get-Content -Raw`/`Set-Content` 写回，本机控制台编码会把 UTF-8 中文变成乱码。
+- Prisma 7 使用 `prisma7.config.ts`（不是 `prisma.config.ts`），CLI 不自动加载 `.env`（配置里 `import "dotenv/config"`）；`migrate dev` 不会自动 generate，改 schema 后跑 `npm.cmd run db:generate`。
+- 依赖固定版本，不要 `npm install <pkg>@latest`（Prisma latest 可能指向 8 RC），也不要 `npm audit fix --force`（会降级 Prisma）；认证固定 `better-auth@1.7.27`。升级 Next/React/Prisma/Tailwind/Better Auth 需单独立项并跑通完整验证。
 
 ## 2. 入口与依赖方向
 
 - `src/app/**`：页面、Route Handlers、Server Actions；只做解析、鉴权、调用 service、映射响应。
-- `src/platform/**`：auth、db、rooms、engine、persistent、realtime、rate-limit、audit；业务 DB 访问应留在这里。旧路由直接 import `prisma`，新代码不要模仿。
+- `src/platform/**`：auth、db、rooms、engine、persistent、realtime、rate-limit、audit、scheduler；业务 DB 访问应留在这里。旧路由直接 import `prisma`，新代码不要模仿。
 - `src/games/**`：纯游戏契约、注册表与实现；不得依赖 Next/React/Prisma/platform/app。ESLint 对 `definition.ts`、`rules/**`、`projection.ts` 强制边界与禁用 `Math.random()`/`Date.now()`。
-- `src/app/site/**`：个人站只读页面；不得 import `@/platform/*`、`@prisma/*`，不接数据库/Cookie/游局认证。ESLint 暂未对 site 强制该边界，仍必须遵守。
+- `src/app/site/**`：个人站只读页面；不得 import `@/platform/*`、`@prisma/*`，不接数据库/Cookie/游局认证。ESLint 暂未对 site 强制该边界（T-005），仍必须遵守。
 - `src/app/studio/**`：根域 Studio 页面与 Route Handler；媒体上传在 `/studio/api/media`，必须保持 `requireStudioAdmin` + 同源校验，不要改成公开或 Server Action。
 - `src/proxy.ts`：Host 路由（Next 16 用 `proxy.ts`，不是 `middleware.ts`）；`src/lib/host-routing.ts` 是纯规则。
 - `src/platform/db/client.ts` 用 `@prisma/adapter-better-sqlite3`；`prisma7.config.ts` 读取 `DATABASE_URL`。
-- `deploy/`、`Caddyfile`、`docker-compose.yml`：生产部署；修改前读 `deploy/README.md` 与 `docs/decisions/p4-hub-routing.md`。
+- `deploy/`、`Caddyfile`、`docker-compose.yml`：生产部署；修改前读 `docs/ops.md`（当前运维）、`deploy/README.md`（6.1–6.4 是早期模板）与 `docs/decisions/p4-hub-routing.md`。
 - `tools/coop-prototype/**`：独立本地规则原型；不要接入 `src/**` 或当正式实现。
 
 ## 3. 架构红线
@@ -72,52 +70,71 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 - 状态结构变更提升 `stateVersion` 并提供 `migrateState` + 测试。
 - **长期游戏状态机**：管理员手动 `LOCK → PREVIEW → SETTLE`；`OPEN → LOCKED → SETTLING → SETTLED`；SETTLING 只能恢复/重试，SETTLED 不能暂停；结算确定性、幂等、快照 + 审计、失败回 `LOCKED`；启动时把遗留 SETTLING 恢复为 LOCKED，不自动 apply。
 
-## 4. API、前端与安全
+## 4. 游戏契约、API 与安全
+
+### 4.1 游戏契约（快速 / 长期分开）
+
+- 快速游戏：`GameDefinition` + `defineGame`，注册到 `gameRegistry`；`meta.modes` 含 `"quick"`。顺序游戏实现 `act`；同时行动游戏声明 `meta.turnMode = "simultaneous"` 并实现 `resolveRound`（可以没有 `act`）。两者都是纯函数，无 IO/网络/DB，非法操作返回 `{ ok: false, error }`，不抛异常。
+- 同时行动：平台 `applySimultaneousAction` 把每座位行动写入 `GameActionSubmission`（`gameId+round+seat` 唯一，`round = game.revision`），对未结算的提交只暴露 `submittedSeats`；全员提交后才调用一次 `resolveRound`，`revision+1`，把提交转成 `GameAction` 审计并清空本轮提交。重复提交 409；首版没有自动超时，断线靠 DB 恢复。
+- 退出/结束：`GameMeta.departurePolicy` 默认 `cancel`，2p 竞技可设 `forfeit-opponent`。`endGame()` 必须在同一事务把 Game 置 `FINISHED`，结束原因写 `outcome.endReason` / `outcome.result`；取消时 Room 置 `CLOSED`，认输/正常结束置 `FINISHED`。只改 Room 不改 Game 会让“我的对局”永久显示进行中。自动清理见 `docs/decisions/game-lifecycle.md`。
+- 长期游戏：`PersistentGameDefinition` + `definePersistentGame`，注册到 `persistentGameRegistry`；必须实现 `settle`（确定性）、`submissionSchema`、`cycleDefaults`；`rulesVersion` 创建时固化，结算必须使用该版本。不要把 `settle` 混进快速游戏。
+- 两者都必须：`project(state, viewer)` 按 viewer 投影、`stateVersion`、JSON 可序列化；状态结构变更时提供 `migrateState` + 测试；`meta.modes` 与实际实现一致。平台层不要按 `gameType` 写 if/else，走注册表。
+- 新游戏同时补 `docs/rules/<game>.md`，并在 `src/games/ui.tsx` 映射对局 UI；fixture 只由 `ENABLE_ENGINE_FIXTURE` / `ENABLE_PERSISTENT_FIXTURE` 开启，默认 false，不要开到生产。
+
+### 4.2 API 与前端
 
 - API 统一 `{ ok: true, data }` / `{ ok: false, error: { code, message, details? } }`；全部 `Cache-Control: no-store`；写请求先用 `assertSameOrigin`；不返回堆栈、SQL、路径或内部错误。
 - 外部输入用 Zod；限制 body 大小；昵称 2–16 字，聊天 ≤500 字纯文本；用户内容不做 HTML 注入。
 - Next 16 动态路由参数是 Promise：`const { id } = await params`。
 - SSE：`runtime = "nodejs"`、`dynamic = "force-dynamic"`、`X-Accel-Buffering: no`、`no-store`；只发信号/版本，不发状态或秘密；连接必须跟随权限撤销。
 - 前端默认 Server Component；需要状态/事件/浏览器 API 才 `"use client"`；不在客户端做规则判断；可执行操作以服务端返回为准；不做乐观状态变更。
+- 房间：FINISHED 只读；仅房主可 `POST /api/rooms/:code/rematch`。旧 Game 保留 URL，但 `roomCode=null`，UI 回大厅。对局中不能直接 leave/close，游戏页用 `POST /api/games/:gameId/forfeit` 认输/放弃；全员离线 5 分钟或 60 分钟无行动由 instrumentation 清理，重连宽限期 2 分钟。
 - UI：加载/空/错误/离线四态；键盘可操作；独立控件 ≥44px；375px 可完整操作；颜色不是唯一信息载体；尊重 `prefers-reduced-motion`；用 `@theme` token。
 - 移动端：`html:has(.hub-shell)` 必须是深色底；不要移除 `.hub-shell` 的 tap-highlight 关闭和 coarse 指针下隐藏 `.hub-atmosphere-grain`。T-111 只是缓解，真实 iPhone/Safari 仍待确认。
 - 错误用 `AppError` / `GameRuleError` 与稳定错误码；预期玩家错误用 4xx/返回值；未预期错误记服务端日志，客户端只看通用信息。
 - 日志用 `src/lib/logger.ts` + requestId；禁止记录密码/哈希、session token、Cookie、完整 state、动作 payload、聊天正文、邮箱明文、IP 原文。
 - 新接口必须复用 `platform/rate-limit`；管理端点全部限流；登录/注册/房间加入/动作/聊天/SSE 都要有上限与退避提示。
+
+### 4.3 认证、Studio 与数据
+
 - 认证：Better Auth 统一管理邮箱密码/匿名游客/Session；公开注册只走 `/api/auth/register` + 邀请码；`requireUser` 允许游客，`requireRegistered` 拒绝匿名，`requireAdmin` 要求 ADMIN+ACTIVE+TOTP 已验证。不要并行维护自建 Session；改认证/权限先写 ADR 并重新验收。
 - 管理员 TOTP 重置只走 `npm.cmd run admin:reset-2fa -- <email>`；`/two-factor/disable` 与旧恢复码查看端点不可公开使用。管理员页面与 API 一样要求 TOTP 已验证；不要只靠前端隐藏。
+- 管理员 TOTP 登录支持 `trustDevice`（默认勾选 30 天，Better Auth Cookie）；它只减少同一浏览器重复输入，不替代 `requireAdmin` 的服务端 TOTP 校验。401 是码不匹配/过期，429 是限流；手机时钟偏移是最常见原因。
 - Studio 内容库：`data/studio/{games,posts,music,media}.json` 是独立于 Prisma 的运行时真相；写入用临时文件 + atomic rename，写前 `.bak`；公开页 `force-dynamic`。改字段必须同步 `studioContentSchemas`、备份/恢复校验和测试。
-- 音乐：`music.json` version 1；`sortOrder` 是唯一排序；`moment` 只显示「推荐」，不置顶；封面 URL、外链 Apple Music；站内不加载 audio/iframe。
+- 音乐：`music.json` version 1；`sortOrder` 是唯一排序；`moment` 只显示「推荐」，不置顶；封面 URL、外链 Apple Music；站内不加载 audio/iframe。未确认删除由服务端拒绝，不要只依赖 checkbox。
 - 媒体：文件 `data/media/<uuid>.<jpg|png|webp>`，索引 `data/studio/media.json`；上传走 `/studio/api/media` 原始 body（5 MiB，JPEG/PNG/WebP，禁 SVG/GIF），公开读取 `/media/:id`；删除被 Games/Music 引用时 409。旧 URL 继续有效。
 - 游局生产认证地址只用 `https://play.kacyraho.site`；Studio 用根域 `/studio/api/auth`，两套 Better Auth 实例共享 DB/secret 但 Cookie 不跨子域。`APP_URL` 必须与浏览器地址一致；生产 Cookie 必须 `Secure`、`HttpOnly`、`SameSite=Lax`，不设跨子域 Domain；根域不得访问游局 `/api`。
 - `.env`、数据库、备份、`*.pem`/`*.key` 不提交；不读取、不回显、不复制私钥（含 `D:\YouJu-Secrets`）。发现泄露立即停止并报告；轮换 `BETTER_AUTH_SECRET` 会使全部 Session 失效，并要求 `admin:reset-2fa` 后重新绑定 TOTP。
 
 ## 5. 测试与 DoD
 
-- 每个游戏：`GameDefinition`/`PersistentGameDefinition` + 对应 define 函数；`meta.modes` 与 `act`/`settle` 一致；规则文档 `docs/rules/<game>.md`。
-- `act`/`settle` 是纯函数：无 IO、网络、DB、时间/随机副作用；非法操作返回 `{ ok: false, error }`，不抛异常。
 - 每个游戏至少：规则单测（分支覆盖 ≥90%）、每个 viewer 的投影泄漏测试、固定 seed 完整局模拟（快速 ≥100 局，长期 ≥10 天）、`stateVersion > 1` 的迁移测试。
+- 同时行动游戏另测：并发提交、重复 `actionId`/重复座位、未全员提交不结算、投影对提交只含 `submittedSeats`、结算后提交清空、重启后 pending 可恢复。
 - 测试用明显假数据；秘密状态按最坏情况构造，再断言投影不含秘密；不为通过测试放宽断言。
+- 模拟/单测只证明规则自洽，不等于好玩；玩法迭代以真实玩家反馈为准，不要用机器人对局替代真实试玩结论。
 - 事务内禁止网络、文件 IO、SSE、长计算；并发用 `revision` 条件更新 + 唯一约束，冲突重试一次后 409；提交写库成功后才发 SSE。
 - 新迁移：`prisma migrate dev --name <english-kebab>`；生产只 `migrate deploy`；已提交迁移不改，修正用新迁移；新增字段优先可空/默认值。
-- 列表查询分页；避免 N+1；不为“以后可能查”加索引；外键显式；审计日志只追加；关键数值用整数。
 - Better Auth CLI 会重写 schema；重新生成前审查 diff，不要覆盖 `role`、`status`、`isAnonymous`、`twoFactorEnabled` 等平台字段。
-- DoD：需求/规则一致；服务端校验完整；权限/投影/恢复/并发有对应测试；数据库走迁移；`verify` 通过；UI 检查 375px/键盘/对比度/reduced motion；文档同步；报告如实说明已验证/未验证。
+- DoD：规则/服务端校验/权限/投影/恢复/并发有对应测试；数据库走迁移；`npm.cmd run verify` 通过；UI 检查 375px/键盘/对比度/reduced motion；文档同步；报告区分已验证/未验证。
 
 ## 6. 部署与协作
 
 - 双入口：`kacyraho.site` 个人站，`play.kacyraho.site` 游局；根域 `/games`、`/games/*` 永不跳 play；根域 `/api/*` 404；play `/site/*` 跳根域；未知 Host 不进入应用。
 - 只信任 Caddy 规范化后的 `Host`，不用 `X-Forwarded-Host` 选择入口；`next.config.ts` 的 `skipTrailingSlashRedirect` 必须保留。
-- play 开放前必须完成 ICP 备案、真实备份/独立恢复、P4-3/P4-4 门禁，并逐项授权；生产管理员 TOTP 已绑定。2GB VPS 不在机器上 `npm ci`/`next build`，本地构建后传输。
+- play 已开放；回滚/重新开放前按 `docs/verification/play-open-gates.md` 复跑独立恢复与真实反代 smoke，并逐项授权；本次记录见 `docs/verification/play-open-2026-12-05.md`。2GB VPS 不在机器上 `npm ci`/`next build`，本地构建后传输。
+- 生产迁移顺序：`docker compose stop app` → `docker compose --profile tools run --rm migrate`（`migrate-deploy-safe` 先备份）→ `docker compose up -d app`。不停 app 会因 SQLite 写锁使 `prisma migrate deploy` 失败；`prisma/migrations`、迁移或备份脚本变更后要重建 `youju-tools:X.Y.Z` 并更新 `.env` 的 `YOUJU_TOOLS_IMAGE`。
+- SSH/scp 偶发 `Connection closed`；scp 报错后先 `ls -lh` 确认远端文件，避免重复传输或误判失败。
 - **VPS 上不要运行 `docker compose config` / `--format json`**：会把 `BETTER_AUTH_SECRET`、数据库 URL 等 env 明文输出。查状态用 `docker compose ps`、`docker inspect`、`docker exec`；必须看 env 时先脱敏。
-- 内容库备份：`/opt/youju/studio-backup.sh` + ubuntu crontab `20 3 * * *`；输出 `youju_backups/studio`；`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步。生产当前 `youju:0.1.25`（备案名展示），回滚 `0.1.24`；备份脚本变更不需要重建 app。
-- **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，且 tag 指向实际部署的代码提交；回滚镜像也保留对应 tag。远端是私有 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
+- 生产 Caddy 预演不要直接改 bind-mount 的 `/etc/caddy/Caddyfile`：把临时配置 `docker cp` 到容器 `/tmp`，`caddy reload --config /tmp/...`；测完 reload 原 `/etc/caddy/Caddyfile`。临时 app 必须用独立 DB/volume，不能写生产库。参考 `docs/verification/play-open-gates.md`、`play-ui-preflight-production.md`。
+- 生产备份：DB `db:backup` cron 03:00；Studio 内容 `/opt/youju/studio-backup.sh` cron 03:20，输出 `youju_backups/studio`。`/opt/youju/studio-tools` 是只读源码挂载，改动后从本地同步；备份脚本变更不需要重建 app。
+- **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，且 tag 指向实际部署的代码提交；回滚镜像也保留对应 tag。远端是 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
 - Studio E2E 按 `docs/team/E2E-GUIDE.md`：不要向所有者索要生产密码/TOTP，不在生产建临时管理员；隔离库 + 临时 ADMIN + 正常 TOTP 绑定；Server Action 要等 POST 响应，不能只等 URL。
-- 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`，会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。`/team` 由全局 `team-orchestrator` skill 驱动，仓库只保留 `docs/team/` 差异。
+- 协作流程见 `docs/team/PROTOCOL.md`；任务真相在 `docs/team/BOARD.md`（只放活跃任务，DONE 在 `docs/team/archive/`），会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。`/team` 默认只读状态检查，`/team-recover` 才续接下属；由全局 `team-orchestrator` skill 驱动，仓库只保留 `docs/team/` 差异。
+- `.opencode/` 被 gitignore：`team/*` subagent 与本地命令不会随 clone 存在；新环境需重建，不能假设子 agent 一定可用。
 - 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认。
-- 不擅自扩大范围；不写未使用抽象；不静默修改已确认规则；不新增运行时依赖（先说明用途、替代方案、体积/维护风险并获确认）。
+- 不擅自扩大范围；不静默修改已确认规则；不新增运行时依赖（先说明用途、替代方案、体积/维护风险并获确认）。
 - 不自动 commit/push；提交信息用 Conventional Commits；提交前 `npm.cmd run verify`。
-- 交付报告说明：改了什么、为什么、影响范围、验证命令/结果、未验证部分、风险，以及是否涉及迁移/权限/投影/规则。
+- 交付报告写清：改动、原因、影响范围、验证命令/结果、未验证部分、风险，以及是否涉及迁移/权限/投影/规则。
 
 <!-- BEGIN:nextjs-agent-rules -->
 

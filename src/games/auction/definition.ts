@@ -14,10 +14,11 @@ export const auction = defineGame<AuctionState, AuctionView>({
     id: "auction",
     name: "落槌",
     description:
-      "3–6 人暗标拍卖：5 轮藏品，公开区间与私有情报，现金有限；最终净资产最高者获胜。",
+      "2–6 人暗标拍卖：5 轮藏品，公开区间与私有情报，现金有限；最终净资产最高者获胜。",
     modes: ["quick"],
     turnMode: "simultaneous",
-    players: { min: 3, max: 6 },
+    departurePolicy: "forfeit-opponent",
+    players: { min: 2, max: 6 },
     estimatedMinutes: 12,
     tags: ["versus", "auction", "economy", "hidden-info", "quick"],
   },

@@ -1,7 +1,7 @@
 export const AUCTION_ID = "auction";
 export const TOTAL_ROUNDS = 5;
 export const START_CASH = 100;
-export const MIN_PLAYERS = 3;
+export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
 export const CATEGORIES = ["器物", "画作", "珠宝", "手稿"] as const;
 

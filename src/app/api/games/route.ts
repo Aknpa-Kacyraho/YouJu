@@ -19,7 +19,11 @@ export async function GET(request: Request) {
     }
 
     const games = listGameDefinitions()
-      .filter((definition) => !definition.meta.tags.includes("internal"))
+      .filter(
+        (definition) =>
+          !definition.meta.tags.includes("internal") &&
+          !definition.meta.tags.includes("archived"),
+      )
       .map((definition) => definition.meta);
 
     return apiOk({ games });

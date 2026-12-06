@@ -65,8 +65,15 @@ function resultFor(
   if (!outcome || typeof outcome !== "object") {
     return { result: null, reason: null };
   }
-  const value = outcome as { winnerSeats?: unknown; reason?: unknown };
+  const value = outcome as {
+    winnerSeats?: unknown;
+    reason?: unknown;
+    result?: unknown;
+  };
   const reason = typeof value.reason === "string" ? value.reason : null;
+  if (value.result === "CANCELLED") {
+    return { result: null, reason };
+  }
   if (!Array.isArray(value.winnerSeats)) {
     return { result: null, reason };
   }

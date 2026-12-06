@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { AuctionView } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
+import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 
 interface GameDto {
   gameId: string;
   gameName: string;
+  roomCode: string | null;
   revision: number;
   phase: string;
   finished: boolean;
   selfSeat: number;
   submittedSeats: number[];
   view: AuctionView;
+  outcome?: { result?: string; reason?: string } | null;
 }
 
 interface ApiEnvelope<T> {
@@ -131,13 +134,20 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                 : "输入你的暗标"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
-        >
-          刷新
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className={`min-h-11 rounded-full border border-line px-4 text-[15px] text-ink-muted hover:text-brand ${FOCUS_RING}`}
+          >
+            刷新
+          </button>
+          <GameForfeitButton
+            gameId={game.gameId}
+            roomCode={game.roomCode ?? null}
+            finished={finished}
+          />
+        </div>
       </header>
 
       {error ? (
@@ -186,16 +196,24 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
 
       {finished ? (
         <section className="rounded-2xl border border-line bg-surface p-4">
-          <h2 className="text-xl font-medium text-ink">结算</h2>
-          <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
-            {view.outcome?.ranking.map((entry) => (
-              <p key={entry.seat}>
-                座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
-                藏品 {entry.itemsValue}
-                {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
-              </p>
-            ))}
-          </div>
+          <h2 className="text-xl font-medium text-ink">
+            {game.outcome?.result === "CANCELLED" ? "本局已取消" : "结算"}
+          </h2>
+          {game.outcome?.result === "CANCELLED" ? (
+            <p className="mt-2 text-[14px] text-ink-muted">
+              {game.outcome.reason}
+            </p>
+          ) : (
+            <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
+              {view.outcome?.ranking.map((entry) => (
+                <p key={entry.seat}>
+                  座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
+                  藏品 {entry.itemsValue}
+                  {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
+                </p>
+              ))}
+            </div>
+          )}
         </section>
       ) : submitted ? (
         <section className="rounded-2xl border border-line bg-surface p-4">

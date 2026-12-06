@@ -21,6 +21,9 @@ export async function register(): Promise<void> {
     "@/platform/persistent/settlement/recovery"
   );
   await recoverSettlingDays();
+
+  const { startGameCleanup } = await import("@/platform/engine/game-cleanup");
+  startGameCleanup();
 }
 
 /**

@@ -19,7 +19,7 @@ export const coopStation = defineGame<CoopStationState, CoopStationView>({
     modes: ["quick"],
     players: { min: 2, max: 2 },
     estimatedMinutes: 15,
-    tags: ["coop", "puzzle", "asymmetric-info", "quick"],
+    tags: ["coop", "puzzle", "asymmetric-info", "quick", "archived"],
   },
   stateVersion: 1,
   configSchema: z.object({}),
