@@ -86,6 +86,10 @@ async function scan(now: number): Promise<void> {
       },
     });
 
+    if (games.length > 0) {
+      logger.info("game_lifecycle_scan", { count: games.length });
+    }
+
     const activeIds = new Set(games.map((game) => game.id));
     for (const gameId of emptySince.keys()) {
       if (!activeIds.has(gameId)) clearGameState(gameId);
@@ -208,9 +212,21 @@ export function startGameCleanup(): void {
   const timer = setInterval(() => {
     void runGameCleanupOnce();
   }, GAME_LIFECYCLE.scanIntervalMs);
-  timer.unref?.();
 
   logger.info("game_lifecycle_started");
+}
+
+let lastOpportunisticRunAt = 0;
+
+/**
+ * 低成本触发点：健康检查/大厅请求可以顺手触发一次扫描。
+ * 定时器不可靠或进程刚重启时，这个入口保证清理仍会推进。
+ */
+export function maybeRunGameCleanup(): void {
+  const now = Date.now();
+  if (now - lastOpportunisticRunAt < GAME_LIFECYCLE.scanIntervalMs) return;
+  lastOpportunisticRunAt = now;
+  void runGameCleanupOnce(now);
 }
 
 /** 单次扫描；测试可传 now 并跳过启动宽限期。 */

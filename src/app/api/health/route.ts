@@ -4,6 +4,7 @@ import {
   checkDatabase,
   SETTLING_STALE_MS,
 } from "@/platform/db/health";
+import { maybeRunGameCleanup } from "@/platform/engine/game-cleanup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 const startedAt = Date.now();
 
 export async function GET(request?: Request) {
+  maybeRunGameCleanup();
   const requestStartedAt = performance.now();
   const requestId = requestIdFromHeaders(request?.headers ?? new Headers());
   const db = await checkDatabase();
