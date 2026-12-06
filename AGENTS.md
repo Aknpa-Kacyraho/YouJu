@@ -5,7 +5,7 @@
 
 ## 0. 当前硬边界
 
-- `play.kacyraho.site` 已于 **2026-12-05 公开开放**，Caddy 反代 `app:3000`，公网 `/api/health` 仍 404（刻意，不要为监控改成公开）；生产镜像 `youju:0.1.36`，回滚 `0.1.35`。ICP `蜀ICP备2026076032号-1` 与公安备案 `川公网安备51130202000678号` 均已通过并展示。不得用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，仍需逐项授权。开放记录见 `docs/verification/play-open-2026-12-05.md`。
+- `play.kacyraho.site` 已于 **2026-12-05 公开开放**，Caddy 反代 `app:3000`，公网 `/api/health` 仍 404（刻意，不要为监控改成公开）；生产镜像 `youju:0.1.37`，回滚 `0.1.36`。ICP `蜀ICP备2026076032号-1` 与公安备案 `川公网安备51130202000678号` 均已通过并展示。不得用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，仍需逐项授权。开放记录见 `docs/verification/play-open-2026-12-05.md`。
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前先说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏注册了 `coop-station`《共谋》2p（归档）、`cat-mouse`《猫鼠》2p（归档）、`sync`《同步》3–4p、`auction`《落槌》2–6p，以及 4–6p demo `demo-quick`《暗牌竞速》；3p/4p《共谋》未实现。长期游戏只有 internal `persistent-fixture`；生产创建页显示“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。
 - 当前主推《落槌》《同步》；《共谋》《猫鼠》已归档（保留代码/历史，不再从 `/api/games` 暴露）。处于维护期：优先真实玩家反馈、bug 与体验优化；新游戏/新玩法先提案、经外部评审并获用户确认后开工，不擅自扩张。
@@ -75,7 +75,7 @@ npm.cmd run studio:validate # 按 STUDIO_DATA_DIR 实际读取 Store
 ### 4.1 游戏契约（快速 / 长期分开）
 
 - 快速游戏：`GameDefinition` + `defineGame`，注册到 `gameRegistry`；`meta.modes` 含 `"quick"`。顺序游戏实现 `act`；同时行动游戏声明 `meta.turnMode = "simultaneous"` 并实现 `resolveRound`（可以没有 `act`）。两者都是纯函数，无 IO/网络/DB，非法操作返回 `{ ok: false, error }`，不抛异常。
-- 同时行动：平台 `applySimultaneousAction` 把每座位行动写入 `GameActionSubmission`（`gameId+round+seat` 唯一，`round = game.revision`），对未结算的提交只暴露 `submittedSeats`；全员提交后才调用一次 `resolveRound`，`revision+1`，把提交转成 `GameAction` 审计并清空本轮提交。重复提交 409；首版没有自动超时，断线靠 DB 恢复。
+- 同时行动：平台 `applySimultaneousAction` 把每座位行动写入 `GameActionSubmission`（`gameId+round+seat` 唯一，`round = game.revision`），对未结算的提交只暴露 `submittedSeats`；全员提交后才调用一次 `resolveRound`，`revision+1`，把提交转成 `GameAction` 审计并清空本轮提交。重复提交 409；没有每轮自动截止，60 分钟无行动由生命周期清理取消，断线靠 DB 恢复。
 - 退出/结束：`GameMeta.departurePolicy` 默认 `cancel`，2p 竞技可设 `forfeit-opponent`。`endGame()` 必须在同一事务把 Game 置 `FINISHED`，结束原因写 `outcome.endReason` / `outcome.result`；取消时 Room 置 `CLOSED`，认输/正常结束置 `FINISHED`。只改 Room 不改 Game 会让“我的对局”永久显示进行中。自动清理见 `docs/decisions/game-lifecycle.md`。
 - 长期游戏：`PersistentGameDefinition` + `definePersistentGame`，注册到 `persistentGameRegistry`；必须实现 `settle`（确定性）、`submissionSchema`、`cycleDefaults`；`rulesVersion` 创建时固化，结算必须使用该版本。不要把 `settle` 混进快速游戏。
 - 两者都必须：`project(state, viewer)` 按 viewer 投影、`stateVersion`、JSON 可序列化；状态结构变更时提供 `migrateState` + 测试；`meta.modes` 与实际实现一致。平台层不要按 `gameType` 写 if/else，走注册表。
