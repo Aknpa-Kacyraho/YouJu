@@ -43,9 +43,31 @@ npm.cmd run build       # 通过
 
 截图：`.playwright-mcp/hinoti-tavern-game-desktop.png`、`hinoti-tavern-game-mobile.png`。
 
+## 生产验证
+
+`youju:0.2.0` 部署完成：
+
+```text
+IMAGE=youju:0.2.0
+HEALTH=healthy
+PLAY=200
+ROOT=200
+HEALTH_PUBLIC=404
+MIRA=200
+PREVIEW=200
+```
+
+生产双上下文烟测：
+
+- 两个游客创建/加入 2 人房间；
+- 默认选择《日之地酒馆》并开局；
+- 跳过引导；
+- 双方提交第 1 日行动后进入第 2 日；
+- console 无 error；
+- 截图：`.playwright-mcp/hinoti-production-day2.png`。
+
 ## 未验证
 
 - 真实 4 人 5 日长局与中途缺席；
 - 希耶儿立绘；
-- 视觉原型 `public/games/hinoti-tavern/preview.html` 只是设计稿，不是游戏入口；
-- 生产部署待完成。
+- 视觉原型 `public/games/hinoti-tavern/preview.html` 只是设计稿，不是游戏入口。
