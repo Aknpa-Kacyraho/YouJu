@@ -69,11 +69,13 @@ HEALTH_PUBLIC=404
 
 生产双上下文烟测：
 
+- `/api/games` 返回 `demo-quick / reverse-tavern / sync / auction`，`hinoti-tavern` 已从公开创建列表隐藏；
 - 两个游客创建/加入 2 人房间，默认《逆页酒馆》；
 - 第 1 章两人分别选择不同 NPC 与不同公共立场；
 - 第 2 章正确显示公共结果与各自私人记忆；
 - 完成 3 章进入终幕；
-- console 无 error。
+- 390px 无横向溢出，console 无 error；
+- 截图：`.playwright-mcp/reverse-050-production-board.png`、`reverse-050-production-ch2.png`、`reverse-050-production-ending.png`、`reverse-050-production-ending-mobile.png`。
 
 ## 未验证 / 后续
 
