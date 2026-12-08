@@ -11,6 +11,8 @@ import { GET as getGameRoute } from "@/app/api/games/[gameId]/route";
 import { POST as forfeitRoute } from "@/app/api/games/[gameId]/forfeit/route";
 import { POST as gameActionRoute } from "@/app/api/games/[gameId]/actions/route";
 import { endGame } from "@/platform/engine/game-abandon";
+import { createPersistentGame } from "@/platform/persistent/create-game";
+import { createTestUser } from "../helpers/db";
 import {
   resetGameCleanupForTests,
   runGameCleanupOnce,
@@ -34,6 +36,20 @@ function cookieHeaders(response: Response): Headers {
       .filter(Boolean)
       .join("; "),
   });
+}
+
+async function signUpPlayer(index: number) {
+  const response = await auth.api.signUpEmail({
+    body: {
+      email: `persistent-player-${index}-${crypto.randomUUID()}@example.test`,
+      password: "CorrectHorseBattery9!",
+      name: `长期玩家${index + 1}`,
+    },
+    asResponse: true,
+  });
+  const headers = cookieHeaders(response);
+  const session = await auth.api.getSession({ headers });
+  return { headers, userId: session!.user.id };
 }
 
 async function signInGuest() {
@@ -243,6 +259,51 @@ describe("game lifecycle", () => {
       result: "CANCELLED",
       endReason: "ALL_DISCONNECTED",
     });
+  });
+
+  it("does not let players end or auto-clean a persistent game", async () => {
+    const admin = await createTestUser({
+      email: `persistent-admin-${crypto.randomUUID()}@example.test`,
+      name: "长期管理员",
+      role: "ADMIN",
+    });
+    const p1 = await signUpPlayer(0);
+    const p2 = await signUpPlayer(1);
+    const p3 = await signUpPlayer(2);
+    const p4 = await signUpPlayer(3);
+    const created = await createPersistentGame({
+      adminId: admin.id,
+      gameType: "persistent-fixture",
+      participants: [
+        { userId: p1.userId },
+        { userId: p2.userId },
+        { userId: p3.userId },
+        { userId: p4.userId },
+      ],
+      now: Date.now(),
+    });
+
+    const response = await forfeitRoute(
+      request(`/api/games/${created.gameId}/forfeit`, {
+        method: "POST",
+        headers: p1.headers,
+      }),
+      { params: Promise.resolve({ gameId: created.gameId }) },
+    );
+    expect(response.status).toBe(409);
+    const payload = (await response.json()) as {
+      error?: { code?: string };
+    };
+    expect(payload.error?.code).toBe("CONFLICT");
+
+    await runGameCleanupOnce(
+      Date.now() + GAME_LIFECYCLE.staleActivityMs * 10,
+      true,
+    );
+    const game = await prisma.game.findUniqueOrThrow({
+      where: { id: created.gameId },
+    });
+    expect(game.status).toBe("ACTIVE");
   });
 
   it("auto-cancels a game after all players are offline", async () => {

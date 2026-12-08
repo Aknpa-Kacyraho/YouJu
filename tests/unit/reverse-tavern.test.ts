@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import type { GameAction } from "@/games/contract";
+import { projectReverseTavern } from "@/games/reverse-tavern/projection";
+import { resolveReverseChapter } from "@/games/reverse-tavern/rules/actions";
+import { createReverseState } from "@/games/reverse-tavern/rules/state";
+import type { ReverseState } from "@/games/reverse-tavern/rules/types";
+
+function players(count = 2) {
+  return Array.from({ length: count }, (_, seat) => ({
+    userId: `user-${seat}`,
+    seat,
+    displayName: `调查员${seat + 1}`,
+  }));
+}
+
+function action(
+  seat: number,
+  focus: "rin" | "sumi" | "chikage" | "ritsu",
+  response: string,
+  vote: string,
+): { seat: number; action: GameAction } {
+  return {
+    seat,
+    action: {
+      actionId: crypto.randomUUID(),
+      type: "chapter",
+      payload: { focus, response, vote },
+    },
+  };
+}
+
+function play(
+  state: ReverseState,
+  actions: Array<{ seat: number; action: GameAction }>,
+) {
+  const result = resolveReverseChapter(state, actions, { now: 1_700_000_000_000 });
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value.state;
+}
+
+describe("reverse tavern setup", () => {
+  it("creates a 2p story at chapter one", () => {
+    const state = createReverseState(players(2), "reverse-test");
+    expect(state.chapter).toBe(1);
+    expect(state.phase).toBe("playing");
+    expect(state.players).toHaveLength(2);
+    expect(state.players[0]?.memories).toEqual([]);
+    expect(state.shared.publicLog).toEqual([]);
+  });
+});
+
+describe("reverse tavern chapters", () => {
+  it("resolves private choices and a tied public vote with the chapter rule", () => {
+    const state = createReverseState(players(2), "reverse-day");
+    const change = play(state, [
+      action(0, "sumi", "help-sort", "record"),
+      action(1, "rin", "ask-partner", "open"),
+    ]);
+
+    expect(change.chapter).toBe(2);
+    expect(change.players[0]?.relationships.sumi).toBe(2);
+    expect(change.players[1]?.relationships.rin).toBe(2);
+    expect(change.players[0]?.memories.at(-1)).toContain("最旧的地图");
+    expect(change.players[1]?.memories.some((line) => line.includes("你当时主张"))).toBe(true);
+    expect(change.shared.publicLog[0]?.result).toContain("字体");
+    expect(change.shared.lastWinner).toBe("record");
+  });
+
+  it("keeps other players' private choices out of the projection", () => {
+    const state = createReverseState(players(2), "reverse-project");
+    const change = play(state, [
+      action(0, "sumi", "help-sort", "record"),
+      action(1, "rin", "ask-partner", "open"),
+    ]);
+    const view = projectReverseTavern(change, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    const serialized = JSON.stringify(view);
+    expect(view.you.memories.join("")).toContain("最旧的地图");
+    expect(serialized).not.toContain("凛提到");
+    expect(serialized).not.toContain("调查员2");
+    expect(serialized).not.toContain("你当时主张");
+  });
+
+  it("finishes after three chapters with a volume ending", () => {
+    let current = createReverseState(players(2), "reverse-finish");
+    const votes = ["seal", "wall", "follow"];
+    const responses = ["point-mismatch", "ask-fear", "record-route"];
+    for (let index = 0; index < 3; index += 1) {
+      current = play(current, [
+        action(0, "sumi", responses[index]!, votes[index]!),
+        action(1, "sumi", responses[index]!, votes[index]!),
+      ]);
+    }
+    expect(current.phase).toBe("finished");
+    expect(current.outcome?.title).toContain("地图之外的人");
+    expect(current.shared.publicLog).toHaveLength(3);
+    const view = projectReverseTavern(current, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(view.outcome).not.toBeNull();
+    expect(view.outcome?.personal.length).toBeGreaterThan(0);
+  });
+
+  it("supports four players through the first chapter", () => {
+    const state = createReverseState(players(4), "reverse-four");
+    const change = play(state, [
+      action(0, "rin", "ask-rules", "seal"),
+      action(1, "sumi", "point-mismatch", "record"),
+      action(2, "chikage", "ask-date", "open"),
+      action(3, "ritsu", "ask-old-book", "record"),
+    ]);
+    expect(change.chapter).toBe(2);
+    expect(change.shared.lastWinner).toBe("record");
+    expect(change.players).toHaveLength(4);
+  });
+});

@@ -219,6 +219,14 @@ export async function forfeitGame(
   });
   if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
 
+  if (game.mode === "PERSISTENT") {
+    throw new AppError(
+      "CONFLICT",
+      409,
+      "长期游戏不能由玩家结束，只能由管理员处理",
+    );
+  }
+
   const player = game.players.find((entry) => entry.userId === userId);
   if (!player) throw new AppError("FORBIDDEN", 403, "你不是该对局玩家");
   if (game.status === "FINISHED") {
@@ -234,6 +242,13 @@ export async function forfeitGame(
   }
 
   const definition = requireGameDefinition(game.gameType);
+  if (definition.meta.lifecycle === "daily") {
+    throw new AppError(
+      "CONFLICT",
+      409,
+      "长线剧情不能由玩家结束，只能由管理员处理",
+    );
+  }
   if (game.players.some((entry) => isPracticeBot(entry.userId))) {
     return endGame({
       gameId,

@@ -12,6 +12,12 @@ export interface GameMeta {
   /** 默认 sequential；simultaneous 表示全员提交后统一结算。 */
   turnMode?: "sequential" | "simultaneous";
   /**
+   * 对局生命周期。
+   * match：快速局，离线/无行动超时会自动结束（默认）。
+   * daily：长线日常剧情，服务端不自动解散/不自动清理，玩家不能认输。
+   */
+  lifecycle?: "match" | "daily";
+  /**
    * 玩家退出/离线超时后的默认处理。
    * cancel：整局取消；forfeit-opponent：2p 竞技局判对手获胜。
    */

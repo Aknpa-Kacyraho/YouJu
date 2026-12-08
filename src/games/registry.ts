@@ -5,6 +5,7 @@ import { coopStation } from "./coop-station/definition";
 import { demoQuick } from "./demo-quick/definition";
 import { engineFixture } from "./fixture/definition";
 import { hinotiTavern } from "./hinoti-tavern/definition";
+import { reverseTavern } from "./reverse-tavern/definition";
 import { sync } from "./sync/definition";
 
 export class GameRegistry {
@@ -54,6 +55,7 @@ export function listGameDefinitions(): readonly AnyGameDefinition[] {
 }
 
 registerGame(demoQuick);
+registerGame(reverseTavern);
 registerGame(hinotiTavern);
 registerGame(coopStation);
 registerGame(catMouse);

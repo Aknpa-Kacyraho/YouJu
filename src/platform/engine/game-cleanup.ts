@@ -100,6 +100,17 @@ async function scan(now: number): Promise<void> {
     }
 
     for (const game of games) {
+      let lifecycle: "match" | "daily" = "match";
+      try {
+        lifecycle = requireGameDefinition(game.gameType).meta.lifecycle ?? "match";
+      } catch {
+        // 未知游戏类型仍按快速局清理，避免永久挂起。
+      }
+      if (lifecycle === "daily") {
+        clearGameState(game.id);
+        continue;
+      }
+
       if (!game.room || game.room.status !== ROOM_STATUS.IN_GAME) {
         if (now - lastActivityAt(game) >= GAME_LIFECYCLE.staleActivityMs) {
           await endInactiveGame(game, {

@@ -1,0 +1,164 @@
+import type {
+  GameContext,
+  GameResult,
+  RoundAction,
+  StateChange,
+} from "../../contract";
+import type { JsonObject } from "../../shared/json";
+import { CHAPTERS } from "./chapters";
+import {
+  CHARACTER_IDS,
+  TOTAL_CHAPTERS,
+  type CharacterId,
+} from "./characters";
+import type {
+  PlayerChoice,
+  PublicChoiceId,
+  ReverseState,
+} from "./types";
+
+type ChapterAction = {
+  focus: CharacterId;
+  response: string;
+  vote: PublicChoiceId;
+};
+
+function error(code: string, message: string) {
+  return { ok: false as const, error: { code, message } };
+}
+
+function parseAction(payload: JsonObject): ChapterAction | null {
+  const focus = payload["focus"];
+  const response = payload["response"];
+  const vote = payload["vote"];
+  if (
+    typeof focus !== "string" ||
+    !CHARACTER_IDS.includes(focus as CharacterId) ||
+    typeof response !== "string" ||
+    response.length < 1 ||
+    response.length > 40 ||
+    typeof vote !== "string" ||
+    vote.length < 1 ||
+    vote.length > 40
+  ) {
+    return null;
+  }
+  return { focus: focus as CharacterId, response, vote };
+}
+
+function clamp(value: number) {
+  return Math.max(0, Math.min(5, value));
+}
+
+function biggerVote(
+  votes: PublicChoiceId[],
+  tieBreak: readonly string[],
+): PublicChoiceId {
+  const counts = new Map<PublicChoiceId, number>();
+  for (const vote of votes) counts.set(vote, (counts.get(vote) ?? 0) + 1);
+  const max = Math.max(...counts.values());
+  const tied = [...counts.entries()]
+    .filter(([, count]) => count === max)
+    .map(([id]) => id);
+  return tieBreak.find((id) => tied.includes(id)) ?? tied[0]!;
+}
+
+export function resolveReverseChapter(
+  state: ReverseState,
+  actions: readonly RoundAction[],
+  _ctx: GameContext,
+): GameResult<StateChange<ReverseState>> {
+  void _ctx;
+  if (state.phase === "finished") return error("FINISHED", "故事已经结束");
+  if (actions.length !== state.players.length) {
+    return error("MISSING_ACTIONS", "需要所有玩家提交");
+  }
+
+  const bySeat = new Map<number, ChapterAction>();
+  for (const item of actions) {
+    if (item.action.type !== "chapter") {
+      return error("INVALID_ACTION_TYPE", "只接受章节行动");
+    }
+    if (bySeat.has(item.seat)) {
+      return error("DUPLICATE_SEAT", "同一座位提交了多次");
+    }
+    const parsed = parseAction(item.action.payload);
+    if (!parsed) return error("INVALID_PAYLOAD", "行动内容不完整");
+    if (!state.players.some((player) => player.seat === item.seat)) {
+      return error("INVALID_SEAT", "座位不存在");
+    }
+    bySeat.set(item.seat, parsed);
+  }
+  for (const player of state.players) {
+    if (!bySeat.has(player.seat)) {
+      return error("MISSING_ACTIONS", "缺少玩家行动");
+    }
+  }
+
+  const chapter = CHAPTERS[state.chapter];
+  const next = structuredClone(state);
+  const votes: string[] = [];
+
+  for (const player of next.players) {
+    const action = bySeat.get(player.seat)!;
+    const scene = chapter.privateScenes[action.focus];
+    const option =
+      scene.options.find((entry) => entry.id === action.response) ??
+      scene.options[0]!;
+    player.relationships[action.focus] = clamp(
+      player.relationships[action.focus] + option.rel,
+    );
+    player.memories.push(option.memory);
+    if (option.clue && !player.clues.includes(option.clue)) {
+      player.clues.push(option.clue);
+    }
+    const choice: PlayerChoice = {
+      chapter: state.chapter,
+      focus: action.focus,
+      response: option.id,
+      vote: action.vote,
+    };
+    player.choices.push(choice);
+    votes.push(action.vote);
+  }
+
+  const winner = biggerVote(votes, chapter.publicChoice.tieBreak);
+  const winnerOption =
+    chapter.publicChoice.options.find((entry) => entry.id === winner) ??
+    chapter.publicChoice.options[0]!;
+  next.shared.publicLog.push({
+    chapter: state.chapter,
+    title: chapter.title,
+    result: winnerOption.result,
+  });
+  next.shared.lastResult = [winnerOption.result];
+  next.shared.lastWinner = winner;
+
+  for (const player of next.players) {
+    const action = bySeat.get(player.seat)!;
+    if (action.vote !== winner) {
+      const own =
+        chapter.publicChoice.options.find((entry) => entry.id === action.vote) ??
+        chapter.publicChoice.options[0]!;
+      player.memories.push(
+        `你当时主张「${own.label}」，最后大家选择了「${winnerOption.label}」。`,
+      );
+    }
+  }
+
+  if (state.chapter >= TOTAL_CHAPTERS) {
+    next.phase = "finished";
+    next.outcome = {
+      title: "第一卷序章 · 地图之外的人",
+      summary: [
+        winnerOption.result,
+        "十三号房间、旧车站与十九年前的归档工程，第一次被放在同一张图上。",
+        "但你们还不知道，谁在替城市删除这些名字。",
+      ],
+    };
+  } else {
+    next.chapter = (state.chapter + 1) as 1 | 2 | 3;
+  }
+
+  return { ok: true, value: { state: next } };
+}

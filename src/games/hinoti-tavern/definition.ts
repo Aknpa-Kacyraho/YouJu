@@ -21,7 +21,7 @@ export const hinotiTavern = defineGame<TavernState, TavernView>({
     departurePolicy: "cancel",
     players: { min: 2, max: 4 },
     estimatedMinutes: 50,
-    tags: ["story", "social", "secret-goals", "simultaneous", "quick"],
+    tags: ["story", "social", "secret-goals", "simultaneous", "quick", "archived"],
   },
   stateVersion: 2,
   configSchema: z.object({}),

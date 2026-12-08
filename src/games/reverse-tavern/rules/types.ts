@@ -1,0 +1,131 @@
+import type { CharacterId } from "./characters";
+
+export type PublicChoiceId = string;
+
+export interface SceneOption {
+  id: string;
+  label: string;
+  hint: string;
+  text: string;
+  rel: number;
+  memory: string;
+  clue?: string;
+}
+
+export interface PrivateScene {
+  title: string;
+  intro: string;
+  options: [SceneOption, SceneOption];
+}
+
+export interface PublicChoiceOption {
+  id: string;
+  label: string;
+  hint: string;
+  result: string;
+}
+
+export interface PublicChoice {
+  question: string;
+  options: [PublicChoiceOption, PublicChoiceOption, PublicChoiceOption];
+  tieBreak: [string, string, string];
+}
+
+export interface ChapterDefinition {
+  chapter: 1 | 2 | 3;
+  title: string;
+  eyebrow: string;
+  recap: string[];
+  publicText: string[];
+  privateScenes: Record<CharacterId, PrivateScene>;
+  publicChoice: PublicChoice;
+  hook: string[];
+}
+
+export interface PlayerChoice {
+  chapter: number;
+  focus: CharacterId;
+  response: string;
+  vote: PublicChoiceId;
+}
+
+export interface PlayerState {
+  seat: number;
+  ocName: string;
+  relationships: Record<CharacterId, number>;
+  memories: string[];
+  clues: string[];
+  choices: PlayerChoice[];
+}
+
+export interface SharedState {
+  publicLog: Array<{
+    chapter: number;
+    title: string;
+    result: string;
+  }>;
+  lastResult: string[] | null;
+  lastWinner: string | null;
+}
+
+export interface TavernOutcome {
+  title: string;
+  summary: string[];
+}
+
+export interface ReverseState {
+  version: 1;
+  phase: "playing" | "finished";
+  chapter: 1 | 2 | 3;
+  players: PlayerState[];
+  shared: SharedState;
+  outcome: TavernOutcome | null;
+}
+
+export interface ReverseView {
+  chapter: number;
+  totalChapters: number;
+  phase: "playing" | "finished";
+  selfSeat: number;
+  ocName: string;
+  chapterContent: {
+    chapter: number;
+    title: string;
+    eyebrow: string;
+    recap: string[];
+    publicText: string[];
+    hook: string[];
+    publicChoice: {
+      question: string;
+      options: Array<{ id: string; label: string; hint: string }>;
+    };
+    privateScenes: Record<CharacterId, { title: string; intro: string; options: Array<{ id: string; label: string; hint: string }> }>;
+  };
+  characters: Array<{
+    id: CharacterId;
+    name: string;
+    role: string;
+    short: string;
+    portrait: string;
+    accent: string;
+    quote: string;
+    relationship: number;
+  }>;
+  shared: {
+    publicLog: Array<{ chapter: number; title: string; result: string }>;
+    lastResult: string[] | null;
+    lastWinner: string | null;
+  };
+  you: {
+    relationships: Record<CharacterId, number>;
+    memories: string[];
+    clues: string[];
+    choices: PlayerChoice[];
+    memoryEcho: string | null;
+  };
+  outcome: {
+    title: string;
+    summary: string[];
+    personal: string[];
+  } | null;
+}

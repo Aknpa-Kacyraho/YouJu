@@ -1,6 +1,7 @@
 import { AppError } from "@/lib/errors";
 import { prisma } from "@/platform/db/client";
 import { writeAdminAudit } from "@/platform/audit/log";
+import { requireGameDefinition } from "@/platform/engine/definitions";
 import { roomHub } from "@/platform/realtime/room-hub";
 import { generateRoomCode, normalizeRoomCode } from "./codes";
 import { ROOM_LIMITS, ROOM_STATUS } from "./constants";
@@ -392,10 +393,28 @@ export async function closeRoom(
   const code = normalizeRoomCode(rawCode);
 
   const result = await prisma.$transaction(async (tx) => {
-    const room = await tx.room.findUnique({ where: { code } });
+    const room = await tx.room.findUnique({
+      where: { code },
+      include: { game: { select: { gameType: true } } },
+    });
     if (!room) throw new AppError("NOT_FOUND", 404, "房间不存在");
     if (room.hostId !== userId) {
       throw new AppError("FORBIDDEN", 403, "只有房主可以关闭房间");
+    }
+    if (room.game) {
+      let lifecycle: "match" | "daily" = "match";
+      try {
+        lifecycle = requireGameDefinition(room.game.gameType).meta.lifecycle ?? "match";
+      } catch {
+        // 未知游戏类型按普通房间处理。
+      }
+      if (lifecycle === "daily") {
+        throw new AppError(
+          "CONFLICT",
+          409,
+          "长线剧情房间不能由房主结束，只能由管理员处理",
+        );
+      }
     }
     if (room.status === ROOM_STATUS.IN_GAME) {
       throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能关闭房间");

@@ -3,6 +3,7 @@ import { AuctionBoard } from "./auction/ui/AuctionBoard";
 import { CatMouseBoard } from "./cat-mouse/ui/CatMouseBoard";
 import { CoopStationBoard } from "./coop-station/ui/CoopStationBoard";
 import { DemoQuickBoard } from "./demo-quick/ui/DemoQuickBoard";
+import { ReverseTavernBoard } from "./reverse-tavern/ui/ReverseTavernBoard";
 import { TavernBoard } from "./hinoti-tavern/ui/TavernBoard";
 import { SyncBoard } from "./sync/ui/SyncBoard";
 
@@ -37,6 +38,8 @@ export function GameBoard({
       return <SyncBoard gameId={gameId} />;
     case "auction":
       return <AuctionBoard gameId={gameId} />;
+    case "reverse-tavern":
+      return <ReverseTavernBoard gameId={gameId} />;
     case "hinoti-tavern":
       return <TavernBoard gameId={gameId} />;
     case "coop-station":
