@@ -69,7 +69,17 @@ ROOT=200
 HEALTH_PUBLIC=404
 MIRA=200
 SHIEL=200
+SHIEL_THUMB=200
 ```
+
+生产双上下文烟测：
+
+- 两个游客创建/加入 2 人房间，默认选择《日之地酒馆》并开局；
+- 希耶儿场景立绘 700×1050 WebP 正常加载，关系/选项/返回按钮可用；
+- 双方连续 5 天提交行动，生产环境进入独立终幕页（真相，但有人空手而归）；
+- 终幕页三人立绘、团队后日谈、个人后日谈、秘密目标与再玩入口正常；
+- 390px 无横向溢出，console 无 error；
+- 截图：`.playwright-mcp/hinoti-040-production-scene.png`、`hinoti-040-production-ending.png`、`hinoti-040-production-ending-mobile.png`。
 
 ## 未验证
 
