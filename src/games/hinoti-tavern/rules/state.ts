@@ -73,6 +73,7 @@ const stateSchema = z.object({
           done: z.boolean(),
         }),
       ),
+      epilogue: z.array(z.string()).max(6),
       reason: z.string(),
     })
     .nullable(),

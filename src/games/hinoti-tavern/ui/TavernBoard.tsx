@@ -70,7 +70,7 @@ const CHARACTERS = [
     id: "shiel",
     name: "希耶儿",
     role: "DemonsGear 2 号 · 演算特化",
-    image: null,
+    image: "/games/hinoti-tavern/portraits/shiel.svg",
     action: "ask-shiel" as ActionType,
     quote:
       "……东区的魔力波形，不像现有 DiveGear。我还在跑数据。别催。",
@@ -553,6 +553,11 @@ export function TavernBoard({ gameId }: { gameId: string }) {
           </p>
           {!cancelled && view.outcome ? (
             <>
+              <div className="mt-2 space-y-1 text-[15px] leading-7 text-ink-muted">
+                {view.outcome.epilogue.map((line, index) => (
+                  <p key={`${index}-${line}`}>{line}</p>
+                ))}
+              </div>
               <div className="mt-3 grid gap-1 text-[14px] text-ink-muted sm:grid-cols-2">
                 {view.outcome.goals.map((entry) => (
                   <p key={entry.seat}>
@@ -566,6 +571,25 @@ export function TavernBoard({ gameId }: { gameId: string }) {
                 {view.resources.funds.toLocaleString("ja-JP")} · 体力{" "}
                 {view.resources.stamina} · 情报 {view.resources.intel}
               </p>
+              <p className="mt-1 text-[13px] text-ink-muted">
+                你的关系：美禄 {view.you.relationships.mira}/5 · 水织{" "}
+                {view.you.relationships.mizuori}/5 · 希耶儿{" "}
+                {view.you.relationships.shiel}/5
+              </p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <Link
+                  href={game.roomCode ? `/rooms/${game.roomCode}` : "/rooms"}
+                  className="inline-flex min-h-11 items-center rounded-full border border-brand/40 bg-brand/10 px-5 text-[15px] text-brand"
+                >
+                  {game.roomCode ? "返回房间，再来一局" : "返回大厅"}
+                </Link>
+                <Link
+                  href="/me"
+                  className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-[15px] text-ink-muted hover:text-brand"
+                >
+                  我的对局
+                </Link>
+              </div>
               <div className="mt-4">
                 <GameFunFeedback
                   gameId={game.gameId}

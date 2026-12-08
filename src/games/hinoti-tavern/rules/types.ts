@@ -72,6 +72,7 @@ export interface TavernOutcome {
   team: "truth" | "mist";
   winners: number[];
   goals: Array<{ seat: number; goal: SecretGoal; done: boolean }>;
+  epilogue: string[];
   reason: string;
 }
 

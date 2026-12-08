@@ -1,7 +1,7 @@
 # 《日之地酒馆》上线验证
 
 - 日期：2026-12-08
-- 版本：`youju:0.2.0`
+- 版本：`youju:0.2.1`
 - 规则：`docs/rules/hinoti-tavern.md`
 - 实现：`src/games/hinoti-tavern/**`
 
@@ -13,20 +13,21 @@
 - 个人关系（美禄/水织/希耶儿）独立，不与其他玩家争夺。
 - 4 种秘密目标：探索者、调查者、守护者、经营者。
 - 第 5 天公开团队真相与个人目标；允许多人同时完成。
-- 立绘：美禄、水织、索尔希艾拉；希耶儿暂用占位。
+- 立绘：美禄、水织、索尔希艾拉；希耶儿当前为矢量占位立绘。
+- 每日私人行动有独立场景文本；第 5 天结局包含团队后日谈、个人目标、关系与再玩入口。
 
 ## 测试
 
 ```text
 npm.cmd run typecheck   # 通过
 npm.cmd run lint        # 0 errors（6 warnings：既有 docs/reviews + <img>）
-npm.cmd run test        # 74 files / 403 tests passed
+npm.cmd run test        # 74 files / 404 tests passed
 npm.cmd run build       # 通过
 ```
 
 新增：
 
-- `tests/unit/hinoti-tavern.test.ts`：创建、单日结算、投影隐藏、5 日结束、100 seeds 确定性。
+- `tests/unit/hinoti-tavern.test.ts`：创建、单日结算、投影隐藏、5 日结束、100 seeds 确定性、4 人 5 日。
 - `tests/integration/hinoti-tavern.test.ts`：2 人开局、第一日同时提交、第二日、跑完 5 日、Game FINISHED。
 
 ## 生产 UI 烟测（本地 standalone）
@@ -69,5 +70,5 @@ PREVIEW=200
 ## 未验证
 
 - 真实 4 人 5 日长局与中途缺席；
-- 希耶儿立绘；
+- 希耶儿当前是矢量占位立绘，正式 AI 立绘待补；
 - 视觉原型 `public/games/hinoti-tavern/preview.html` 只是设计稿，不是游戏入口。

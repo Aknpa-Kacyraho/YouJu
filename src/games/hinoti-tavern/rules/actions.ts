@@ -6,6 +6,7 @@ import type {
 } from "../../contract";
 import type { JsonObject } from "../../shared/json";
 import { DAY_EVENTS } from "./state";
+import { privateScene } from "./scenes";
 import {
   ACTIONS,
   TOTAL_DAYS,
@@ -131,7 +132,7 @@ export function resolveTavernDay(
         if (next.resources.stamina > 0) {
           next.resources.stamina -= 1;
           next.resources.clues += 1;
-          privateLine = "你去了东区，在废弃设施外找到了一段旧式魔力残留。";
+          privateLine = privateScene("investigate", day);
           lines.push(`座位 ${player.seat + 1} 调查了东区，找到 1 条线索。`);
         } else {
           privateLine = "你太累了，没能走到东区。先休息吧。";
@@ -143,9 +144,9 @@ export function resolveTavernDay(
         next.resources.intel += 1;
         if (beforeMira < 3 && player.relationships.mira >= 3) {
           next.resources.funds += 2000;
-          privateLine = "美禄把一份学生会委托交给了你，报酬 2000 日元。";
+          privateLine = `${privateScene("ask-mira", day)} 她把一份学生会委托交给你，报酬 2000 日元。`;
         } else {
-          privateLine = "美禄向你透露了一点学生会的动向。";
+          privateLine = privateScene("ask-mira", day);
         }
         lines.push(`座位 ${player.seat + 1} 与美禄交谈，获得 1 点情报。`);
         break;
@@ -154,9 +155,9 @@ export function resolveTavernDay(
         next.resources.stamina = clamp(next.resources.stamina + 1, 0, 7);
         if (beforeMizuori < 3 && player.relationships.mizuori >= 3) {
           next.resources.clues += 1;
-          privateLine = "水织带你做了一次实地训练，你注意到一处被忽略的痕迹。";
+          privateLine = `${privateScene("ask-mizuori", day)} 你注意到一处被忽略的痕迹。`;
         } else {
-          privateLine = "水织陪你训练了一会儿，体力恢复了。";
+          privateLine = privateScene("ask-mizuori", day);
         }
         lines.push(`座位 ${player.seat + 1} 和水织训练，体力恢复。`);
         break;
@@ -164,26 +165,26 @@ export function resolveTavernDay(
         player.relationships.shiel = clamp(beforeShiel + 1, 0, 5);
         next.resources.intel += 1;
         if (beforeShiel < 3 && player.relationships.shiel >= 3) {
-          privateLine = "希耶儿把旧式演算的波形调了出来：这不是现有 DiveGear 的东西。";
+          privateLine = `${privateScene("ask-shiel", day)} 她把旧式演算的波形调了出来：这不是现有 DiveGear 的东西。`;
         } else {
-          privateLine = "希耶儿给你看了一段异常的魔力波形。";
+          privateLine = privateScene("ask-shiel", day);
         }
         lines.push(`座位 ${player.seat + 1} 找希耶儿分析数据，获得 1 点情报。`);
         break;
       case "rest":
         next.resources.stamina = clamp(next.resources.stamina + 2, 0, 7);
-        privateLine = "你在酒馆角落睡了一会儿，体力恢复。";
+        privateLine = privateScene("rest", day);
         lines.push(`座位 ${player.seat + 1} 在酒馆休息。`);
         break;
       case "work":
         next.resources.funds += 3000;
-        privateLine = "你接了一份短期打工，赚到 3000 日元。";
+        privateLine = privateScene("work", day);
         lines.push(`座位 ${player.seat + 1} 去打工，赚到 3000 日元。`);
         break;
       case "share":
         next.resources.intel += 1;
         next.party.teamwork = clamp(next.party.teamwork + 1, 0);
-        privateLine = "你把自己知道的情报分享给了队伍。";
+        privateLine = privateScene("share", day);
         lines.push(`座位 ${player.seat + 1} 分享了情报，团队协作 +1。`);
         break;
     }
@@ -214,11 +215,30 @@ export function resolveTavernDay(
       done: goalDone(player.goal, next),
     }));
     const winners = goals.filter((entry) => entry.done).map((entry) => entry.seat);
+    const allDone = goals.length > 0 && goals.every((entry) => entry.done);
+    const epilogue =
+      team === "truth"
+        ? [
+            "东区的旧设施被重新封锁，但这次你们带回了完整的记录。",
+            allDone
+              ? "每个人都得到了想要的答案。"
+              : "真相公开了，但有人没能完成自己的目标。",
+            next.party.suspicion > next.party.teamwork
+              ? "酒馆里的猜疑没有完全散去。"
+              : "至少今晚，大家还愿意坐在同一张桌子旁。",
+          ]
+        : [
+            "你们把东区的门重新封上，带着各自的秘密回到酒馆。",
+            next.party.teamwork >= 4
+              ? "团队没有散，但真相留在了黑暗里。"
+              : "有人开始怀疑，那扇门是不是应该被打开。",
+          ];
     next.phase = "finished";
     next.outcome = {
       team,
       winners,
       goals,
+      epilogue,
       reason:
         team === "truth"
           ? "你们揭开了东区异常背后的 DemonsGear 线索。"

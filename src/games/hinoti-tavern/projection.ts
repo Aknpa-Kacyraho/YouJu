@@ -42,6 +42,7 @@ export function projectTavern(
           ...state.outcome,
           winners: [...state.outcome.winners],
           goals: state.outcome.goals.map((entry) => ({ ...entry })),
+          epilogue: [...state.outcome.epilogue],
         }
       : null,
   };

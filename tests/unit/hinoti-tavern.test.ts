@@ -63,7 +63,7 @@ describe("hinoti tavern days", () => {
     expect(change.state.players[0]?.relationships.mira).toBe(0);
     expect(change.state.players[1]?.relationships.mira).toBe(1);
     expect(change.state.history).toHaveLength(1);
-    expect(change.state.players[0]?.privateLog.at(-1)).toContain("东区");
+    expect(change.state.players[0]?.privateLog.at(-1)).toContain("旧校舍");
   });
 
   it("reveals only the viewer's goal and private log", () => {
@@ -97,6 +97,20 @@ describe("hinoti tavern days", () => {
     expect(current.phase).toBe("finished");
     expect(current.outcome).not.toBeNull();
     expect(current.outcome?.goals).toHaveLength(2);
+    expect(current.outcome?.epilogue.length).toBeGreaterThan(0);
+  });
+
+  it("supports four players through five days", () => {
+    let current = createTavernState(players(4), "tavern-four");
+    for (let guard = 0; guard < 5 && current.phase === "playing"; guard += 1) {
+      const actions = current.players.map((player) =>
+        action(player.seat, player.seat % 2 === 0 ? "investigate" : "ask-mira", "go"),
+      );
+      current = play(current, actions).state;
+    }
+    expect(current.phase).toBe("finished");
+    expect(current.outcome?.goals).toHaveLength(4);
+    expect(current.history).toHaveLength(5);
   });
 
   it("is deterministic across many seeds", () => {
