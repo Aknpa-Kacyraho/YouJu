@@ -122,6 +122,10 @@ export interface ReverseView {
     clues: string[];
     choices: PlayerChoice[];
     memoryEcho: string | null;
+    characterMemories: Record<
+      CharacterId,
+      Array<{ chapter: number; scene: string; choice: string; memory: string }>
+    >;
   };
   outcome: {
     title: string;

@@ -22,6 +22,24 @@ export function projectReverseTavern(
   const you = state.players.find((player) => player.seat === viewer.seat);
   if (!you) throw new Error("viewer is not a player");
   const chapter = CHAPTERS[state.chapter];
+  const characterMemories = Object.fromEntries(
+    CHARACTER_IDS.map((id) => [
+      id,
+      you.choices
+        .filter((choice) => choice.focus === id)
+        .map((choice) => {
+          const source = CHAPTERS[choice.chapter as 1 | 2 | 3 | 4 | 5 | 6];
+          const scene = source.privateScenes[id];
+          const option = scene.options.find((entry) => entry.id === choice.response);
+          return {
+            chapter: choice.chapter,
+            scene: scene.title,
+            choice: option?.label ?? "未记录的选择",
+            memory: option?.memory ?? "",
+          };
+        }),
+    ]),
+  ) as ReverseView["you"]["characterMemories"];
 
   const personal: string[] = [];
   if (state.outcome) {
@@ -95,6 +113,7 @@ export function projectReverseTavern(
       clues: [...you.clues],
       choices: you.choices.map((choice) => ({ ...choice })),
       memoryEcho: you.memories.at(-1) ?? null,
+      characterMemories,
     },
     outcome: state.outcome
       ? {

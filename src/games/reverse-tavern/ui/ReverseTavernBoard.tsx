@@ -353,6 +353,9 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
   const selectedCharacter = selected
     ? view.characters.find((character) => character.id === selected) ?? null
     : null;
+  const selectedMemory = selected
+    ? view.you.characterMemories[selected].at(-1) ?? null
+    : null;
   const chosenScene = focus ? view.chapterContent.privateScenes[focus] : null;
   const chosenLabel = chosenScene?.options.find((option) => option.id === response)?.label;
 
@@ -527,6 +530,11 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                     <p className="mt-1 flex items-center gap-1.5 text-[10px] text-brand">
                       关系 {dots(character.relationship, character.accent)}
                     </p>
+                    {view.you.characterMemories[character.id].length > 0 ? (
+                      <p className="mt-1 text-[10px] text-ink-muted">
+                        她记得 {view.you.characterMemories[character.id].length} 件事
+                      </p>
+                    ) : null}
                   </div>
                 </button>
               ))}
@@ -678,7 +686,13 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                 <p className="text-[11px] tracking-[0.2em] text-brand">
                   私人场景 · {selectedScene.title}
                 </p>
-                <p className="mt-3 text-[15px] leading-7 text-ink">{selectedScene.intro}</p>
+                {selectedMemory ? (
+                  <p className="mt-3 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-[12px] leading-5 text-brand">
+                    她记得：第 {selectedMemory.chapter} 章，你选择了
+                    {selectedMemory.choice}。
+                  </p>
+                ) : null}
+                <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-ink">{selectedScene.intro}</p>
                 <div className="mt-4 grid gap-2">
                   {selectedScene.options.map((option) => (
                     <button
@@ -783,6 +797,30 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                         {character.name}：{character.relationship} / 5
                       </p>
                     ))}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] text-ink-muted">她记得的事</p>
+                  <div className="mt-1 space-y-3 text-[13px] leading-6 text-ink-muted">
+                    {view.characters.map((character) => {
+                      const memories = view.you.characterMemories[character.id];
+                      if (memories.length === 0) return null;
+                      return (
+                        <div key={character.id}>
+                          <p className="text-ink">{character.name}</p>
+                          {memories.map((memory) => (
+                            <p key={`${memory.chapter}-${memory.scene}`}>
+                              第 {memory.chapter} 章 · {memory.scene} · {memory.choice}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    })}
+                    {Object.values(view.you.characterMemories).every(
+                      (entries) => entries.length === 0,
+                    ) ? (
+                      <p>还没有人记住你的事。</p>
+                    ) : null}
                   </div>
                 </div>
               </div>
