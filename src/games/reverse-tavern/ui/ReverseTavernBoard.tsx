@@ -202,6 +202,11 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!view?.chapter) return;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [view?.chapter]);
+
   function dismissIntro() {
     try {
       window.localStorage.setItem(introKey, "1");
@@ -467,6 +472,12 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="#chapter-choices"
+            className={`min-h-11 rounded-full border border-brand/30 bg-brand/10 px-4 text-[14px] text-brand sm:hidden ${FOCUS_RING}`}
+          >
+            跳到今晚的选择
+          </a>
           <button
             type="button"
             onClick={() => setArchiveOpen(true)}
@@ -547,7 +558,7 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
             ))}
           </div>
 
-          <div className="mt-6 rounded-2xl border border-line bg-surface-raised p-4">
+          <div id="chapter-choices" className="mt-6 rounded-2xl border border-line bg-surface-raised p-4">
             <p className="text-[11px] tracking-[0.18em] text-brand">今日公共选择</p>
             <h3 className="mt-1 text-[16px] font-medium text-ink">
               {view.chapterContent.publicChoice.question}

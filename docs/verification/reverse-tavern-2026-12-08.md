@@ -1,7 +1,7 @@
 # 《逆页酒馆》第一切片验证
 
 - 日期：2026-12-08
-- 版本：`youju:0.7.0`
+- 版本：`youju:0.7.1`
 - 规则：`docs/rules/reverse-tavern.md`
 - 实现：`src/games/reverse-tavern/**`
 - 性质：原创 IP，公开版不沿用已出版原作的角色、地名、剧情与专有设定。
@@ -51,6 +51,8 @@ npm.cmd run build       # 通过
 - 第 3 章显示少数派记忆；
 - 第 4–6 章继续私人场景与公共选择；
 - 第 6 章结算进入终幕，显示个人后日谈与四名角色关系；
+- 四个独立账号完整跑完 6 章，终幕正常；切换到下一章自动回到页面顶部；
+- 移动端可从章节页直接跳到「今日公共选择」；
 - 390px 无横向溢出，console 无 error。
 
 截图：
@@ -63,10 +65,10 @@ npm.cmd run build       # 通过
 
 ## 生产验证
 
-`youju:0.7.0` 部署完成：
+`youju:0.7.1` 部署完成：
 
 ```text
-IMAGE=youju:0.7.0
+IMAGE=youju:0.7.1
 HEALTH=healthy
 PLAY=200
 ROOT=200
@@ -81,9 +83,10 @@ HEALTH_PUBLIC=404
 - 第 2 章正确显示公共结果、各自私人记忆和“她记得”的上章选择；
 - 房间留言：A 保存后 B 能在房间内看到；移动端可编辑；
 - 公共选择影响下一章：第 1 章多数选择「记录编号和字体」后，第 2 章开头出现对应的“记录被澄锁进地图柜”条件正文，并显示本房间最终选择；
+- 四个独立账号在 local standalone 完整跑完 6 章，终幕正常；
 - 完成 6 章进入终幕；
 - 390px 无横向溢出，console 无 error；
-- 截图：`.playwright-mcp/reverse-070-variant.png`、`reverse-060-notes.png`、`reverse-060-notes-mobile.png`、`reverse-052-production-memory.png`。
+- 截图：`.playwright-mcp/reverse-070-variant.png`、`reverse-070-four-player-ending.png`、`reverse-060-notes.png`、`reverse-060-notes-mobile.png`、`reverse-052-production-memory.png`。
 
 ## 未验证 / 后续
 
