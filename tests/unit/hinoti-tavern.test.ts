@@ -97,7 +97,10 @@ describe("hinoti tavern days", () => {
     expect(current.phase).toBe("finished");
     expect(current.outcome).not.toBeNull();
     expect(current.outcome?.goals).toHaveLength(2);
+    expect(current.outcome?.ending).toMatch(/truth|mist/);
     expect(current.outcome?.epilogue.length).toBeGreaterThan(0);
+    const view = projectTavern(current, { kind: "player", userId: "user-0", seat: 0 });
+    expect(view.you.personalEpilogue.length).toBeGreaterThan(0);
   });
 
   it("supports four players through five days", () => {

@@ -6,12 +6,12 @@ import type {
 } from "../../contract";
 import type { JsonObject } from "../../shared/json";
 import { DAY_EVENTS } from "./state";
+import { goalDone } from "./goals";
 import { privateScene } from "./scenes";
 import {
   ACTIONS,
   TOTAL_DAYS,
   type ActionType,
-  type SecretGoal,
   type TavernState,
   type Vote,
 } from "./types";
@@ -40,19 +40,6 @@ function parseDayAction(payload: JsonObject): DayAction | null {
     return null;
   }
   return { action: action as ActionType, vote };
-}
-
-function goalDone(goal: SecretGoal, state: TavernState): boolean {
-  switch (goal) {
-    case "explorer":
-      return state.resources.clues >= 3;
-    case "investigator":
-      return state.resources.clues >= 5;
-    case "guardian":
-      return state.resources.stamina >= 4;
-    case "broker":
-      return state.resources.funds >= 20000 || state.resources.intel >= 4;
-  }
 }
 
 export function resolveTavernDay(
@@ -216,6 +203,14 @@ export function resolveTavernDay(
     }));
     const winners = goals.filter((entry) => entry.done).map((entry) => entry.seat);
     const allDone = goals.length > 0 && goals.every((entry) => entry.done);
+    const ending =
+      team === "truth"
+        ? allDone
+          ? "truth-all"
+          : "truth-partial"
+        : next.party.teamwork >= 4
+          ? "mist-team"
+          : "mist-broken";
     const epilogue =
       team === "truth"
         ? [
@@ -236,6 +231,7 @@ export function resolveTavernDay(
     next.phase = "finished";
     next.outcome = {
       team,
+      ending,
       winners,
       goals,
       epilogue,

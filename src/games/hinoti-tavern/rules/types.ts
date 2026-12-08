@@ -70,6 +70,7 @@ export interface DayLog {
 
 export interface TavernOutcome {
   team: "truth" | "mist";
+  ending: "truth-all" | "truth-partial" | "mist-team" | "mist-broken";
   winners: number[];
   goals: Array<{ seat: number; goal: SecretGoal; done: boolean }>;
   epilogue: string[];
@@ -112,6 +113,7 @@ export interface TavernView {
     goalText: string;
     relationships: PlayerState["relationships"];
     privateLog: string[];
+    personalEpilogue: string[];
   };
   outcome: TavernOutcome | null;
 }

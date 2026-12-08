@@ -65,6 +65,7 @@ const stateSchema = z.object({
   outcome: z
     .object({
       team: z.enum(["truth", "mist"]),
+      ending: z.enum(["truth-all", "truth-partial", "mist-team", "mist-broken"]),
       winners: z.array(z.number().int()),
       goals: z.array(
         z.object({

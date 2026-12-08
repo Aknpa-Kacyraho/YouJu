@@ -81,6 +81,13 @@ const subscribeNoop = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
+const ENDING_TITLES: Record<string, string> = {
+  "truth-all": "真相与每个人",
+  "truth-partial": "真相，但有人空手而归",
+  "mist-team": "共同守住的秘密",
+  "mist-broken": "散场后的迷雾",
+};
+
 async function readError(response: Response): Promise<string> {
   const payload = (await response.json().catch(() => null)) as ApiEnvelope<unknown> | null;
   return payload?.error?.message ?? "操作失败，请重试";
@@ -542,9 +549,9 @@ export function TavernBoard({ gameId }: { gameId: string }) {
           <h2 className="text-2xl font-medium text-ink">
             {cancelled
               ? "本局已取消"
-              : view.outcome?.team === "truth"
-                ? "真相揭开"
-                : "迷雾未散"}
+              : view.outcome
+                ? (ENDING_TITLES[view.outcome.ending] ?? "对局结束")
+                : "对局结束"}
           </h2>
           <p className="mt-2 text-[15px] leading-7 text-ink-muted">
             {cancelled
@@ -557,6 +564,14 @@ export function TavernBoard({ gameId }: { gameId: string }) {
                 {view.outcome.epilogue.map((line, index) => (
                   <p key={`${index}-${line}`}>{line}</p>
                 ))}
+              </div>
+              <div className="mt-3 border-t border-line/60 pt-3">
+                <p className="text-[11px] tracking-[0.18em] text-ink-muted">你的后日谈</p>
+                <div className="mt-1 space-y-1 text-[14px] leading-6 text-ink">
+                  {view.you.personalEpilogue.map((line, index) => (
+                    <p key={`${index}-${line}`}>{line}</p>
+                  ))}
+                </div>
               </div>
               <div className="mt-3 grid gap-1 text-[14px] text-ink-muted sm:grid-cols-2">
                 {view.outcome.goals.map((entry) => (
