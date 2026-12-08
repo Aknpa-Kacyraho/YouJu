@@ -101,7 +101,8 @@ export type GameEndReason =
   | "ALL_DISCONNECTED"
   | "INACTIVITY_TIMEOUT"
   | "PLAYER_LEFT"
-  | "INSUFFICIENT_PLAYERS";
+  | "INSUFFICIENT_PLAYERS"
+  | "ADMIN_ENDED";
 
 export type GameEndResult = "COMPLETED" | "FORFEIT" | "CANCELLED";
 

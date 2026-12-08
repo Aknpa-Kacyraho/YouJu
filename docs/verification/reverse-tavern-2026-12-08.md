@@ -1,21 +1,21 @@
 # 《逆页酒馆》第一切片验证
 
 - 日期：2026-12-08
-- 版本：`youju:0.5.0`
+- 版本：`youju:0.5.1`
 - 规则：`docs/rules/reverse-tavern.md`
 - 实现：`src/games/reverse-tavern/**`
 - 性质：原创 IP，公开版不沿用已出版原作的角色、地名、剧情与专有设定。
 
 ## 内容
 
-- 2–4 人异步剧情，3 章第一切片；全员提交后自动进入下一章。
+- 2–4 人异步剧情，6 章第一卷；全员提交后自动进入下一章。
 - 每日两个主动选择：
   - 选一名 NPC 进入私人场景，二选一回应；
   - 对公共事件投出一个立场，多数决定公共结果。
 - 私人场景改变该玩家与角色的关系、私人记忆和私人线索；少数派在自己的记忆里留下“你当时主张……”的痕迹。
 - 公共章节全员一致；其他玩家的私人记忆、关系、线索不进入投影。
 - 四名原创 NPC：久世凛、雨宫澄、白石千景、早乙女律；雨宫澄的 TS/身份连续性作为主线谜团的一部分。
-- 第 3 章结束进入终幕页：公共结果、个人后日谈、四名角色关系图、再玩入口。
+- 第 6 章结束进入终幕页：公共结果、个人后日谈、四名角色关系图、再玩入口。
 - 角色美术：四张原创矢量立绘（AI 图片额度用尽时的第一切片方案；后续替换为正式 AI 立绘）。
 - 引导：首局显示世界/身份/四人介绍，可跳过；章节页提供前情提要、人物卡、私人记忆与线索档案。
 - `lifecycle: "daily"`：不参与快速局自动清理；玩家不能认输；全员离线/无人行动不会结束对局；未全员提交时停在当前章节。
@@ -25,14 +25,14 @@
 ```text
 npm.cmd run verify      # 通过
 npm.cmd run lint        # 0 errors（9 warnings：既有 docs/reviews 脚本 + 旧原型 <img>）
-npm.cmd run test        # 76 files / 415 tests passed
+npm.cmd run test        # 76 files / 418 tests passed
 npm.cmd run build       # 通过
 ```
 
 新增覆盖：
 
-- `tests/unit/reverse-tavern.test.ts`：创建、私人选择、关系/记忆/线索、平票规则、投影隔离、3 章结束、4 人第一轮。
-- `tests/integration/reverse-tavern.test.ts`：2 人房间、daily 生命周期不自动清理、玩家认输 409、全员提交进入第 2 章、完成 3 章终幕。
+- `tests/unit/reverse-tavern.test.ts`：创建、私人选择、关系/记忆/线索、平票规则、投影隔离、6 章结束、4 人第一轮。
+- `tests/integration/reverse-tavern.test.ts`：2 人房间、daily 生命周期不自动清理、玩家认输 409、并发最终提交只结算一次、4 人完整 6 章、管理员结束 + 审计。
 - `tests/integration/game-lifecycle.test.ts`：PERSISTENT 玩家不能认输、清理循环不结束长期对局。
 
 ## 本地 UI 烟测（standalone）
@@ -44,7 +44,8 @@ npm.cmd run build       # 通过
 - 第 1 章选择雨宫澄/久世凛的私人场景，提交不同公共立场；
 - 第 2 章显示“昨天你们的选择”和各自的私人记忆、私人线索；
 - 第 3 章显示少数派记忆；
-- 第 3 章结算进入终幕，显示个人后日谈与四名角色关系；
+- 第 4–6 章继续私人场景与公共选择；
+- 第 6 章结算进入终幕，显示个人后日谈与四名角色关系；
 - 390px 无横向溢出，console 无 error。
 
 截图：
@@ -57,10 +58,10 @@ npm.cmd run build       # 通过
 
 ## 生产验证
 
-`youju:0.5.0` 部署完成：
+`youju:0.5.1` 部署完成：
 
 ```text
-IMAGE=youju:0.5.0
+IMAGE=youju:0.5.1
 HEALTH=healthy
 PLAY=200
 ROOT=200
@@ -73,9 +74,9 @@ HEALTH_PUBLIC=404
 - 两个游客创建/加入 2 人房间，默认《逆页酒馆》；
 - 第 1 章两人分别选择不同 NPC 与不同公共立场；
 - 第 2 章正确显示公共结果与各自私人记忆；
-- 完成 3 章进入终幕；
+- 完成 6 章进入终幕；
 - 390px 无横向溢出，console 无 error；
-- 截图：`.playwright-mcp/reverse-050-production-board.png`、`reverse-050-production-ch2.png`、`reverse-050-production-ending.png`、`reverse-050-production-ending-mobile.png`。
+- 截图：`.playwright-mcp/reverse-051-production-ending.png`、`reverse-051-production-ending-mobile.png`。
 
 ## 未验证 / 后续
 

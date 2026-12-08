@@ -32,7 +32,7 @@ export interface PublicChoice {
 }
 
 export interface ChapterDefinition {
-  chapter: 1 | 2 | 3;
+  chapter: 1 | 2 | 3 | 4 | 5 | 6;
   title: string;
   eyebrow: string;
   recap: string[];
@@ -76,7 +76,7 @@ export interface TavernOutcome {
 export interface ReverseState {
   version: 1;
   phase: "playing" | "finished";
-  chapter: 1 | 2 | 3;
+  chapter: 1 | 2 | 3 | 4 | 5 | 6;
   players: PlayerState[];
   shared: SharedState;
   outcome: TavernOutcome | null;

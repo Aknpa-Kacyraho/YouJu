@@ -55,7 +55,7 @@ export default function Home() {
             </div>
             <h2 className="mt-8 text-2xl font-medium text-ink">快速游戏</h2>
             <p className="mt-3 text-[15px] leading-6 text-ink-muted">
-              2～6 人。《落槌》《同步》几分钟一局；《逆页酒馆》3 章原创剧情，每天回来读一章、和角色相处。
+              2～6 人。《落槌》《同步》几分钟一局；《逆页酒馆》6 章原创剧情，每天回来读一章、和角色相处。
             </p>
             <p className="mt-8 text-xs text-ink-muted">进入房间即可开始</p>
           </div>

@@ -34,7 +34,14 @@ const playerSchema = z.object({
 const stateSchema = z.object({
   version: z.literal(1),
   phase: z.enum(["playing", "finished"]),
-  chapter: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  chapter: z.union([
+    z.literal(1),
+    z.literal(2),
+    z.literal(3),
+    z.literal(4),
+    z.literal(5),
+    z.literal(6),
+  ]),
   players: z.array(playerSchema).min(MIN_PLAYERS).max(MAX_PLAYERS),
   shared: z.object({
     publicLog: z

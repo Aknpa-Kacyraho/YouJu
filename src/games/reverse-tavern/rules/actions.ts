@@ -149,15 +149,15 @@ export function resolveReverseChapter(
   if (state.chapter >= TOTAL_CHAPTERS) {
     next.phase = "finished";
     next.outcome = {
-      title: "第一卷序章 · 地图之外的人",
+      title: "第一卷 · 地图上没有的房间",
       summary: [
         winnerOption.result,
-        "十三号房间、旧车站与十九年前的归档工程，第一次被放在同一张图上。",
-        "但你们还不知道，谁在替城市删除这些名字。",
+        "十三号房间、旧车站、归档工程与被删除的居民，第一次被放在同一张图上。",
+        "逆页酒馆还在营业。但门外多了一条地图上没有名字的街。",
       ],
     };
   } else {
-    next.chapter = (state.chapter + 1) as 1 | 2 | 3;
+    next.chapter = (state.chapter + 1) as 1 | 2 | 3 | 4 | 5 | 6;
   }
 
   return { ok: true, value: { state: next } };

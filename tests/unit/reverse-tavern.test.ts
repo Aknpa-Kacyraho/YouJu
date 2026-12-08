@@ -84,19 +84,19 @@ describe("reverse tavern chapters", () => {
     expect(serialized).not.toContain("你当时主张");
   });
 
-  it("finishes after three chapters with a volume ending", () => {
+  it("finishes after six chapters with a volume ending", () => {
     let current = createReverseState(players(2), "reverse-finish");
-    const votes = ["seal", "wall", "follow"];
-    const responses = ["point-mismatch", "ask-fear", "record-route"];
-    for (let index = 0; index < 3; index += 1) {
+    const votes = ["seal", "wall", "follow", "hide", "copy", "anchor"];
+    const responses = ["point-mismatch", "ask-fear", "record-route", "ask-room", "ask-real", "both-count"];
+    for (let index = 0; index < 6; index += 1) {
       current = play(current, [
         action(0, "sumi", responses[index]!, votes[index]!),
         action(1, "sumi", responses[index]!, votes[index]!),
       ]);
     }
     expect(current.phase).toBe("finished");
-    expect(current.outcome?.title).toContain("地图之外的人");
-    expect(current.shared.publicLog).toHaveLength(3);
+    expect(current.outcome?.title).toContain("地图上没有的房间");
+    expect(current.shared.publicLog).toHaveLength(6);
     const view = projectReverseTavern(current, {
       kind: "player",
       userId: "user-0",
