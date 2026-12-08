@@ -17,6 +17,7 @@
 - 公共章节全员一致；其他玩家的私人记忆、关系、线索不进入投影。
 - 四名原创 NPC：久世凛、雨宫澄、白石千景、早乙女律；雨宫澄的 TS/身份连续性作为主线谜团的一部分。
 - 第 6 章结束进入终幕页：公共结果、个人后日谈、四名角色关系图、再玩入口。
+- 全六章按日轻场景体重写：先场景与对话，后信息；短段落、潜台词、角色各自的声音；不再用功能说明替代叙事。
 - 角色美术：四张原创矢量立绘（AI 图片额度用尽时的第一切片方案；后续替换为正式 AI 立绘）。
 - 引导：首局显示世界/身份/四人介绍，可跳过；章节页提供前情提要、人物卡、私人记忆与线索档案。
 - `lifecycle: "daily"`：不参与快速局自动清理；玩家不能认输；全员离线/无人行动不会结束对局；未全员提交时停在当前章节。
@@ -59,10 +60,10 @@ npm.cmd run build       # 通过
 
 ## 生产验证
 
-`youju:0.5.1` 部署完成：
+`youju:0.5.2` 部署完成：
 
 ```text
-IMAGE=youju:0.5.1
+IMAGE=youju:0.5.2
 HEALTH=healthy
 PLAY=200
 ROOT=200
@@ -77,7 +78,7 @@ HEALTH_PUBLIC=404
 - 第 2 章正确显示公共结果与各自私人记忆；
 - 完成 6 章进入终幕；
 - 390px 无横向溢出，console 无 error；
-- 截图：`.playwright-mcp/reverse-051-production-ending.png`、`reverse-051-production-ending-mobile.png`。
+- 截图：`.playwright-mcp/reverse-052-production-memory.png`、`reverse-052-production-mobile.png`。
 
 ## 未验证 / 后续
 
