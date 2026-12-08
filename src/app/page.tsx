@@ -55,7 +55,7 @@ export default function Home() {
             </div>
             <h2 className="mt-8 text-2xl font-medium text-ink">快速游戏</h2>
             <p className="mt-3 text-[15px] leading-6 text-ink-muted">
-              2～6 人，几分钟一局。进入房间选择《落槌》《同步》等快速游戏。
+              2～6 人。《落槌》《同步》几分钟一局；《日之地酒馆》5 日剧情，每天回来推进。
             </p>
             <p className="mt-8 text-xs text-ink-muted">进入房间即可开始</p>
           </div>

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>日之地酒馆 · 视觉原型</title>
+  <style>
+    :root {
+      --navy: #0b1220;
+      --navy-2: #111b2e;
+      --wood: #2a1a12;
+      --wood-2: #3a2418;
+      --gold: #c9a46a;
+      --gold-2: #e4c98f;
+      --paper: #f2e4c8;
+      --paper-2: #e6d2ad;
+      --ink: #201812;
+      --text: #f6eddc;
+      --muted: #b9aa92;
+      --line: rgba(201, 164, 106, 0.28);
+      --ok: #7fb08a;
+      --danger: #d18a7a;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      background: var(--navy);
+      color: var(--text);
+      font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      line-height: 1.6;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      position: relative;
+      min-height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(1200px 600px at 18% 0%, rgba(201, 164, 106, 0.18), transparent 60%),
+        radial-gradient(900px 500px at 88% 10%, rgba(80, 120, 180, 0.16), transparent 55%),
+        linear-gradient(180deg, #0d1526 0%, #0a101c 55%, #070b12 100%);
+    }
+
+    .wood {
+      position: absolute;
+      inset: 0;
+      opacity: 0.5;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 90px),
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 70px),
+        linear-gradient(180deg, rgba(58,36,24,0.55), rgba(20,12,8,0.85));
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.9), rgba(0,0,0,0.35) 55%, transparent 85%);
+    }
+
+    .window {
+      position: absolute;
+      top: 6vh;
+      right: 6vw;
+      width: min(28vw, 360px);
+      aspect-ratio: 0.72;
+      border: 10px solid #1b120c;
+      border-radius: 18px 18px 8px 8px;
+      background:
+        radial-gradient(circle at 65% 24%, #f4e6c1 0 6%, transparent 7%),
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9) 0 1%, transparent 2%),
+        radial-gradient(circle at 55% 45%, rgba(255,255,255,0.75) 0 1%, transparent 2%),
+        radial-gradient(circle at 72% 63%, rgba(255,255,255,0.6) 0 1%, transparent 2%),
+        linear-gradient(180deg, #101c34, #0a1222 60%, #070a12);
+      box-shadow: 0 0 0 1px rgba(201,164,106,0.2), 0 20px 80px rgba(0,0,0,0.5);
+      opacity: 0.9;
+    }
+
+    .window::before, .window::after {
+      content: "";
+      position: absolute;
+      background: #1b120c;
+    }
+    .window::before { left: 50%; top: 0; bottom: 0; width: 8px; transform: translateX(-50%); }
+    .window::after { top: 50%; left: 0; right: 0; height: 8px; transform: translateY(-50%); }
+
+    .lamp {
+      position: absolute;
+      top: 0;
+      width: 2px;
+      height: 18vh;
+      background: linear-gradient(180deg, rgba(201,164,106,0.15), rgba(201,164,106,0.65));
+    }
+    .lamp::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -26px;
+      width: 52px;
+      height: 52px;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(244,214,150,0.95), rgba(244,214,150,0.25) 45%, transparent 70%);
+      box-shadow: 0 0 60px 18px rgba(244,214,150,0.18);
+    }
+    .lamp.a { left: 8%; }
+    .lamp.b { left: 54%; height: 12vh; }
+
+    .page {
+      position: relative;
+      z-index: 2;
+      width: min(1320px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 26px 0 40px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .sigil {
+      width: 46px; height: 46px;
+      border: 1px solid rgba(201,164,106,0.55);
+      border-radius: 12px;
+      display: grid; place-items: center;
+      background: radial-gradient(circle at 50% 35%, rgba(201,164,106,0.35), rgba(11,18,32,0.9));
+      color: var(--gold-2);
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: 20px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: clamp(22px, 2.2vw, 30px);
+      letter-spacing: 0.08em;
+      font-weight: 600;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.34em;
+    }
+
+    .day {
+      display: flex; align-items: center; gap: 12px;
+      color: var(--muted); font-size: 13px;
+    }
+    .day strong { color: var(--gold-2); font-weight: 600; }
+    .proto {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0 20px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(11,18,32,0.62);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    .chip span { display: block; color: var(--muted); font-size: 11px; letter-spacing: 0.1em; }
+    .chip strong { display: block; margin-top: 1px; font-size: 18px; color: var(--gold-2); font-weight: 600; }
+    .chip small { color: var(--muted); font-size: 11px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.85fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(17,27,46,0.88), rgba(9,14,24,0.92));
+      box-shadow: 0 18px 60px rgba(0,0,0,0.28);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: 18px; font-weight: 600; letter-spacing: 0.04em;
+    }
+    .panel-head span { color: var(--muted); font-size: 11px; letter-spacing: 0.14em; }
+
+    .characters { display: grid; gap: 10px; padding: 12px; }
+
+    .character {
+      display: grid;
+      grid-template-columns: 86px minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      padding: 8px;
+      background: rgba(255,255,255,0.02);
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+    }
+    .character:hover { border-color: rgba(201,164,106,0.35); transform: translateY(-1px); }
+    .character.active { border-color: rgba(201,164,106,0.65); background: rgba(201,164,106,0.08); }
+
+    .character .portrait {
+      width: 86px; height: 116px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #0a101c;
+      border: 1px solid rgba(201,164,106,0.2);
+    }
+    .character .portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+
+    .character .meta { min-width: 0; padding: 2px 0; }
+    .character h3 { margin: 0; font-size: 15px; color: var(--text); font-weight: 600; }
+    .character .role { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+    .character .rel { margin-top: 8px; display: flex; align-items: center; gap: 6px; color: var(--gold-2); font-size: 11px; }
+    .dots { display: inline-flex; gap: 3px; }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(201,164,106,0.22); }
+    .dot.on { background: var(--gold); }
+
+    .placeholder {
+      display: grid; place-items: center;
+      width: 100%; height: 100%;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(201,164,106,0.14), transparent 60%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 8px);
+    }
+
+    .protagonist {
+      display: flex; align-items: center; gap: 10px;
+      margin: 2px 12px 12px;
+      padding: 10px;
+      border: 1px dashed rgba(201,164,106,0.3);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .protagonist img { width: 42px; height: 56px; object-fit: cover; object-position: top; border-radius: 8px; }
+    .protagonist strong { color: var(--gold-2); font-weight: 600; }
+
+    .paper {
+      margin: 14px;
+      padding: 20px 20px 18px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255,255,255,0.55), transparent 30%),
+        linear-gradient(180deg, var(--paper), var(--paper-2));
+      border: 1px solid rgba(32,24,18,0.18);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+      transform: rotate(-0.35deg);
+    }
+    .paper .masthead {
+      display: flex; align-items: flex-end; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid rgba(32,24,18,0.55);
+    }
+    .paper .masthead strong {
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: clamp(18px, 2vw, 24px);
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .paper .masthead span { font-size: 9px; letter-spacing: 0.1em; color: rgba(32,24,18,0.65); }
+    .paper h2 {
+      margin: 12px 0 4px;
+      font-family: "Noto Serif SC", "Songti SC", serif;
+      font-size: clamp(20px, 2.4vw, 30px);
+      line-height: 1.25;
+      letter-spacing: 0.02em;
+    }
+    .paper .sub { margin: 0; font-size: 13px; color: rgba(32,24,18,0.72); }
+    .paper .rule { height: 1px; background: rgba(32,24,18,0.22); margin: 12px 0; }
+    .paper ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .paper li { font-size: 13px; line-height: 1.6; padding-left: 14px; position: relative; }
+    .paper li::before { content: "◆"; position: absolute; left: 0; top: 0; font-size: 8px; color: rgba(32,24,18,0.55); }
+    .paper .foot { margin-top: 12px; font-size: 10px; letter-spacing: 0.12em; color: rgba(32,24,18,0.55); text-align: right; }
+
+    .decision { padding: 14px; }
+    .decision h3 { margin: 0; font-family: "Noto Serif SC", "Songti SC", serif; font-size: 18px; }
+    .decision p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .votes { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .vote { border: 1px solid var(--line); border-radius: 10px; padding: 6px 9px; font-size: 11px; color: var(--muted); }
+    .vote strong { color: var(--gold-2); }
+
+    .side { display: grid; gap: 18px; }
+
+    .npc-hero {
+      position: relative;
+      min-height: 280px;
+      background:
+        linear-gradient(180deg, transparent 30%, rgba(9,14,24,0.85) 78%, rgba(9,14,24,0.98)),
+        url("portraits/mira.png") center top / cover no-repeat;
+      border-bottom: 1px solid var(--line);
+    }
+    .npc-hero .tag {
+      position: absolute; left: 14px; top: 14px;
+      border: 1px solid rgba(201,164,106,0.35);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 10px;
+      color: var(--gold-2);
+      background: rgba(11,18,32,0.55);
+      backdrop-filter: blur(4px);
+    }
+    .npc-hero .name {
+      position: absolute; left: 16px; right: 16px; bottom: 14px;
+    }
+    .npc-hero .name h2 { margin: 0; font-family: "Noto Serif SC", "Songti SC", serif; font-size: 24px; }
+    .npc-hero .name p { margin: 2px 0 0; color: var(--muted); font-size: 11px; }
+
+    .dialogue { padding: 14px 16px; }
+    .dialogue .quote { margin: 0; font-size: 14px; line-height: 1.8; color: var(--text); }
+    .dialogue .quote::before { content: "“"; color: var(--gold); font-family: serif; font-size: 28px; line-height: 0; vertical-align: -8px; margin-right: 2px; }
+    .dialogue .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .dialogue button {
+      min-height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: transparent;
+      color: var(--text);
+      padding: 0 14px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dialogue button.primary { background: rgba(201,164,106,0.18); border-color: rgba(201,164,106,0.55); color: var(--gold-2); }
+    .dialogue button:hover { border-color: rgba(201,164,106,0.55); }
+
+    .actions { display: grid; gap: 8px; padding: 12px; }
+    .action {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,0.02);
+      cursor: pointer;
+    }
+    .action:hover { border-color: rgba(201,164,106,0.5); background: rgba(201,164,106,0.06); }
+    .action strong { font-size: 13px; font-weight: 600; }
+    .action span { color: var(--muted); font-size: 11px; }
+    .action em { color: var(--gold-2); font-style: normal; font-size: 11px; }
+    .submit {
+      display: block; width: calc(100% - 24px); margin: 0 12px 14px;
+      min-height: 46px; border-radius: 12px; border: 1px solid rgba(201,164,106,0.5);
+      background: linear-gradient(180deg, rgba(201,164,106,0.32), rgba(201,164,106,0.18));
+      color: var(--gold-2); font-weight: 600; letter-spacing: 0.06em; cursor: pointer;
+    }
+
+    .footnote {
+      margin-top: 18px; color: var(--muted); font-size: 11px; text-align: center; letter-spacing: 0.08em;
+    }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: 1fr 1.2fr; }
+      .side { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .page { width: calc(100% - 24px); padding-top: 16px; }
+      .hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .layout { grid-template-columns: 1fr; }
+      .side { grid-template-columns: 1fr; }
+      .window { display: none; }
+      .characters { grid-template-columns: 1fr; }
+      .paper { margin: 10px; padding: 16px; }
+      .npc-hero { min-height: 240px; }
+      .brand p { letter-spacing: 0.2em; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="wood" aria-hidden="true"></div>
+    <div class="window" aria-hidden="true"></div>
+    <div class="lamp a" aria-hidden="true"></div>
+    <div class="lamp b" aria-hidden="true"></div>
+
+    <div class="page">
+      <header class="topbar">
+        <div class="brand">
+          <div class="sigil">日</div>
+          <div>
+            <h1>日之地酒馆</h1>
+            <p>HINOTI TAVERN · 学园都市</p>
+          </div>
+        </div>
+        <div class="day">
+          <span>第 <strong>2</strong> 航行日</span>
+          <span class="proto">视觉原型 · 非正式游戏</span>
+        </div>
+      </header>
+
+      <section class="hud" aria-label="队伍状态">
+        <div class="chip"><span>资金</span><strong>¥12,000</strong><small>委托报酬未结算</small></div>
+        <div class="chip"><span>体力</span><strong>4 / 5</strong><small>今日行动余量</small></div>
+        <div class="chip"><span>情报</span><strong>2</strong><small>可交易/隐瞒</small></div>
+        <div class="chip"><span>声望</span><strong>1</strong><small>菲克托姆 · 新人</small></div>
+        <div class="chip"><span>线索</span><strong>1</strong><small>东区异常魔力</small></div>
+      </section>
+
+      <div class="layout">
+        <section class="panel" aria-label="酒馆角色">
+          <div class="panel-head"><h2>今夜在酒馆</h2><span>3 位可互动</span></div>
+          <div class="characters" id="characters">
+            <button class="character active" type="button" data-name="苍星美禄" data-role="菲克托姆学生会长 · C 级" data-rel="3" data-img="portraits/mira.png" data-quote="东区的异常魔力……学生会已经压下去了，但我不觉得那是结束。你愿意帮我看看吗？">
+              <span class="portrait"><img src="portraits/mira.png" alt="苍星美禄" /></span>
+              <span class="meta">
+                <h3>苍星美禄</h3>
+                <p class="role">学生会长 · 委托与公共情报</p>
+                <span class="rel">信赖 <span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i></span></span>
+              </span>
+            </button>
+
+            <button class="character" type="button" data-name="照上水织" data-role="菲克托姆 S 级探索者 · 学生会副会长" data-rel="2" data-img="portraits/mizuori.png" data-quote="东区？我闻到了。你要是敢一个人去，我就把你拎回来。要组队就现在说。">
+              <span class="portrait"><img src="portraits/mizuori.png" alt="照上水织" /></span>
+              <span class="meta">
+                <h3>照上水织</h3>
+                <p class="role">S 级探索者 · 迷宫与风险</p>
+                <span class="rel">认可 <span class="dots"><i class="dot on"></i><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span></span>
+              </span>
+            </button>
+
+            <button class="character" type="button" data-name="希耶儿" data-role="DemonsGear 2 号 · 演算特化" data-rel="1" data-img="" data-quote="……东区的魔力波形，不像现有 DiveGear。我还在跑数据。别催。">
+              <span class="portrait"><span class="placeholder">希耶儿<br />立绘待生成</span></span>
+              <span class="meta">
+                <h3>希耶儿</h3>
+                <p class="role">演算特化 · 异常与历史资料</p>
+                <span class="rel">兴趣 <span class="dots"><i class="dot on"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></span></span>
+              </span>
+            </button>
+          </div>
+
+          <div class="protagonist">
+            <img src="portraits/sorcier.png" alt="索尔希艾拉" />
+            <div>
+              <strong>你 · 索尔希艾拉</strong><br />
+              新注册探索者 / 真实身份只有你自己知道
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="每日日报">
+          <div class="panel-head"><h2>日之地探索者日报</h2><span>第 02 日 · 夕刊</span></div>
+          <article class="paper">
+            <div class="masthead">
+              <strong>日之地探索者日报</strong>
+              <span>HINOTI EXPLORER NEWS</span>
+            </div>
+            <h2>东区废弃设施<br />出现异常魔力反应</h2>
+            <p class="sub">探索者协会发布调查委托；学生会提醒夜间不要单独行动。</p>
+            <div class="rule"></div>
+            <ul>
+              <li><strong>匿名委托：</strong>寻找旧校舍失踪的钥匙，报酬 3 万日元；委托人不愿透露姓名。</li>
+              <li><strong>酒馆传闻：</strong>有人看见银发少女在迷宫入口出现，身形与某位 S 级探索者相似。</li>
+              <li><strong>希耶儿的备注：</strong>昨晚的魔力波形不像现有 DiveGear；更像二十年前的旧式演算。</li>
+            </ul>
+            <div class="rule"></div>
+            <p class="sub"><strong>今晚的团队决策：</strong>是否组队前往东区？支持 2 · 反对 1 · 未表态 1。</p>
+            <div class="foot">明日的情报，或许取决于今天的选择。</div>
+          </article>
+
+          <div class="decision">
+            <h3>今日私人行动</h3>
+            <p>选择一项。提交后只有你和结算者知道具体内容；你可以选择公开、交易或隐瞒。</p>
+            <div class="votes">
+              <span class="vote"><strong>2</strong> 支持组队</span>
+              <span class="vote"><strong>1</strong> 反对</span>
+              <span class="vote">1 未表态</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="side">
+          <section class="panel" aria-label="角色互动">
+            <div class="npc-hero" id="npcHero">
+              <span class="tag" id="npcRole">菲克托姆学生会长 · C 级</span>
+              <div class="name">
+                <h2 id="npcName">苍星美禄</h2>
+                <p>个人关系：信赖 3 / 5 · 不与其他玩家共享</p>
+              </div>
+            </div>
+            <div class="dialogue">
+              <p class="quote" id="npcQuote">东区的异常魔力……学生会已经压下去了，但我不觉得那是结束。你愿意帮我看看吗？</p>
+              <div class="actions">
+                <button type="button" class="primary">私下交谈</button>
+                <button type="button">交换情报</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-label="行动选择">
+            <div class="panel-head"><h2>今晚行动</h2><span>选择 1 项</span></div>
+            <div class="actions">
+              <div class="action"><div><strong>调查东区</strong><br /><span>体力 -1 · 可能获得线索</span></div><em>推荐</em></div>
+              <div class="action"><div><strong>向美禄打听</strong><br /><span>个人关系 · 了解学生会动向</span></div><em>安全</em></div>
+              <div class="action"><div><strong>保留情报</strong><br /><span>不公开线索 · 明日可交易</span></div><em>秘密</em></div>
+            </div>
+            <button class="submit" type="button">提交私人行动</button>
+          </section>
+        </aside>
+      </div>
+
+      <p class="footnote">视觉原型 · 仅用于确认氛围与信息层级；规则、数值和角色关系均未定稿。</p>
+    </div>
+  </div>
+
+  <script>
+    const characters = [...document.querySelectorAll(".character")];
+    const hero = document.getElementById("npcHero");
+    const name = document.getElementById("npcName");
+    const role = document.getElementById("npcRole");
+    const quote = document.getElementById("npcQuote");
+
+    for (const card of characters) {
+      card.addEventListener("click", () => {
+        for (const other of characters) other.classList.remove("active");
+        card.classList.add("active");
+        const data = card.dataset;
+        name.textContent = data.name || "";
+        role.textContent = data.role || "";
+        quote.textContent = data.quote || "";
+        const img = data.img;
+        hero.style.backgroundImage = img
+          ? `linear-gradient(180deg, transparent 30%, rgba(9,14,24,0.85) 78%, rgba(9,14,24,0.98)), url("${img}")`
+          : "linear-gradient(180deg, rgba(17,27,46,0.6), rgba(9,14,24,0.98))";
+      });
+    }
+  </script>
+</body>
+</html>

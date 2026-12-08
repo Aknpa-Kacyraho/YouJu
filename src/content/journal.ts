@@ -19,6 +19,20 @@ export interface JournalEntry {
 // 没有 Studio posts.json 时作为公开站的真实初始记录。
 export const journalEntries: JournalEntry[] = [
   {
+    slug: "youju-hinoti-tavern-2026-12-08",
+    title: "《日之地酒馆》上线",
+    date: "2026-12-08",
+    category: "dev",
+    summary:
+      "2–4 人、5 日异步剧情：酒馆日报、私人行动、秘密目标与角色关系。",
+    body: [
+      "《日之地酒馆》是游局第一款剧情向多人游戏：玩家在学园都市的酒馆里交换情报、接近美禄/水织/希耶儿，并共同调查东区的异常魔力。",
+      "每天选择 1 个私人行动和 1 次团队投票，全员提交后统一结算；第 5 天公开团队真相与每个人的秘密目标。",
+      "对局是异步的：不需要同时在线，每天回来推进一次即可；2–4 人可开局。",
+      "当前立绘：美禄、水织、索尔希艾拉；希耶儿立绘待补。",
+    ],
+  },
+  {
     slug: "youju-auction-practice-2026-12-06",
     title: "《落槌》练习模式",
     date: "2026-12-06",
