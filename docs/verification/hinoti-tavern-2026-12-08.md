@@ -46,15 +46,16 @@ npm.cmd run build       # 通过
 
 ## 生产验证
 
-`youju:0.2.0` 部署完成：
+`youju:0.2.1` 部署完成：
 
 ```text
-IMAGE=youju:0.2.0
+IMAGE=youju:0.2.1
 HEALTH=healthy
 PLAY=200
 ROOT=200
 HEALTH_PUBLIC=404
 MIRA=200
+SHIEL=200
 PREVIEW=200
 ```
 
