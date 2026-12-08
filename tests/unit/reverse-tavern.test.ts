@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "@/games/contract";
 import { projectReverseTavern } from "@/games/reverse-tavern/projection";
 import { resolveReverseChapter } from "@/games/reverse-tavern/rules/actions";
-import { createReverseState } from "@/games/reverse-tavern/rules/state";
+import {
+  createReverseState,
+  migrateReverseState,
+  parseReverseState,
+} from "@/games/reverse-tavern/rules/state";
 import type { ReverseState } from "@/games/reverse-tavern/rules/types";
 
 function players(count = 2) {
@@ -41,11 +45,24 @@ function play(
 describe("reverse tavern setup", () => {
   it("creates a 2p story at chapter one", () => {
     const state = createReverseState(players(2), "reverse-test");
+    expect(state.version).toBe(2);
     expect(state.chapter).toBe(1);
     expect(state.phase).toBe("playing");
     expect(state.players).toHaveLength(2);
     expect(state.players[0]?.memories).toEqual([]);
     expect(state.shared.publicLog).toEqual([]);
+    expect(state.shared.notes).toEqual([]);
+  });
+
+  it("migrates version 1 state and preserves six chapter progress", () => {
+    const state = createReverseState(players(2), "reverse-migrate");
+    state.chapter = 3;
+    const legacy = { ...state, version: 1 };
+    const migrated = parseReverseState(legacy);
+    expect(migrated.version).toBe(2);
+    expect(migrated.chapter).toBe(3);
+    expect(migrated.shared.notes).toEqual([]);
+    expect(migrateReverseState(legacy, 1).version).toBe(2);
   });
 });
 

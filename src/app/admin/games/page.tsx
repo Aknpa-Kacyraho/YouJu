@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { AdminGamesPanel } from "@/components/admin/AdminGamesPanel";
 import { getCurrentSession } from "@/platform/auth/guards";
 import { getAdminTotpState } from "@/platform/auth/totp";
+import { listAdminDailyGames } from "@/platform/engine/admin-daily-games";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function AdminGamesPage() {
 
   const state = await getAdminTotpState(current.user.id);
   const enabled = state.enabled && state.verified;
+  const dailyGames = enabled ? await listAdminDailyGames() : [];
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-4xl px-5 py-8 sm:px-8 sm:py-10">
@@ -58,7 +60,43 @@ export default async function AdminGamesPage() {
           </Link>
         </section>
       ) : (
-        <AdminGamesPanel />
+        <>
+          <section className="mb-6 rounded-2xl border border-line bg-surface p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-xl font-medium text-ink">每日剧情对局</h2>
+              <span className="text-[12px] text-ink-muted">
+                daily 生命周期 · 不自动清理 · 管理员可结束
+              </span>
+            </div>
+            {dailyGames.length === 0 ? (
+              <p className="mt-3 text-[14px] text-ink-muted">
+                当前没有进行中的每日剧情对局。
+              </p>
+            ) : (
+              <div className="mt-3 divide-y divide-line/50">
+                {dailyGames.map((game) => (
+                  <Link
+                    key={game.gameId}
+                    href={`/admin/games/${game.gameId}`}
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-[14px] hover:text-brand"
+                  >
+                    <span>
+                      <span className="font-medium text-ink">{game.gameName}</span>
+                      <span className="ml-2 text-ink-muted">
+                        第 {game.chapter ?? "?"} 章 · {game.playerCount} 人
+                      </span>
+                    </span>
+                    <span className="break-all text-[12px] text-ink-muted">
+                      {game.roomCode ? `房间 ${game.roomCode} · ` : ""}
+                      {game.gameId}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
+          <AdminGamesPanel />
+        </>
       )}
 
       <p className="mt-8 flex flex-wrap gap-4 text-[15px] text-ink-muted">

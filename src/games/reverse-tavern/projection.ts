@@ -106,6 +106,7 @@ export function projectReverseTavern(
       publicLog: state.shared.publicLog.map((entry) => ({ ...entry })),
       lastResult: state.shared.lastResult ? [...state.shared.lastResult] : null,
       lastWinner: state.shared.lastWinner,
+      notes: state.shared.notes.map((note) => ({ ...note })),
     },
     you: {
       relationships: { ...you.relationships },

@@ -58,6 +58,13 @@ export interface PlayerState {
   choices: PlayerChoice[];
 }
 
+export interface DailyNote {
+  chapter: number;
+  seat: number;
+  author: string;
+  body: string;
+}
+
 export interface SharedState {
   publicLog: Array<{
     chapter: number;
@@ -66,6 +73,7 @@ export interface SharedState {
   }>;
   lastResult: string[] | null;
   lastWinner: string | null;
+  notes: DailyNote[];
 }
 
 export interface TavernOutcome {
@@ -74,7 +82,7 @@ export interface TavernOutcome {
 }
 
 export interface ReverseState {
-  version: 1;
+  version: 2;
   phase: "playing" | "finished";
   chapter: 1 | 2 | 3 | 4 | 5 | 6;
   players: PlayerState[];
@@ -115,6 +123,7 @@ export interface ReverseView {
     publicLog: Array<{ chapter: number; title: string; result: string }>;
     lastResult: string[] | null;
     lastWinner: string | null;
+    notes: DailyNote[];
   };
   you: {
     relationships: Record<CharacterId, number>;

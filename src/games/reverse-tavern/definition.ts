@@ -4,6 +4,7 @@ import { projectReverseTavern } from "./projection";
 import { resolveReverseChapter } from "./rules/actions";
 import {
   createReverseState,
+  migrateReverseState,
   parseReverseState,
   runtimeReverseStatus,
 } from "./rules/state";
@@ -22,9 +23,10 @@ export const reverseTavern = defineGame<ReverseState, ReverseView>({
     estimatedMinutes: 15,
     tags: ["story", "daily", "mystery", "simultaneous", "no-forfeit"],
   },
-  stateVersion: 1,
+  stateVersion: 2,
   configSchema: z.object({}),
   parseState: parseReverseState,
+  migrateState: migrateReverseState,
   create: (input) => createReverseState(input.players, input.seed),
   resolveRound: resolveReverseChapter,
   project: projectReverseTavern,

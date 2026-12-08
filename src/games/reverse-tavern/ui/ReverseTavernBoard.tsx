@@ -29,6 +29,14 @@ interface GameDto {
   outcome?: { result?: string; reason?: string } | null;
 }
 
+interface NoteDto {
+  chapter: number;
+  seat: number;
+  author: string;
+  body: string;
+  isMine: boolean;
+}
+
 interface ApiEnvelope<T> {
   ok: boolean;
   data?: T;
@@ -100,6 +108,13 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [introClosed, setIntroClosed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [notes, setNotes] = useState<NoteDto[]>([]);
+  const [noteDraft, setNoteDraft] = useState<{ chapter: number; body: string }>({
+    chapter: 0,
+    body: "",
+  });
+  const [noteSaving, setNoteSaving] = useState(false);
+  const [noteMessage, setNoteMessage] = useState("");
 
   const view = game?.view;
   const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
@@ -152,6 +167,31 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
       setError("网络异常，请稍后重试。");
     }
   }, [gameId, router]);
+
+  const refreshNotes = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `/api/games/${encodeURIComponent(gameId)}/notes`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) return;
+      const payload = (await response.json()) as ApiEnvelope<{
+        notes: NoteDto[];
+      }>;
+      if (payload.data?.notes) setNotes(payload.data.notes);
+    } catch {
+      // 留言是增强功能，不阻塞章节。
+    }
+  }, [gameId]);
+
+  useEffect(() => {
+    const kick = setTimeout(() => void refreshNotes(), 0);
+    const timer = setInterval(() => void refreshNotes(), 5000);
+    return () => {
+      clearTimeout(kick);
+      clearInterval(timer);
+    };
+  }, [refreshNotes, view?.chapter]);
 
   useEffect(() => {
     const kick = setTimeout(() => void refresh(), 0);
@@ -222,6 +262,43 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
       setError("提交结果未知，请刷新确认。");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function saveNote() {
+    if (!view) return;
+    const current = view.chapter;
+    const existing = notes.find(
+      (note) => note.chapter === current && note.isMine,
+    );
+    const body =
+      noteDraft.chapter === current ? noteDraft.body : existing?.body ?? "";
+    if (body.trim().length < 1) return;
+    setNoteSaving(true);
+    setNoteMessage("");
+    try {
+      const response = await fetch(
+        `/api/games/${encodeURIComponent(gameId)}/notes`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body: body.trim() }),
+        },
+      );
+      if (!response.ok) {
+        setNoteMessage(await readError(response));
+        return;
+      }
+      const payload = (await response.json()) as ApiEnvelope<{
+        notes: NoteDto[];
+      }>;
+      if (payload.data?.notes) setNotes(payload.data.notes);
+      setNoteDraft({ chapter: current, body: "" });
+      setNoteMessage("留言已保存，房间成员可见。");
+    } catch {
+      setNoteMessage("留言保存失败，请重试。");
+    } finally {
+      setNoteSaving(false);
     }
   }
 
@@ -358,6 +435,10 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
     : null;
   const chosenScene = focus ? view.chapterContent.privateScenes[focus] : null;
   const chosenLabel = chosenScene?.options.find((option) => option.id === response)?.label;
+  const currentNotes = notes.filter((note) => note.chapter === view.chapter);
+  const myNote = currentNotes.find((note) => note.isMine);
+  const noteValue =
+    noteDraft.chapter === view.chapter ? noteDraft.body : myNote?.body ?? "";
 
   return (
     <main className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-8">
@@ -564,6 +645,62 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                   ))}
                 </div>
               </div>
+            ) : null}
+          </section>
+
+          <section className="rounded-2xl border border-line bg-surface p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-medium text-ink">今日房间留言</h2>
+              <span className="text-[11px] text-ink-muted">房间成员可见</span>
+            </div>
+            <div className="mt-2 space-y-2">
+              {currentNotes.length === 0 ? (
+                <p className="text-[13px] text-ink-muted">
+                  还没有人留言。猜一猜其他人昨晚遇到了什么。
+                </p>
+              ) : (
+                currentNotes.map((note) => (
+                  <div
+                    key={note.seat}
+                    className="rounded-lg border border-line/60 bg-surface-raised px-3 py-2"
+                  >
+                    <p className="text-[11px] text-brand">
+                      {note.author}
+                      {note.isMine ? " · 你" : ""}
+                    </p>
+                    <p className="mt-1 whitespace-pre-line text-[13px] leading-5 text-ink">
+                      {note.body}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+            <textarea
+              value={noteValue}
+              onChange={(event) =>
+                setNoteDraft({
+                  chapter: view.chapter,
+                  body: event.target.value,
+                })
+              }
+              maxLength={100}
+              rows={3}
+              className="mt-3 w-full rounded-xl border border-line bg-surface-raised px-3 py-2 text-[13px] leading-6 text-ink outline-none focus:border-brand/60"
+              placeholder="写下你的猜测、感想，或想对其他玩家说的话。最多 100 字。"
+            />
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className="text-[10px] text-ink-muted">{noteValue.length} / 100</span>
+              <button
+                type="button"
+                disabled={noteSaving || noteValue.trim().length === 0}
+                onClick={() => void saveNote()}
+                className={`min-h-11 rounded-full border border-brand/40 bg-brand/10 px-4 text-[13px] text-brand disabled:opacity-50 ${FOCUS_RING}`}
+              >
+                {noteSaving ? "保存中…" : myNote ? "更新留言" : "留下留言"}
+              </button>
+            </div>
+            {noteMessage ? (
+              <p className="mt-2 text-[11px] text-ink-muted">{noteMessage}</p>
             ) : null}
           </section>
 
@@ -821,6 +958,26 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                     ) ? (
                       <p>还没有人记住你的事。</p>
                     ) : null}
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] text-ink-muted">房间留言</p>
+                  <div className="mt-1 space-y-2 text-[13px] leading-5 text-ink-muted">
+                    {view.shared.notes.length === 0 ? (
+                      <p>还没有人留言。</p>
+                    ) : (
+                      view.shared.notes.map((note) => (
+                        <div
+                          key={`${note.chapter}-${note.seat}`}
+                          className="border-b border-line/40 pb-2"
+                        >
+                          <p className="text-brand">
+                            第 {note.chapter} 章 · {note.author}
+                          </p>
+                          <p className="whitespace-pre-line text-ink">{note.body}</p>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               </div>

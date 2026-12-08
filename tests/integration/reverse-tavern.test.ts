@@ -7,6 +7,10 @@ import { POST as joinRoomRoute } from "@/app/api/rooms/[code]/join/route";
 import { POST as startGameRoute } from "@/app/api/rooms/[code]/start/route";
 import { GET as getGameRoute } from "@/app/api/games/[gameId]/route";
 import { POST as gameActionRoute } from "@/app/api/games/[gameId]/actions/route";
+import {
+  GET as getNotesRoute,
+  POST as saveNoteRoute,
+} from "@/app/api/games/[gameId]/notes/route";
 import { POST as forfeitRoute } from "@/app/api/games/[gameId]/forfeit/route";
 import { POST as adminEndRoute } from "@/app/api/admin/games/[gameId]/end/route";
 import { grantAdminWithTotp } from "../helpers/admin";
@@ -148,6 +152,17 @@ async function view(headers: Headers, gameId: string) {
     };
   };
   return { response, game: payload.data.game };
+}
+
+async function note(headers: Headers, gameId: string, body: string) {
+  return saveNoteRoute(
+    request(`/api/games/${gameId}/notes`, {
+      method: "POST",
+      headers,
+      body: { body },
+    }),
+    { params: Promise.resolve({ gameId }) },
+  );
 }
 
 describe("reverse tavern", () => {
@@ -309,6 +324,55 @@ describe("reverse tavern", () => {
     expect(finished.game.finished).toBe(true);
     expect(finished.game.view.outcome?.title).toContain("地图上没有的房间");
     expect(finished.game.view.you.memories.length).toBeGreaterThan(0);
+  });
+
+  it("lets room members leave one public note per chapter", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const outsider = await signInGuest();
+    const code = await createRoom(p1.headers);
+    await joinRoom(p2.headers, code);
+    const started = await startStory(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+
+    const first = await note(p1.headers, gameId, "我觉得律没有把话说完。");
+    expect(first.status).toBe(200);
+
+    const read = await getNotesRoute(
+      request(`/api/games/${gameId}/notes`, { headers: p2.headers }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    const readPayload = (await read.json()) as {
+      data: { notes: Array<{ author: string; body: string; isMine: boolean }> };
+    };
+    expect(readPayload.data.notes).toHaveLength(1);
+    expect(readPayload.data.notes[0]).toMatchObject({
+      body: "我觉得律没有把话说完。",
+      isMine: false,
+    });
+
+    const second = await note(p2.headers, gameId, "我更在意那张旧地图。");
+    expect(second.status).toBe(200);
+    const updated = await note(p1.headers, gameId, "先查地图，再问律。");
+    expect(updated.status).toBe(200);
+
+    const final = await getNotesRoute(
+      request(`/api/games/${gameId}/notes`, { headers: p1.headers }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    const finalPayload = (await final.json()) as {
+      data: { notes: Array<{ body: string; isMine: boolean }> };
+    };
+    expect(finalPayload.data.notes).toHaveLength(2);
+    expect(finalPayload.data.notes.filter((entry) => entry.isMine)[0]?.body).toBe(
+      "先查地图，再问律。",
+    );
+
+    const denied = await getNotesRoute(
+      request(`/api/games/${gameId}/notes`, { headers: outsider.headers }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    expect(denied.status).toBe(403);
   });
 
   it("lets only an admin end a daily game and writes an audit", async () => {
