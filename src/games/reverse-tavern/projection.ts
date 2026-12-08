@@ -22,6 +22,18 @@ export function projectReverseTavern(
   const you = state.players.find((player) => player.seat === viewer.seat);
   if (!you) throw new Error("viewer is not a player");
   const chapter = CHAPTERS[state.chapter];
+  const variant =
+    state.shared.lastWinner && chapter.variants?.[state.shared.lastWinner]
+      ? chapter.variants[state.shared.lastWinner]!
+      : [];
+  const previousChapter =
+    state.chapter > 1
+      ? CHAPTERS[(state.chapter - 1) as 1 | 2 | 3 | 4 | 5]
+      : null;
+  const lastWinnerLabel =
+    previousChapter?.publicChoice.options.find(
+      (option) => option.id === state.shared.lastWinner,
+    )?.label ?? null;
   const characterMemories = Object.fromEntries(
     CHARACTER_IDS.map((id) => [
       id,
@@ -67,7 +79,7 @@ export function projectReverseTavern(
       title: chapter.title,
       eyebrow: chapter.eyebrow,
       recap: [...chapter.recap],
-      publicText: [...chapter.publicText],
+      publicText: [...variant, ...chapter.publicText],
       hook: [...chapter.hook],
       publicChoice: {
         question: chapter.publicChoice.question,
@@ -106,6 +118,7 @@ export function projectReverseTavern(
       publicLog: state.shared.publicLog.map((entry) => ({ ...entry })),
       lastResult: state.shared.lastResult ? [...state.shared.lastResult] : null,
       lastWinner: state.shared.lastWinner,
+      lastWinnerLabel,
       notes: state.shared.notes.map((note) => ({ ...note })),
     },
     you: {

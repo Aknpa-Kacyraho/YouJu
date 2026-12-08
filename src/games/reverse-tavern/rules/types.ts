@@ -37,6 +37,8 @@ export interface ChapterDefinition {
   eyebrow: string;
   recap: string[];
   publicText: string[];
+  /** 上一章公共选择对应的条件化开场；键是上一章选项 id。 */
+  variants?: Record<string, string[]>;
   privateScenes: Record<CharacterId, PrivateScene>;
   publicChoice: PublicChoice;
   hook: string[];
@@ -123,6 +125,7 @@ export interface ReverseView {
     publicLog: Array<{ chapter: number; title: string; result: string }>;
     lastResult: string[] | null;
     lastWinner: string | null;
+    lastWinnerLabel: string | null;
     notes: DailyNote[];
   };
   you: {

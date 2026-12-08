@@ -1,7 +1,7 @@
 # 《逆页酒馆》第一切片验证
 
 - 日期：2026-12-08
-- 版本：`youju:0.6.0`
+- 版本：`youju:0.7.0`
 - 规则：`docs/rules/reverse-tavern.md`
 - 实现：`src/games/reverse-tavern/**`
 - 性质：原创 IP，公开版不沿用已出版原作的角色、地名、剧情与专有设定。
@@ -16,6 +16,7 @@
 - 私人场景与角色卡显示“她记得的事”：按章节回看与该角色的历史选择；同角色再次互动时先显示上次的选择。
 - 每日结算页/侧栏增加“房间留言”：每位玩家每天可留下 1 条最多 100 字的公开笔记，房间成员可见；下一章开始后旧章节留言只读，历史保留。
 - 管理员每日对局列表：`/admin/games` 显示进行中的 daily 对局、章节、人数和房间码，可进入详情执行管理员结束。
+- 公共选择影响下一章：上一章多数结果会改变下一章的开场正文和两名 NPC 的反应；不是三条独立主线，而是共同主线 + 条件化片段。
 - 公共章节全员一致；其他玩家的私人记忆、关系、线索不进入投影。
 - 四名原创 NPC：久世凛、雨宫澄、白石千景、早乙女律；雨宫澄的 TS/身份连续性作为主线谜团的一部分。
 - 第 6 章结束进入终幕页：公共结果、个人后日谈、四名角色关系图、再玩入口。
@@ -29,7 +30,7 @@
 ```text
 npm.cmd run verify      # 通过
 npm.cmd run lint        # 0 errors（9 warnings：既有 docs/reviews 脚本 + 旧原型 <img>）
-npm.cmd run test        # 76 files / 420 tests passed
+npm.cmd run test        # 76 files / 421 tests passed
 npm.cmd run build       # 通过
 ```
 
@@ -62,10 +63,10 @@ npm.cmd run build       # 通过
 
 ## 生产验证
 
-`youju:0.6.0` 部署完成：
+`youju:0.7.0` 部署完成：
 
 ```text
-IMAGE=youju:0.6.0
+IMAGE=youju:0.7.0
 HEALTH=healthy
 PLAY=200
 ROOT=200
@@ -79,9 +80,10 @@ HEALTH_PUBLIC=404
 - 第 1 章两人分别选择不同 NPC 与不同公共立场；
 - 第 2 章正确显示公共结果、各自私人记忆和“她记得”的上章选择；
 - 房间留言：A 保存后 B 能在房间内看到；移动端可编辑；
+- 公共选择影响下一章：第 1 章多数选择「记录编号和字体」后，第 2 章开头出现对应的“记录被澄锁进地图柜”条件正文，并显示本房间最终选择；
 - 完成 6 章进入终幕；
 - 390px 无横向溢出，console 无 error；
-- 截图：`.playwright-mcp/reverse-060-notes.png`、`reverse-060-notes-mobile.png`、`reverse-052-production-memory.png`。
+- 截图：`.playwright-mcp/reverse-070-variant.png`、`reverse-060-notes.png`、`reverse-060-notes-mobile.png`、`reverse-052-production-memory.png`。
 
 ## 未验证 / 后续
 

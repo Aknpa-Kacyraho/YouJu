@@ -519,7 +519,12 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
 
           {view.shared.lastResult ? (
             <div className="mt-3 rounded-xl border border-brand/25 bg-brand/5 px-3 py-2">
-              <p className="text-[10px] tracking-[0.16em] text-brand">昨天你们的选择</p>
+              <p className="text-[10px] tracking-[0.16em] text-brand">
+                昨天你们的选择
+                {view.shared.lastWinnerLabel
+                  ? ` · ${view.shared.lastWinnerLabel}`
+                  : ""}
+              </p>
               {view.shared.lastResult.map((line, index) => (
                 <p key={`${index}-${line}`} className="mt-1 text-[12px] leading-5 text-ink-muted">
                   {line}

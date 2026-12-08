@@ -123,6 +123,36 @@ describe("reverse tavern chapters", () => {
     expect(view.outcome?.personal.length).toBeGreaterThan(0);
   });
 
+  it("changes the next chapter opening based on the public vote", () => {
+    const state = createReverseState(players(2), "reverse-variant");
+    const record = play(state, [
+      action(0, "sumi", "help-sort", "record"),
+      action(1, "rin", "ask-partner", "record"),
+    ]);
+    const recordView = projectReverseTavern(record, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(recordView.chapterContent.publicText.join("")).toContain(
+      "记录被澄锁进地图柜",
+    );
+
+    const sealed = play(state, [
+      action(0, "sumi", "help-sort", "seal"),
+      action(1, "rin", "ask-partner", "seal"),
+    ]);
+    const sealedView = projectReverseTavern(sealed, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(sealedView.chapterContent.publicText.join("")).toContain(
+      "封存钥匙的决定",
+    );
+    expect(sealedView.shared.lastWinnerLabel).toContain("封存");
+  });
+
   it("supports four players through the first chapter", () => {
     const state = createReverseState(players(4), "reverse-four");
     const change = play(state, [
