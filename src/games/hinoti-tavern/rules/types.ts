@@ -33,9 +33,9 @@ export type ActionType = (typeof ACTIONS)[number];
 
 export const ACTION_TEXT: Record<ActionType, { label: string; hint: string }> = {
   investigate: { label: "调查东区", hint: "体力 -1 · 线索 +1" },
-  "ask-mira": { label: "向美禄打听", hint: "美禄关系 +1 · 情报 +1" },
-  "ask-mizuori": { label: "找水织训练", hint: "水织关系 +1 · 体力 +1" },
-  "ask-shiel": { label: "找希耶儿分析", hint: "希耶儿关系 +1 · 情报 +1" },
+  "ask-mira": { label: "向美禄打听", hint: "进入美禄的私人场景" },
+  "ask-mizuori": { label: "找水织训练", hint: "进入水织的私人场景" },
+  "ask-shiel": { label: "找希耶儿分析", hint: "进入希耶儿的私人场景" },
   rest: { label: "在酒馆休息", hint: "体力 +2" },
   work: { label: "接短期打工", hint: "资金 +3000" },
   share: { label: "分享情报", hint: "情报 +1 · 团队协作 +1" },
@@ -50,6 +50,12 @@ export interface DayEvent {
   rumor: string;
 }
 
+export interface SceneChoice {
+  day: number;
+  character: "mira" | "mizuori" | "shiel";
+  choice: string;
+}
+
 export interface PlayerState {
   seat: number;
   goal: SecretGoal;
@@ -59,6 +65,7 @@ export interface PlayerState {
     shiel: number;
   };
   privateLog: string[];
+  sceneChoices: SceneChoice[];
 }
 
 export interface DayLog {
@@ -78,7 +85,7 @@ export interface TavernOutcome {
 }
 
 export interface TavernState {
-  version: 1;
+  version: 2;
   phase: "playing" | "finished";
   day: number;
   seed: string;
@@ -113,6 +120,7 @@ export interface TavernView {
     goalText: string;
     relationships: PlayerState["relationships"];
     privateLog: string[];
+    sceneChoices: SceneChoice[];
     personalEpilogue: string[];
   };
   outcome: TavernOutcome | null;

@@ -69,9 +69,10 @@ function applyCharacterScene(
   state: TavernState,
   lines: string[],
 ): string {
-  const scene = getCharacterScene(character, day);
+  const scene = getCharacterScene(character, day, player.sceneChoices);
   const option =
     scene.options.find((entry) => entry.id === choice) ?? scene.options[0]!;
+  player.sceneChoices.push({ day, character, choice: option.id });
   const before = player.relationships[character];
   player.relationships[character] = clamp(before + option.effects.rel, 0, 5);
   state.resources.intel += option.effects.intel ?? 0;

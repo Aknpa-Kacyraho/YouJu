@@ -6,6 +6,7 @@ import {
   type TavernView,
 } from "./rules/types";
 import { goalDone } from "./rules/goals";
+import { bondEpilogue, warmthFor, type SceneCharacter } from "./rules/scenes";
 
 /**
  * 公开：日/资源/团队状态/事件/历史。
@@ -26,31 +27,42 @@ export function projectTavern(
         ? "你的秘密目标完成了。"
         : "你的秘密目标没能完成。",
     );
-    const bonds = [
+    const bonds: Array<{
+      character: SceneCharacter;
+      name: string;
+      value: number;
+      warmth: number;
+    }> = [
       {
+        character: "mira",
         name: "美禄",
         value: you.relationships.mira,
-        text: "美禄把学生会的备用钥匙交给你，说明天也在酒馆等你。",
+        warmth: warmthFor("mira", you.sceneChoices),
       },
       {
+        character: "mizuori",
         name: "水织",
         value: you.relationships.mizuori,
-        text: "水织把训练场的钥匙扔给你，约你明天再打一场。",
+        warmth: warmthFor("mizuori", you.sceneChoices),
       },
       {
+        character: "shiel",
         name: "希耶儿",
         value: you.relationships.shiel,
-        text: "希耶儿把掌机递给你，屏幕上是一段只属于你们的波形。",
+        warmth: warmthFor("shiel", you.sceneChoices),
       },
-    ].sort((left, right) => right.value - left.value);
+    ];
+    bonds.sort((left, right) => right.value - left.value);
     const top = bonds[0]!;
     personalEpilogue.push(
-      top.value >= 4
-        ? top.text
-        : top.value >= 2
-          ? `${top.name}记住了你今晚的选择。`
-          : "酒馆的灯还亮着，但没有人特别为你停留。",
+      bondEpilogue(top.character, top.value, top.warmth),
     );
+    const second = bonds[1];
+    if (second && second.value >= 3) {
+      personalEpilogue.push(
+        bondEpilogue(second.character, second.value, second.warmth),
+      );
+    }
     personalEpilogue.push(
       state.outcome.team === "truth"
         ? "东区的真相会留在你的记录里。"
@@ -76,6 +88,7 @@ export function projectTavern(
       goalText: GOAL_TEXT[you.goal],
       relationships: { ...you.relationships },
       privateLog: [...you.privateLog],
+      sceneChoices: you.sceneChoices.map((entry) => ({ ...entry })),
       personalEpilogue,
     },
     outcome: state.outcome

@@ -4,6 +4,7 @@ import { projectTavern } from "./projection";
 import { resolveTavernDay } from "./rules/actions";
 import {
   createTavernState,
+  migrateTavernState,
   parseTavernState,
   runtimeTavernStatus,
 } from "./rules/state";
@@ -22,9 +23,10 @@ export const hinotiTavern = defineGame<TavernState, TavernView>({
     estimatedMinutes: 50,
     tags: ["story", "social", "secret-goals", "simultaneous", "quick"],
   },
-  stateVersion: 1,
+  stateVersion: 2,
   configSchema: z.object({}),
   parseState: parseTavernState,
+  migrateState: migrateTavernState,
   create: (input) => createTavernState(input.players, input.seed),
   resolveRound: resolveTavernDay,
   project: projectTavern,

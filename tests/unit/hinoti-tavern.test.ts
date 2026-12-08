@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { GameAction } from "@/games/contract";
 import { projectTavern } from "@/games/hinoti-tavern/projection";
 import { resolveTavernDay } from "@/games/hinoti-tavern/rules/actions";
-import { createTavernState } from "@/games/hinoti-tavern/rules/state";
-import type { ActionType, TavernState } from "@/games/hinoti-tavern/rules/types";
+import { getCharacterScene, warmthFor } from "@/games/hinoti-tavern/rules/scenes";
+import {
+  createTavernState,
+  migrateTavernState,
+  parseTavernState,
+} from "@/games/hinoti-tavern/rules/state";
+import type {
+  ActionType,
+  SceneChoice,
+  TavernState,
+} from "@/games/hinoti-tavern/rules/types";
 
 function players(count = 2) {
   return Array.from({ length: count }, (_, seat) => ({
@@ -90,6 +99,44 @@ describe("hinoti tavern days", () => {
     expect(change.state.players[0]?.relationships.shiel).toBe(0);
     expect(change.state.players[1]?.relationships.shiel).toBe(2);
     expect(change.state.players[0]?.privateLog.at(-1)).toContain("被你看出来了");
+    expect(change.state.players[0]?.sceneChoices).toEqual([
+      { day: 1, character: "mira", choice: "care" },
+    ]);
+    expect(change.state.players[1]?.sceneChoices).toEqual([
+      { day: 1, character: "shiel", choice: "play" },
+    ]);
+  });
+
+  it("remembers repeated warm choices in the day five scene", () => {
+    const choices: SceneChoice[] = [
+      { day: 1, character: "mira", choice: "care" },
+      { day: 2, character: "mira", choice: "care" },
+    ];
+    expect(warmthFor("mira", choices)).toBe(2);
+    const scene = getCharacterScene("mira", 5, choices);
+    expect(scene.title).toContain("最后一杯茶");
+    expect(scene.body).toContain("一直记得");
+    expect(scene.options[0]?.label).toContain("那杯茶");
+  });
+
+  it("keeps a task-focused route distant on day five", () => {
+    const choices: SceneChoice[] = [
+      { day: 1, character: "mira", choice: "work" },
+      { day: 2, character: "mira", choice: "work" },
+    ];
+    const scene = getCharacterScene("mira", 5, choices);
+    expect(scene.title).toBe("最后一杯茶");
+    expect(scene.body).not.toContain("一直记得");
+    expect(warmthFor("mira", choices)).toBe(0);
+  });
+
+  it("migrates version 1 state without scene choices", () => {
+    const state = createTavernState(players(2), "tavern-migrate");
+    const legacy = { ...state, version: 1 };
+    const migrated = parseTavernState(legacy);
+    expect(migrated.version).toBe(2);
+    expect(migrated.players.every((player) => player.sceneChoices.length === 0)).toBe(true);
+    expect(migrateTavernState(legacy, 1).version).toBe(2);
   });
 
   it("reveals only the viewer's goal and private log", () => {
@@ -101,8 +148,17 @@ describe("hinoti tavern days", () => {
     });
     expect(view.you.goal).toBe(state.players[0]?.goal);
     expect(view.you.privateLog.length).toBeGreaterThan(0);
-    const serialized = JSON.stringify(view);
+    expect(view.you.sceneChoices).toEqual(state.players[0]?.sceneChoices);
+    state.players[1]!.sceneChoices.push({
+      day: 1,
+      character: "shiel",
+      choice: "secret-play",
+    });
+    const serialized = JSON.stringify(
+      projectTavern(state, { kind: "player", userId: "user-0", seat: 0 }),
+    );
     expect(serialized).not.toContain(state.players[1]!.goal);
+    expect(serialized).not.toContain("secret-play");
     expect(serialized).not.toContain("user-1");
   });
 

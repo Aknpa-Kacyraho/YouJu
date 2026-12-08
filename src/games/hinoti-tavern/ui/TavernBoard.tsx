@@ -11,7 +11,6 @@ import {
 } from "react";
 import { FOCUS_RING } from "@/components/focus-ring";
 import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
-import { GameFunFeedback } from "@/games/shared/GameFunFeedback";
 import {
   ACTIONS,
   ACTION_TEXT,
@@ -24,6 +23,7 @@ import {
   type SceneCharacter,
 } from "../rules/scenes";
 import { CharacterScene } from "./CharacterScene";
+import { TavernEnding } from "./TavernEnding";
 import { TavernIntro } from "./TavernIntro";
 
 interface GamePlayerDto {
@@ -57,7 +57,8 @@ const CHARACTERS = [
     id: "mira",
     name: "苍星美禄",
     role: "学生会长 · 委托与公共情报",
-    image: "/games/hinoti-tavern/portraits/mira.png",
+    image: "/games/hinoti-tavern/portraits/mira.webp",
+    thumb: "/games/hinoti-tavern/portraits/mira-thumb.webp",
     action: "ask-mira" as ActionType,
     quote:
       "东区的异常魔力……学生会已经压下去了，但我不觉得那是结束。你愿意帮我看看吗？",
@@ -66,7 +67,8 @@ const CHARACTERS = [
     id: "mizuori",
     name: "照上水织",
     role: "S 级探索者 · 迷宫与风险",
-    image: "/games/hinoti-tavern/portraits/mizuori.png",
+    image: "/games/hinoti-tavern/portraits/mizuori.webp",
+    thumb: "/games/hinoti-tavern/portraits/mizuori-thumb.webp",
     action: "ask-mizuori" as ActionType,
     quote:
       "东区？我闻到了。你要是敢一个人去，我就把你拎回来。要组队就现在说。",
@@ -75,7 +77,8 @@ const CHARACTERS = [
     id: "shiel",
     name: "希耶儿",
     role: "DemonsGear 2 号 · 演算特化",
-    image: "/games/hinoti-tavern/portraits/shiel.svg",
+    image: "/games/hinoti-tavern/portraits/shiel.webp",
+    thumb: "/games/hinoti-tavern/portraits/shiel-thumb.webp",
     action: "ask-shiel" as ActionType,
     quote:
       "……东区的魔力波形，不像现有 DiveGear。我还在跑数据。别催。",
@@ -90,13 +93,6 @@ const SCENE_BY_ACTION: Partial<Record<ActionType, SceneCharacter>> = {
   "ask-mira": "mira",
   "ask-mizuori": "mizuori",
   "ask-shiel": "shiel",
-};
-
-const ENDING_TITLES: Record<string, string> = {
-  "truth-all": "真相与每个人",
-  "truth-partial": "真相，但有人空手而归",
-  "mist-team": "共同守住的秘密",
-  "mist-broken": "散场后的迷雾",
 };
 
 async function readError(response: Response): Promise<string> {
@@ -194,7 +190,11 @@ export function TavernBoard({ gameId }: { gameId: string }) {
   const selected = CHARACTERS.find((entry) => entry.id === selectedId) ?? CHARACTERS[0];
   const sceneForAction =
     action && SCENE_BY_ACTION[action]
-      ? getCharacterScene(SCENE_BY_ACTION[action]!, view?.day ?? 1)
+      ? getCharacterScene(
+          SCENE_BY_ACTION[action]!,
+          view?.day ?? 1,
+          view?.you.sceneChoices.filter((entry) => entry.day !== view.day) ?? [],
+        )
       : null;
   const chosenSceneLabel = sceneForAction?.options.find(
     (option) => option.id === sceneChoice,
@@ -291,6 +291,20 @@ export function TavernBoard({ gameId }: { gameId: string }) {
     );
   }
 
+  if (finished) {
+    return (
+      <TavernEnding
+        gameId={game.gameId}
+        roomCode={game.roomCode}
+        selfSeat={game.selfSeat}
+        cancelled={cancelled}
+        reason={game.outcome?.reason}
+        view={view}
+        playerNames={playerNames}
+      />
+    );
+  }
+
   return (
     <main className="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-5 px-4 py-5 sm:px-8">
       <div
@@ -305,7 +319,9 @@ export function TavernBoard({ gameId }: { gameId: string }) {
       {sceneCharacter && !finished && !submitted ? (
         <CharacterScene
           character={sceneCharacter}
-          day={view?.day ?? 1}
+          day={view.day}
+          choices={view.you.sceneChoices}
+          relationship={view.you.relationships[sceneCharacter]}
           onChoose={applySceneChoice}
           onClose={() => setSceneCharacter(null)}
         />
@@ -392,19 +408,13 @@ export function TavernBoard({ gameId }: { gameId: string }) {
                     } ${FOCUS_RING}`}
                   >
                     <span className="h-20 w-16 shrink-0 overflow-hidden rounded-lg border border-line bg-surface-raised">
-                      {character.image ? (
-                        <img
-                          src={character.image}
-                          alt={character.name}
-                          className="h-full w-full object-cover object-top"
-                        />
-                      ) : (
-                        <span className="flex h-full items-center justify-center px-1 text-center text-[10px] leading-4 text-ink-muted">
-                          希耶儿
-                          <br />
-                          立绘待补
-                        </span>
-                      )}
+                      <img
+                        src={character.thumb}
+                        alt={character.name}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover object-top"
+                      />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-medium text-ink">
@@ -498,18 +508,13 @@ export function TavernBoard({ gameId }: { gameId: string }) {
 
         <aside className="flex flex-col gap-4">
           <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="relative h-44 bg-surface-raised">
-              {selected.image ? (
-                <img
-                  src={selected.image}
-                  alt={selected.name}
-                  className="h-full w-full object-cover object-top"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-ink-muted">
-                  希耶儿的立绘还在路上
-                </div>
-              )}
+            <div className="relative h-52 bg-surface-raised">
+              <img
+                src={selected.image}
+                alt={selected.name}
+                decoding="async"
+                className="h-full w-full object-cover object-[center_22%]"
+              />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-surface via-surface/70 to-transparent px-4 pb-2 pt-10">
                 <h2 className="text-xl font-medium text-ink">{selected.name}</h2>
                 <p className="text-[11px] text-ink-muted">{selected.role}</p>
@@ -608,82 +613,6 @@ export function TavernBoard({ gameId }: { gameId: string }) {
           </div>
         </aside>
       </div>
-
-      {finished ? (
-        <section className="rounded-2xl border border-brand/30 bg-brand/5 p-5">
-          <h2 className="text-2xl font-medium text-ink">
-            {cancelled
-              ? "本局已取消"
-              : view.outcome
-                ? (ENDING_TITLES[view.outcome.ending] ?? "对局结束")
-                : "对局结束"}
-          </h2>
-          <p className="mt-2 text-[15px] leading-7 text-ink-muted">
-            {cancelled
-              ? game.outcome?.reason
-              : view.outcome?.reason}
-          </p>
-          {!cancelled && view.outcome ? (
-            <>
-              <div className="mt-2 space-y-1 text-[15px] leading-7 text-ink-muted">
-                {view.outcome.epilogue.map((line, index) => (
-                  <p key={`${index}-${line}`}>{line}</p>
-                ))}
-              </div>
-              <div className="mt-3 border-t border-line/60 pt-3">
-                <p className="text-[11px] tracking-[0.18em] text-ink-muted">你的后日谈</p>
-                <div className="mt-1 space-y-1 text-[14px] leading-6 text-ink">
-                  {view.you.personalEpilogue.map((line, index) => (
-                    <p key={`${index}-${line}`}>{line}</p>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-3 grid gap-1 text-[14px] text-ink-muted sm:grid-cols-2">
-                {view.outcome.goals.map((entry) => (
-                  <p key={entry.seat}>
-                    {playerNames.get(entry.seat) ?? `座位 ${entry.seat + 1}`}：
-                    {entry.done ? "秘密目标完成" : "秘密目标未完成"}
-                  </p>
-                ))}
-              </div>
-              <p className="mt-3 text-[13px] text-ink-muted">
-                最终线索 {view.resources.clues} · 资金 ¥
-                {view.resources.funds.toLocaleString("ja-JP")} · 体力{" "}
-                {view.resources.stamina} · 情报 {view.resources.intel}
-              </p>
-              <p className="mt-1 text-[13px] text-ink-muted">
-                你的关系：美禄 {view.you.relationships.mira}/5 · 水织{" "}
-                {view.you.relationships.mizuori}/5 · 希耶儿{" "}
-                {view.you.relationships.shiel}/5
-              </p>
-              <div className="mt-3 flex flex-wrap gap-3">
-                <Link
-                  href={game.roomCode ? `/rooms/${game.roomCode}` : "/rooms"}
-                  className="inline-flex min-h-11 items-center rounded-full border border-brand/40 bg-brand/10 px-5 text-[15px] text-brand"
-                >
-                  {game.roomCode ? "返回房间，再来一局" : "返回大厅"}
-                </Link>
-                <Link
-                  href="/me"
-                  className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-[15px] text-ink-muted hover:text-brand"
-                >
-                  我的对局
-                </Link>
-              </div>
-              <div className="mt-4">
-                <GameFunFeedback
-                  gameId={game.gameId}
-                  gameType="hinoti-tavern"
-                  roomCode={game.roomCode}
-                  selfSeat={game.selfSeat}
-                  finished={finished}
-                  cancelled={cancelled}
-                />
-              </div>
-            </>
-          ) : null}
-        </section>
-      ) : null}
     </main>
   );
 }

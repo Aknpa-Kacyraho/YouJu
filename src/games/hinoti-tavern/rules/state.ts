@@ -20,7 +20,25 @@ const dayEventSchema = z.object({
   rumor: z.string().min(1),
 });
 
+const sceneChoiceSchema = z.object({
+  day: z.number().int().min(1).max(TOTAL_DAYS),
+  character: z.enum(["mira", "mizuori", "shiel"]),
+  choice: z.string().min(1).max(32),
+});
+
 const playerSchema = z.object({
+  seat: z.number().int().min(0).max(MAX_PLAYERS - 1),
+  goal: goalSchema,
+  relationships: z.object({
+    mira: z.number().int().min(0).max(5),
+    mizuori: z.number().int().min(0).max(5),
+    shiel: z.number().int().min(0).max(5),
+  }),
+  privateLog: z.array(z.string()).max(60),
+  sceneChoices: z.array(sceneChoiceSchema).max(TOTAL_DAYS * 3),
+});
+
+const legacyPlayerSchema = z.object({
   seat: z.number().int().min(0).max(MAX_PLAYERS - 1),
   goal: goalSchema,
   relationships: z.object({
@@ -32,7 +50,7 @@ const playerSchema = z.object({
 });
 
 const stateSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   phase: z.enum(["playing", "finished"]),
   day: z.number().int().min(1).max(TOTAL_DAYS),
   seed: z.string().min(1),
@@ -79,6 +97,13 @@ const stateSchema = z.object({
     })
     .nullable(),
 });
+
+const legacyStateSchema = stateSchema
+  .omit({ version: true, players: true })
+  .extend({
+    version: z.literal(1),
+    players: z.array(legacyPlayerSchema).min(MIN_PLAYERS).max(MAX_PLAYERS),
+  });
 
 export const DAY_EVENTS: DayEvent[] = [
   {
@@ -171,10 +196,11 @@ export function createTavernState(
     goal: goals[index]!,
     relationships: { mira: 0, mizuori: 0, shiel: 0 },
     privateLog: ["你在酒馆里坐下，决定先听听今晚的传闻。"],
+    sceneChoices: [],
   }));
 
   return {
-    version: 1,
+    version: 2,
     phase: "playing",
     day: 1,
     seed,
@@ -194,7 +220,35 @@ export function createTavernState(
 }
 
 export function parseTavernState(input: unknown): TavernState {
+  if (
+    typeof input === "object" &&
+    input !== null &&
+    (input as { version?: unknown }).version === 1
+  ) {
+    return migrateTavernState(input, 1);
+  }
   return stateSchema.parse(input);
+}
+
+export function migrateTavernState(
+  input: unknown,
+  fromVersion: number,
+): TavernState {
+  if (fromVersion === 1) {
+    const legacy = legacyStateSchema.parse(input);
+    return stateSchema.parse({
+      ...legacy,
+      version: 2,
+      players: legacy.players.map((player) => ({
+        ...player,
+        sceneChoices: [],
+      })),
+    });
+  }
+  if (fromVersion === 2) {
+    return stateSchema.parse(input);
+  }
+  throw new Error(`unsupported hinoti-tavern state version ${fromVersion}`);
 }
 
 export function runtimeTavernStatus(state: TavernState) {

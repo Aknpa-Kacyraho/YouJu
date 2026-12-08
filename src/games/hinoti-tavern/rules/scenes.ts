@@ -1,4 +1,4 @@
-import type { ActionType } from "./types";
+import type { ActionType, SceneChoice } from "./types";
 
 const SCENES: Record<ActionType, string[]> = {
   investigate: [
@@ -428,7 +428,140 @@ export const CHARACTER_SCENES: Record<SceneCharacter, CharacterScene[]> = {
 export function getCharacterScene(
   character: SceneCharacter,
   day: number,
+  choices: readonly SceneChoice[] = [],
 ): CharacterScene {
   const list = CHARACTER_SCENES[character];
-  return list[Math.max(0, Math.min(list.length - 1, day - 1))]!;
+  const base = list[Math.max(0, Math.min(list.length - 1, day - 1))]!;
+  const warmth = warmthFor(character, choices);
+
+  if (day >= 5 && warmth >= 2) {
+    const warm = WARM_DAY_FIVE[character];
+    return {
+      ...base,
+      title: warm.title,
+      body: warm.body,
+      options: base.options.map((option, index) => ({
+        ...option,
+        label: warm.labels[index] ?? option.label,
+        text: warm.texts[index] ?? option.text,
+      })),
+    };
+  }
+
+  const previous = latestChoice(character, choices);
+  if (previous && day >= 2) {
+    return {
+      ...base,
+      body: `${base.body}${memoryLine(character, previous.choice)}`,
+    };
+  }
+  return base;
+}
+
+export function isWarmChoice(character: SceneCharacter, choice: string): boolean {
+  if (character === "mira") return choice === "care";
+  if (character === "mizuori") return choice === "ask";
+  return choice === "play";
+}
+
+export function warmthFor(
+  character: SceneCharacter,
+  choices: readonly SceneChoice[],
+): number {
+  return choices.filter(
+    (entry) => entry.character === character && isWarmChoice(character, entry.choice),
+  ).length;
+}
+
+function latestChoice(
+  character: SceneCharacter,
+  choices: readonly SceneChoice[],
+): SceneChoice | undefined {
+  return [...choices].reverse().find((entry) => entry.character === character);
+}
+
+function memoryLine(character: SceneCharacter, choice: string): string {
+  const line = MEMORY_LINES[character];
+  return isWarmChoice(character, choice) ? line.warm : line.task;
+}
+
+const MEMORY_LINES: Record<SceneCharacter, { warm: string; task: string }> = {
+  mira: {
+    warm: "她给你留了上次你喝过的那种茶。",
+    task: "她把上次的委托记录翻到新的一页。",
+  },
+  mizuori: {
+    warm: "她把你上次用过的木刀放在手边。",
+    task: "她默认你会跟上她的训练节奏。",
+  },
+  shiel: {
+    warm: "掌机屏幕上还留着上次的双人模式记录。",
+    task: "她把上次的波形图放在最上面。",
+  },
+};
+
+const WARM_DAY_FIVE: Record<
+  SceneCharacter,
+  { title: string; body: string; labels: [string, string]; texts: [string, string] }
+> = {
+  mira: {
+    title: "最后一杯茶，给你留的",
+    body: "美禄把两杯茶都倒好，像是在等你先坐下。她说，这几天你问过她累不累，她一直记得。",
+    labels: ["告诉她，你一直记得那杯茶", "问她，闭馆之后能不能一起走"],
+    texts: [
+      "你说起第一天那杯茶。美禄怔了一下，随后笑得很轻：「原来你也记得。」",
+      "美禄把杯子握在手里，过了几秒才说：「闭馆之后，我本来也没有什么安排。」",
+    ],
+  },
+  mizuori: {
+    title: "明天还去吗（她已经知道答案）",
+    body: "水织把两把木刀都放在桌上。她记得你每次都没有逃，也记得你问过她为什么总挡在前面。",
+    labels: ["告诉她，明天也会来", "把训练场的钥匙收进兜里"],
+    texts: [
+      "你说会来。水织伸手揉了一下你的头发，这次没有马上收回去。",
+      "你把钥匙收好。水织看着你的动作，说：「那就别弄丢了。」",
+    ],
+  },
+  shiel: {
+    title: "双人模式的存档",
+    body: "希耶儿没有关掉掌机。屏幕上是你和她上次没打完的那一局，存档停在只有你们知道的地方。",
+    labels: ["告诉她，这次不是只此一次", "把双人模式的存档留在这里"],
+    texts: [
+      "希耶儿把掌机往你这边推了推：「那就再打一局。」",
+      "希耶儿看着存档，过了一会儿才说：「留着吧。下次继续。」",
+    ],
+  },
+};
+
+export function bondEpilogue(
+  character: SceneCharacter,
+  relationship: number,
+  warmth: number,
+): string {
+  const strong = relationship >= 4 && warmth >= 2;
+  const warm = relationship >= 3 && warmth >= 1;
+  if (strong) {
+    if (character === "mira") {
+      return "闭馆后，美禄把最后一盏灯留给你，说这盏灯以后也为你留着。";
+    }
+    if (character === "mizuori") {
+      return "水织把训练场的钥匙塞进你手里，说下次别迟到。她没松手。";
+    }
+    return "希耶儿把掌机分给你一半，屏幕上跳出「双人模式 · 存档已共享」。";
+  }
+  if (warm) {
+    if (character === "mira") {
+      return "美禄把学生会的备用钥匙交给你，说明天也在酒馆等你。";
+    }
+    if (character === "mizuori") {
+      return "水织把训练场的钥匙扔给你，约你明天再打一场。";
+    }
+    return "希耶儿把掌机递给你，屏幕上是一段只属于你们的波形。";
+  }
+  if (relationship >= 3) {
+    if (character === "mira") return "美禄记住了你今晚的选择。";
+    if (character === "mizuori") return "水织记住了你今晚的选择。";
+    return "希耶儿记住了你今晚的选择。";
+  }
+  return "酒馆的灯还亮着，但没有人特别为你停留。";
 }
