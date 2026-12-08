@@ -56,3 +56,379 @@ export function privateScene(action: ActionType, day: number): string {
   const lines = SCENES[action];
   return lines[Math.max(0, Math.min(lines.length - 1, day - 1))] ?? "";
 }
+
+export type SceneCharacter = "mira" | "mizuori" | "shiel";
+
+export interface SceneOption {
+  id: string;
+  label: string;
+  hint: string;
+  text: string;
+  effects: {
+    rel: number;
+    intel?: number;
+    clues?: number;
+    stamina?: number;
+    funds?: number;
+  };
+}
+
+export interface CharacterScene {
+  day: number;
+  character: SceneCharacter;
+  title: string;
+  body: string;
+  options: SceneOption[];
+}
+
+const REL = (rel: number, extra: Partial<SceneOption["effects"]> = {}) => ({
+  rel,
+  ...extra,
+});
+
+export const CHARACTER_SCENES: Record<SceneCharacter, CharacterScene[]> = {
+  mira: [
+    {
+      day: 1,
+      character: "mira",
+      title: "公告板前的会长",
+      body: "美禄把一份没有署名的委托按在公告板上，指尖停了几秒。她看见你，先露出一个很浅的笑。",
+      options: [
+        {
+          id: "work",
+          label: "谈正事",
+          hint: "美禄关系 +1 · 情报 +2",
+          text: "你没有寒暄，直接问起委托的细节。美禄愣了一下，随后把学生会的记录推给你。",
+          effects: REL(1, { intel: 2 }),
+        },
+        {
+          id: "care",
+          label: "问她累不累",
+          hint: "美禄关系 +2",
+          text: "你问她是不是又在替所有人收拾残局。她沉默了一会儿，说「被你看出来了」。",
+          effects: REL(2),
+        },
+      ],
+    },
+    {
+      day: 2,
+      character: "mira",
+      title: "被压下去的报告",
+      body: "学生会室只剩一盏灯。美禄把东区的报告合上，像是已经做过很多次这个动作。",
+      options: [
+        {
+          id: "work",
+          label: "追问报告",
+          hint: "美禄关系 +1 · 情报 +2",
+          text: "你指出报告里被删掉的段落。美禄看了你很久，最后把原始版本从抽屉里拿出来。",
+          effects: REL(1, { intel: 2 }),
+        },
+        {
+          id: "care",
+          label: "陪她坐一会儿",
+          hint: "美禄关系 +2",
+          text: "你没有追问，只在她对面坐下。她终于把笔放下，说「就一会儿」。",
+          effects: REL(2),
+        },
+      ],
+    },
+    {
+      day: 3,
+      character: "mira",
+      title: "被涂掉的名字",
+      body: "借阅记录上有一个被涂黑的名字。美禄的手指停在那一行，没有立刻解释。",
+      options: [
+        {
+          id: "work",
+          label: "查这个名字",
+          hint: "美禄关系 +1 · 线索 +1",
+          text: "你记下名字的笔画，美禄没有阻止，只提醒你别让第三个人知道。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "care",
+          label: "先问她还好吗",
+          hint: "美禄关系 +2 · 情报 +1",
+          text: "你问她是不是认识这个人。美禄说「曾经认识」，然后把剩下的记录都推给了你。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 4,
+      character: "mira",
+      title: "真相的重量",
+      body: "美禄问你，如果真相会让一些人失去现在的生活，你还要继续吗。",
+      options: [
+        {
+          id: "work",
+          label: "继续查下去",
+          hint: "美禄关系 +1 · 线索 +1",
+          text: "你说要查。美禄闭上眼，像是早就知道答案，却还是把旧设施的钥匙给了你。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "care",
+          label: "先听她的答案",
+          hint: "美禄关系 +2 · 情报 +1",
+          text: "你反问她。美禄说，她希望你选一个不会后悔的答案，而不是她想要的答案。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 5,
+      character: "mira",
+      title: "最后一杯茶",
+      body: "酒馆的灯比平时暗。美禄把一杯茶推到你面前，没有问今晚会不会有答案。",
+      options: [
+        {
+          id: "work",
+          label: "把结果告诉她",
+          hint: "美禄关系 +1 · 线索 +1",
+          text: "你把所有线索摊开。美禄安静地听完，说「至少这次，不是你一个人」。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "care",
+          label: "先问她之后想做什么",
+          hint: "美禄关系 +2 · 情报 +1",
+          text: "美禄愣了一下，随后笑了：「我想先把这杯茶喝完。」",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+  ],
+  mizuori: [
+    {
+      day: 1,
+      character: "mizuori",
+      title: "训练场的邀请",
+      body: "水织把木刀扔给你，说先学会活着回来再谈调查。她的语气像在挑衅，眼睛却在看你的手腕。",
+      options: [
+        {
+          id: "train",
+          label: "认真训练",
+          hint: "水织关系 +1 · 体力 +2",
+          text: "你接住木刀。水织笑了，下手比刚才轻了一点。",
+          effects: REL(1, { stamina: 2 }),
+        },
+        {
+          id: "ask",
+          label: "问她为什么在意东区",
+          hint: "水织关系 +2 · 情报 +1",
+          text: "水织收起笑，说东区的魔力让她想起一个不想再见到的人。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 2,
+      character: "mizuori",
+      title: "东区边缘",
+      body: "水织带你沿东区边缘跑了一圈，指给你看哪条路最适合撤退。她跑在前面，偶尔回头确认你跟上了。",
+      options: [
+        {
+          id: "train",
+          label: "跟上她的节奏",
+          hint: "水织关系 +1 · 体力 +2",
+          text: "你咬牙跟上。水织在终点等你，递给你一瓶水，说「还行」。",
+          effects: REL(1, { stamina: 2 }),
+        },
+        {
+          id: "ask",
+          label: "问她刚才在找什么",
+          hint: "水织关系 +2 · 线索 +1",
+          text: "水织沉默了一会儿，指向旧校舍背面：「那里有一道不该存在的门。」",
+          effects: REL(2, { clues: 1 }),
+        },
+      ],
+    },
+    {
+      day: 3,
+      character: "mizuori",
+      title: "挡下的冲击",
+      body: "失控的魔力冲过来时，水织把你推开，自己硬接了一下。她甩甩手，说「没事」。",
+      options: [
+        {
+          id: "train",
+          label: "拉她去处理伤口",
+          hint: "水织关系 +1 · 体力 +1",
+          text: "你把她按在椅子上。水织嘴上抱怨，最后还是没有挣开。",
+          effects: REL(1, { stamina: 1 }),
+        },
+        {
+          id: "ask",
+          label: "问她为什么总挡在前面",
+          hint: "水织关系 +2 · 情报 +1",
+          text: "水织说，S 级不是称号，是别人可以躲在她身后的理由。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 4,
+      character: "mizuori",
+      title: "备用电池",
+      body: "水织把 DiveGear 的备用电池塞给你，说别死在奇怪的地方。她的手停了一下才松开。",
+      options: [
+        {
+          id: "train",
+          label: "收下并道谢",
+          hint: "水织关系 +1 · 体力 +2",
+          text: "你把电池收好，说会活着回来。水织哼了一声，转身时嘴角是翘的。",
+          effects: REL(1, { stamina: 2 }),
+        },
+        {
+          id: "ask",
+          label: "问她明天会不会一起去",
+          hint: "水织关系 +2 · 线索 +1",
+          text: "水织没有立刻回答，只把训练场的钥匙扔给你：「明天别迟到。」",
+          effects: REL(2, { clues: 1 }),
+        },
+      ],
+    },
+    {
+      day: 5,
+      character: "mizuori",
+      title: "明天还去吗",
+      body: "水织难得没有大声说话，只问了一句：明天还去吗。",
+      options: [
+        {
+          id: "train",
+          label: "说会去",
+          hint: "水织关系 +1 · 体力 +2",
+          text: "你说会。水织伸手揉了一下你的头发，说「那就别死」。",
+          effects: REL(1, { stamina: 2 }),
+        },
+        {
+          id: "ask",
+          label: "反问她希望你去吗",
+          hint: "水织关系 +2 · 情报 +1",
+          text: "水织看了你很久，说：「我希望你去，但更希望你能回来。」",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+  ],
+  shiel: [
+    {
+      day: 1,
+      character: "shiel",
+      title: "掌机与波形",
+      body: "希耶儿头也不抬，把掌机往旁边一放，开始调波形。屏幕的蓝光映在她的绿发上。",
+      options: [
+        {
+          id: "analyze",
+          label: "看数据",
+          hint: "希耶儿关系 +1 · 情报 +2",
+          text: "你凑过去看屏幕。希耶儿没有躲，只把波形放大了一点。",
+          effects: REL(1, { intel: 2 }),
+        },
+        {
+          id: "play",
+          label: "问她刚才在玩什么",
+          hint: "希耶儿关系 +2",
+          text: "希耶儿报了一个很长的手游名字，然后说：「你也玩？」",
+          effects: REL(2),
+        },
+      ],
+    },
+    {
+      day: 2,
+      character: "shiel",
+      title: "对不上的频率",
+      body: "希耶儿把屏幕转给你看：蓝色魔力的频率和现有装备对不上。",
+      options: [
+        {
+          id: "analyze",
+          label: "继续分析",
+          hint: "希耶儿关系 +1 · 情报 +2",
+          text: "你们把频率拆成三段。希耶儿说，这像是二十年前的旧式演算。",
+          effects: REL(1, { intel: 2 }),
+        },
+        {
+          id: "play",
+          label: "先让她休息一下",
+          hint: "希耶儿关系 +2 · 体力 +1",
+          text: "你把掌机塞回她手里。希耶儿看了你一眼，说「十分钟」。",
+          effects: REL(2, { stamina: 1 }),
+        },
+      ],
+    },
+    {
+      day: 3,
+      character: "shiel",
+      title: "被涂黑的档案",
+      body: "希耶儿翻出一份二十年前的旧档案，里面有一页被整页涂黑。",
+      options: [
+        {
+          id: "analyze",
+          label: "试着还原",
+          hint: "希耶儿关系 +1 · 线索 +1",
+          text: "你们用魔力残留还原出半行字。希耶儿盯了很久，说「这不是人的名字」。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "play",
+          label: "问她怕不怕",
+          hint: "希耶儿关系 +2 · 情报 +1",
+          text: "希耶儿说，她更怕的是这些东西再次被当成玩具。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 4,
+      character: "shiel",
+      title: "门外的人",
+      body: "希耶儿盯着装置的数据看了很久，说这不是迷宫，是有人在门外敲门。",
+      options: [
+        {
+          id: "analyze",
+          label: "继续追下去",
+          hint: "希耶儿关系 +1 · 线索 +1",
+          text: "你们把最后一段数据跑完。希耶儿说，门后的人已经等了很久。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "play",
+          label: "问她要不要一起去看",
+          hint: "希耶儿关系 +2 · 情报 +1",
+          text: "希耶儿把掌机收进兜里，说：「只此一次。」",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+    {
+      day: 5,
+      character: "shiel",
+      title: "你确定吗",
+      body: "希耶儿关掉屏幕，第一次认真看着你：你确定想知道答案吗。",
+      options: [
+        {
+          id: "analyze",
+          label: "确定",
+          hint: "希耶儿关系 +1 · 线索 +1",
+          text: "你说确定。希耶儿把最后一份数据发给你，说「别后悔」。",
+          effects: REL(1, { clues: 1 }),
+        },
+        {
+          id: "play",
+          label: "先陪她打完这一局",
+          hint: "希耶儿关系 +2 · 情报 +1",
+          text: "希耶儿愣了一下，把掌机分给你一半。屏幕上跳出一行「双人模式」。",
+          effects: REL(2, { intel: 1 }),
+        },
+      ],
+    },
+  ],
+};
+
+export function getCharacterScene(
+  character: SceneCharacter,
+  day: number,
+): CharacterScene {
+  const list = CHARACTER_SCENES[character];
+  return list[Math.max(0, Math.min(list.length - 1, day - 1))]!;
+}

@@ -59,11 +59,37 @@ describe("hinoti tavern days", () => {
     ]);
     expect(change.state.day).toBe(2);
     expect(change.state.resources.clues).toBe(1);
-    expect(change.state.resources.intel).toBe(2);
+    expect(change.state.resources.intel).toBe(3);
     expect(change.state.players[0]?.relationships.mira).toBe(0);
     expect(change.state.players[1]?.relationships.mira).toBe(1);
     expect(change.state.history).toHaveLength(1);
     expect(change.state.players[0]?.privateLog.at(-1)).toContain("旧校舍");
+  });
+
+  it("lets a character scene choice change the outcome", () => {
+    const state = createTavernState(players(2), "tavern-choice");
+    const change = play(state, [
+      {
+        seat: 0,
+        action: {
+          actionId: crypto.randomUUID(),
+          type: "day",
+          payload: { action: "ask-mira", vote: "stay", choice: "care" },
+        },
+      },
+      {
+        seat: 1,
+        action: {
+          actionId: crypto.randomUUID(),
+          type: "day",
+          payload: { action: "ask-shiel", vote: "stay", choice: "play" },
+        },
+      },
+    ]);
+    expect(change.state.players[0]?.relationships.mira).toBe(2);
+    expect(change.state.players[0]?.relationships.shiel).toBe(0);
+    expect(change.state.players[1]?.relationships.shiel).toBe(2);
+    expect(change.state.players[0]?.privateLog.at(-1)).toContain("被你看出来了");
   });
 
   it("reveals only the viewer's goal and private log", () => {

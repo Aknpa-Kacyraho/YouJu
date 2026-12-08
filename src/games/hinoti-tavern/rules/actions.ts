@@ -7,11 +7,16 @@ import type {
 import type { JsonObject } from "../../shared/json";
 import { DAY_EVENTS } from "./state";
 import { goalDone } from "./goals";
-import { privateScene } from "./scenes";
+import {
+  getCharacterScene,
+  privateScene,
+  type SceneCharacter,
+} from "./scenes";
 import {
   ACTIONS,
   TOTAL_DAYS,
   type ActionType,
+  type PlayerState,
   type TavernState,
   type Vote,
 } from "./types";
@@ -19,6 +24,7 @@ import {
 type DayAction = {
   action: ActionType;
   vote: Vote;
+  choice?: string;
 };
 
 function error(code: string, message: string) {
@@ -32,6 +38,7 @@ function clamp(value: number, min: number, max = Number.MAX_SAFE_INTEGER) {
 function parseDayAction(payload: JsonObject): DayAction | null {
   const action = payload["action"];
   const vote = payload["vote"];
+  const choice = payload["choice"];
   if (
     typeof action !== "string" ||
     !ACTIONS.includes(action as ActionType) ||
@@ -39,7 +46,61 @@ function parseDayAction(payload: JsonObject): DayAction | null {
   ) {
     return null;
   }
-  return { action: action as ActionType, vote };
+  return {
+    action: action as ActionType,
+    vote,
+    ...(typeof choice === "string" && choice.length > 0 && choice.length <= 32
+      ? { choice }
+      : {}),
+  };
+}
+
+const CHARACTER_LABELS: Record<SceneCharacter, string> = {
+  mira: "美禄",
+  mizuori: "水织",
+  shiel: "希耶儿",
+};
+
+function applyCharacterScene(
+  player: PlayerState,
+  character: SceneCharacter,
+  day: number,
+  choice: string | undefined,
+  state: TavernState,
+  lines: string[],
+): string {
+  const scene = getCharacterScene(character, day);
+  const option =
+    scene.options.find((entry) => entry.id === choice) ?? scene.options[0]!;
+  const before = player.relationships[character];
+  player.relationships[character] = clamp(before + option.effects.rel, 0, 5);
+  state.resources.intel += option.effects.intel ?? 0;
+  state.resources.clues += option.effects.clues ?? 0;
+  state.resources.stamina = clamp(
+    state.resources.stamina + (option.effects.stamina ?? 0),
+    0,
+    7,
+  );
+  state.resources.funds += option.effects.funds ?? 0;
+
+  let bonus = "";
+  if (before < 3 && player.relationships[character] >= 3) {
+    if (character === "mira") {
+      state.resources.funds += 2000;
+      bonus = " 美禄把一份学生会委托交给你，报酬 2000 日元。";
+    } else if (character === "mizuori") {
+      state.resources.clues += 1;
+      bonus = " 水织带你发现了一处被忽略的痕迹。";
+    } else {
+      state.resources.intel += 1;
+      bonus = " 希耶儿把一段旧式演算的波形发给了你。";
+    }
+  }
+
+  lines.push(
+    `座位 ${player.seat + 1} 与${CHARACTER_LABELS[character]}：${option.label}。`,
+  );
+  return `${option.text}${bonus}`;
 }
 
 export function resolveTavernDay(
@@ -109,9 +170,6 @@ export function resolveTavernDay(
 
   for (const player of next.players) {
     const choice = bySeat.get(player.seat)!;
-    const beforeMira = player.relationships.mira;
-    const beforeMizuori = player.relationships.mizuori;
-    const beforeShiel = player.relationships.shiel;
     let privateLine = "";
 
     switch (choice.action) {
@@ -127,36 +185,34 @@ export function resolveTavernDay(
         }
         break;
       case "ask-mira":
-        player.relationships.mira = clamp(beforeMira + 1, 0, 5);
-        next.resources.intel += 1;
-        if (beforeMira < 3 && player.relationships.mira >= 3) {
-          next.resources.funds += 2000;
-          privateLine = `${privateScene("ask-mira", day)} 她把一份学生会委托交给你，报酬 2000 日元。`;
-        } else {
-          privateLine = privateScene("ask-mira", day);
-        }
-        lines.push(`座位 ${player.seat + 1} 与美禄交谈，获得 1 点情报。`);
+        privateLine = applyCharacterScene(
+          player,
+          "mira",
+          day,
+          choice.choice,
+          next,
+          lines,
+        );
         break;
       case "ask-mizuori":
-        player.relationships.mizuori = clamp(beforeMizuori + 1, 0, 5);
-        next.resources.stamina = clamp(next.resources.stamina + 1, 0, 7);
-        if (beforeMizuori < 3 && player.relationships.mizuori >= 3) {
-          next.resources.clues += 1;
-          privateLine = `${privateScene("ask-mizuori", day)} 你注意到一处被忽略的痕迹。`;
-        } else {
-          privateLine = privateScene("ask-mizuori", day);
-        }
-        lines.push(`座位 ${player.seat + 1} 和水织训练，体力恢复。`);
+        privateLine = applyCharacterScene(
+          player,
+          "mizuori",
+          day,
+          choice.choice,
+          next,
+          lines,
+        );
         break;
       case "ask-shiel":
-        player.relationships.shiel = clamp(beforeShiel + 1, 0, 5);
-        next.resources.intel += 1;
-        if (beforeShiel < 3 && player.relationships.shiel >= 3) {
-          privateLine = `${privateScene("ask-shiel", day)} 她把旧式演算的波形调了出来：这不是现有 DiveGear 的东西。`;
-        } else {
-          privateLine = privateScene("ask-shiel", day);
-        }
-        lines.push(`座位 ${player.seat + 1} 找希耶儿分析数据，获得 1 点情报。`);
+        privateLine = applyCharacterScene(
+          player,
+          "shiel",
+          day,
+          choice.choice,
+          next,
+          lines,
+        );
         break;
       case "rest":
         next.resources.stamina = clamp(next.resources.stamina + 2, 0, 7);

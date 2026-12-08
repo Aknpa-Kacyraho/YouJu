@@ -19,6 +19,11 @@ import {
   type TavernView,
   type Vote,
 } from "../rules/types";
+import {
+  getCharacterScene,
+  type SceneCharacter,
+} from "../rules/scenes";
+import { CharacterScene } from "./CharacterScene";
 import { TavernIntro } from "./TavernIntro";
 
 interface GamePlayerDto {
@@ -81,6 +86,12 @@ const subscribeNoop = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
+const SCENE_BY_ACTION: Partial<Record<ActionType, SceneCharacter>> = {
+  "ask-mira": "mira",
+  "ask-mizuori": "mizuori",
+  "ask-shiel": "shiel",
+};
+
 const ENDING_TITLES: Record<string, string> = {
   "truth-all": "真相与每个人",
   "truth-partial": "真相，但有人空手而归",
@@ -115,6 +126,8 @@ export function TavernBoard({ gameId }: { gameId: string }) {
   const [action, setAction] = useState<ActionType | null>(null);
   const [vote, setVote] = useState<Vote>("go");
   const [selectedId, setSelectedId] = useState<string>("mira");
+  const [sceneCharacter, setSceneCharacter] = useState<SceneCharacter | null>(null);
+  const [sceneChoice, setSceneChoice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const mounted = useSyncExternalStore(
     subscribeNoop,
@@ -179,6 +192,13 @@ export function TavernBoard({ gameId }: { gameId: string }) {
     view?.day === 1 &&
     !submitted;
   const selected = CHARACTERS.find((entry) => entry.id === selectedId) ?? CHARACTERS[0];
+  const sceneForAction =
+    action && SCENE_BY_ACTION[action]
+      ? getCharacterScene(SCENE_BY_ACTION[action]!, view?.day ?? 1)
+      : null;
+  const chosenSceneLabel = sceneForAction?.options.find(
+    (option) => option.id === sceneChoice,
+  )?.label;
 
   const playerNames = useMemo(
     () => new Map((game?.players ?? []).map((player) => [player.seat, player.displayName])),
@@ -196,7 +216,33 @@ export function TavernBoard({ gameId }: { gameId: string }) {
 
   function chooseCharacter(id: string, nextAction: ActionType) {
     setSelectedId(id);
-    setAction(nextAction);
+    if (id === "mira" || id === "mizuori" || id === "shiel") {
+      setSceneCharacter(id);
+    } else {
+      setAction(nextAction);
+      setSceneChoice(null);
+    }
+  }
+
+  function selectAction(key: ActionType) {
+    if (submitted || finished) return;
+    const scene = SCENE_BY_ACTION[key];
+    if (scene) {
+      setSceneCharacter(scene);
+      return;
+    }
+    setAction(key);
+    setSceneChoice(null);
+  }
+
+  function applySceneChoice(choiceId: string) {
+    if (!sceneCharacter) return;
+    const character = CHARACTERS.find((entry) => entry.id === sceneCharacter);
+    if (!character) return;
+    setAction(character.action);
+    setSceneChoice(choiceId);
+    setSelectedId(character.id);
+    setSceneCharacter(null);
   }
 
   async function submit() {
@@ -210,7 +256,11 @@ export function TavernBoard({ gameId }: { gameId: string }) {
         body: JSON.stringify({
           actionId: crypto.randomUUID(),
           type: "day",
-          payload: { action, vote },
+          payload: {
+            action,
+            vote,
+            ...(sceneChoice ? { choice: sceneChoice } : {}),
+          },
         }),
       });
       if (!response.ok) {
@@ -218,6 +268,7 @@ export function TavernBoard({ gameId }: { gameId: string }) {
         return;
       }
       setAction(null);
+      setSceneChoice(null);
       await refresh();
     } catch {
       setError("提交结果未知，请刷新确认。");
@@ -251,6 +302,14 @@ export function TavernBoard({ gameId }: { gameId: string }) {
         }}
       />
       {showIntro ? <TavernIntro onDone={dismissIntro} /> : null}
+      {sceneCharacter && !finished && !submitted ? (
+        <CharacterScene
+          character={sceneCharacter}
+          day={view?.day ?? 1}
+          onChoose={applySceneChoice}
+          onClose={() => setSceneCharacter(null)}
+        />
+      ) : null}
 
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
         <div>
@@ -460,7 +519,7 @@ export function TavernBoard({ gameId }: { gameId: string }) {
               <p className="text-[14px] leading-7 text-ink">“{selected.quote}”</p>
               <button
                 type="button"
-                onClick={() => setAction(selected.action)}
+                onClick={() => chooseCharacter(selected.id, selected.action)}
                 className={`mt-3 min-h-11 rounded-full border border-brand/40 bg-brand/10 px-4 text-[14px] text-brand ${FOCUS_RING}`}
               >
                 选择与{selected.name}互动
@@ -481,7 +540,7 @@ export function TavernBoard({ gameId }: { gameId: string }) {
                     key={key}
                     type="button"
                     disabled={submitted || finished}
-                    onClick={() => setAction(key)}
+                    onClick={() => selectAction(key)}
                     className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[13px] disabled:opacity-55 ${
                       action === key
                         ? "border-brand/60 bg-brand/10 text-brand"
@@ -525,6 +584,12 @@ export function TavernBoard({ gameId }: { gameId: string }) {
                 ))}
               </div>
             </div>
+
+            {chosenSceneLabel ? (
+              <p className="mt-3 rounded-lg border border-brand/30 bg-brand/10 px-3 py-2 text-[12px] text-brand">
+                已选择场景回应：{chosenSceneLabel}
+              </p>
+            ) : null}
 
             <button
               type="button"
