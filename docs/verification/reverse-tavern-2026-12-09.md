@@ -1,6 +1,7 @@
-# 《逆页酒馆》0.8.0 剧本重写验证
+# 《逆页酒馆》0.8.1 剧本重写与生产验证
 
 - 日期：2026-12-09
+- 生产版本：`youju:0.8.1`
 - 性质：原创 IP 剧本/内容重写；未新增运行时系统，未改数据库结构
 - 规则：`docs/rules/reverse-tavern.md`
 - 设计：`docs/design/reverse-page-tavern.md`
@@ -69,10 +70,23 @@ npm.cmd run verify
 - 390px：章节页、两列角色卡、房间留言与提交区正常；无横向溢出；
 - 截图：`.playwright-mcp/reverse-080-portraits-intro.png`、`reverse-080-portraits-scene.png`、`reverse-080-portraits-mobile.png`。
 
+## 生产部署 0.8.1（2026-12-09）
+
+- 发布提交：`e51e223`；tag `youju-0.8.1`（已推送）
+- 镜像：`youju:0.8.1`，image ID `sha256:5f81c33b3c32e46132b804ed5b785f9cd6fc0093bb1ad93da1f1801abbae071c`
+- 回滚：`youju:0.7.1`；`.env` 备份 `/opt/youju/.env.bak-20261209`
+- 迁移：无 schema/migration 变更，未执行 migrate；`YOUJU_TOOLS_IMAGE` 保持 `youju-tools:0.1.3`
+- 容器：`youju-app-1` healthy，`youju-caddy-1` up
+- 公网烟测：
+  - `https://play.kacyraho.site/rooms` → 200
+  - `https://play.kacyraho.site/api/health` → 404（预期）
+  - 四张立绘 → 200，`Content-Type: image/webp`
+  - 游客登录后 `/api/games` 包含 `reverse-tavern`
+- 说明：未在生产创建真实对局；本地 2 人六章与 390px 已通过。
+
 ## 未验证 / 阻塞
 
-- **生产部署**：本次只改源码、立绘与文档，尚未构建/部署新镜像；部署、tag、生产烟测需单独授权。
-- **生产 UI 烟测**：本地桌面/390px 已跑；生产环境的新立绘缓存、反向代理与真实账号流程尚未验证。
+- **生产对局 UI 烟测**：本次生产烟测覆盖容器健康、页面、立绘和游戏注册表；尚未在生产创建真实 2 人对局跑完第 1 章。
 - **0.8.1 文本 UI 复检**：0.8.1 只改文本，未重新截图；0.8.0 的桌面/390px 立绘与弹窗检查仍有效，但长段落变多后的实际阅读节奏需真人试玩确认。
 - **真实玩家 6 章长测**：仍未有 2–4 名真人连续六章的数据；自动化测试只能证明规则与投影自洽，不能证明追读体验。
 - **AI 立绘一致性**：四张图来自豆包 Seedream 5.5，同一套提示词与背景，但不是同一张参考图逐张微调；已在本地 UI 检查裁切，细节比例和年龄感仍需真实玩家反馈。
