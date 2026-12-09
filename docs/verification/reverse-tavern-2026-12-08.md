@@ -1,5 +1,7 @@
 # 《逆页酒馆》第一切片验证
 
+> 0.8.0 剧本重写与 0.8.1 第二轮打磨（2026-12-09）见 `docs/verification/reverse-tavern-2026-12-09.md`、`docs/reviews/reverse-tavern-2026-12-09/round-2-review.md`；本文保留 0.7.1 生产验证记录。
+
 - 日期：2026-12-08
 - 版本：`youju:0.7.1`
 - 规则：`docs/rules/reverse-tavern.md`

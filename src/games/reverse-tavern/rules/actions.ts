@@ -50,6 +50,24 @@ function clamp(value: number) {
   return Math.max(0, Math.min(5, value));
 }
 
+const FINAL_EPILOGUES: Record<string, string[]> = {
+  anchor: [
+    "三年前的雨宫澄确实死了；现在的雨宫澄也确实活着。",
+    "逆页酒馆被承认为归档工程的见证人，而不是归档对象。",
+    "门外多了一条地图上没有名字的街。",
+  ],
+  publish: [
+    "城市地图重新出现逆页酒馆，旁边多了四个名字：久世凛、雨宫澄、白石千景、早乙女律。",
+    "但屏幕下方出现一行新提示：部分市民对上述记录提出异议。",
+    "凛拿起抹布：「至少这次，他们得先承认自己看见了。」",
+  ],
+  hide: [
+    "酒馆从城市地图上消失，只留下门后那条走廊。",
+    "澄的状况稳定下来，但她的名字只留在你们自己的登记簿上。",
+    "愿意记住的人，仍然能找到那扇门。",
+  ],
+};
+
 function biggerVote(
   votes: PublicChoiceId[],
   tieBreak: readonly string[],
@@ -152,8 +170,7 @@ export function resolveReverseChapter(
       title: "第一卷 · 地图上没有的房间",
       summary: [
         winnerOption.result,
-        "十三号房间、旧车站、归档工程与被删除的居民，第一次被放在同一张图上。",
-        "逆页酒馆还在营业。但门外多了一条地图上没有名字的街。",
+        ...(FINAL_EPILOGUES[winner] ?? FINAL_EPILOGUES.anchor!),
       ],
     };
   } else {

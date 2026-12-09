@@ -76,11 +76,14 @@ function CharacterPortrait({
   id,
   name,
   accent,
+  portrait,
 }: {
   id: CharacterId;
   name: string;
   accent: string;
+  portrait: string;
 }) {
+  const [failed, setFailed] = useState(false);
   return (
     <div
       className="relative h-full w-full overflow-hidden"
@@ -89,7 +92,18 @@ function CharacterPortrait({
       }}
       aria-label={`${name} 立绘`}
     >
-      <CharacterArt id={id} className="h-full w-full" />
+      {failed ? (
+        <CharacterArt id={id} className="h-full w-full" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={portrait}
+          alt=""
+          className="h-full w-full object-cover"
+          style={{ objectPosition: "50% 22%" }}
+          onError={() => setFailed(true)}
+        />
+      )}
     </div>
   );
 }
@@ -376,6 +390,7 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                     id={character.id}
                     name={character.name}
                     accent={character.accent}
+                    portrait={character.portrait}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
                 </div>
@@ -616,6 +631,7 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                       id={character.id}
                       name={character.name}
                       accent={character.accent}
+                      portrait={character.portrait}
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
                   </div>
@@ -784,6 +800,7 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                         id={character.id}
                         name={character.name}
                         accent={character.accent}
+                        portrait={character.portrait}
                       />
                     </div>
                     <p className="p-2 text-[12px] font-medium text-ink">{character.name}</p>
@@ -823,9 +840,11 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
             <section className="grid w-full overflow-hidden rounded-3xl border border-line bg-surface shadow-2xl md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
               <div className="relative h-64 md:h-auto md:min-h-[460px]">
                 <CharacterPortrait
+                  key={selectedCharacter.id}
                   id={selectedCharacter.id}
                   name={selectedCharacter.name}
                   accent={selectedCharacter.accent}
+                  portrait={selectedCharacter.portrait}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5">
@@ -839,11 +858,20 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                 <p className="text-[11px] tracking-[0.2em] text-brand">
                   私人场景 · {selectedScene.title}
                 </p>
-                {selectedMemory ? (
-                  <p className="mt-3 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-[12px] leading-5 text-brand">
-                    她记得：第 {selectedMemory.chapter} 章，你选择了
-                    {selectedMemory.choice}。
-                  </p>
+                {selectedScene.callback ? (
+                  <div className="mt-3 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-[12px] leading-5 text-brand">
+                    <p className="text-[10px] tracking-[0.16em] text-ink-muted">
+                      她先提起了上次的事
+                    </p>
+                    <p className="mt-1 whitespace-pre-line">{selectedScene.callback}</p>
+                  </div>
+                ) : selectedMemory ? (
+                  <div className="mt-3 rounded-lg border border-brand/25 bg-brand/5 px-3 py-2 text-[12px] leading-5 text-brand">
+                    <p>她先提起了上次的事：{selectedMemory.memory}</p>
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      第 {selectedMemory.chapter} 章 · 你选择了{selectedMemory.choice}
+                    </p>
+                  </div>
                 ) : null}
                 <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-ink">{selectedScene.intro}</p>
                 <div className="mt-4 grid gap-2">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "@/games/contract";
-import { projectReverseTavern } from "@/games/reverse-tavern/projection";
+import { projectReverseTavern, SCENE_CALLBACKS } from "@/games/reverse-tavern/projection";
+import { CHAPTERS } from "@/games/reverse-tavern/rules/chapters";
 import { resolveReverseChapter } from "@/games/reverse-tavern/rules/actions";
 import {
   createReverseState,
@@ -70,14 +71,14 @@ describe("reverse tavern chapters", () => {
   it("resolves private choices and a tied public vote with the chapter rule", () => {
     const state = createReverseState(players(2), "reverse-day");
     const change = play(state, [
-      action(0, "sumi", "help-sort", "record"),
+      action(0, "sumi", "point-mismatch", "record"),
       action(1, "rin", "ask-partner", "open"),
     ]);
 
     expect(change.chapter).toBe(2);
     expect(change.players[0]?.relationships.sumi).toBe(2);
     expect(change.players[1]?.relationships.rin).toBe(2);
-    expect(change.players[0]?.memories.at(-1)).toContain("最旧的地图");
+    expect(change.players[0]?.memories.at(-1)).toContain("死亡之后的雨");
     expect(change.players[1]?.memories.some((line) => line.includes("你当时主张"))).toBe(true);
     expect(change.shared.publicLog[0]?.result).toContain("字体");
     expect(change.shared.lastWinner).toBe("record");
@@ -86,7 +87,7 @@ describe("reverse tavern chapters", () => {
   it("keeps other players' private choices out of the projection", () => {
     const state = createReverseState(players(2), "reverse-project");
     const change = play(state, [
-      action(0, "sumi", "help-sort", "record"),
+      action(0, "sumi", "point-mismatch", "record"),
       action(1, "rin", "ask-partner", "open"),
     ]);
     const view = projectReverseTavern(change, {
@@ -95,10 +96,79 @@ describe("reverse tavern chapters", () => {
       seat: 0,
     });
     const serialized = JSON.stringify(view);
-    expect(view.you.memories.join("")).toContain("最旧的地图");
+    expect(view.you.memories.join("")).toContain("死亡之后的雨");
     expect(serialized).not.toContain("凛提到");
     expect(serialized).not.toContain("调查员2");
     expect(serialized).not.toContain("你当时主张");
+  });
+
+  it("lets a character bring up the player's earlier choice in a later chapter", () => {
+    const state = createReverseState(players(2), "reverse-callback");
+    const change = play(state, [
+      action(0, "sumi", "point-mismatch", "record"),
+      action(1, "rin", "ask-partner", "open"),
+    ]);
+    const first = projectReverseTavern(change, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(first.chapterContent.privateScenes.sumi.callback).toContain(
+      "相不相信自己死了",
+    );
+    expect(first.chapterContent.privateScenes.rin.callback).toBeUndefined();
+
+    const second = projectReverseTavern(change, {
+      kind: "player",
+      userId: "user-1",
+      seat: 1,
+    });
+    expect(second.chapterContent.privateScenes.rin.callback).toContain(
+      "第三条规矩",
+    );
+    expect(second.chapterContent.privateScenes.sumi.callback).toBeUndefined();
+  });
+
+  it("all scene callbacks point to real earlier choices", () => {
+    for (const callback of SCENE_CALLBACKS) {
+      expect(callback.previousChapter).toBeLessThan(callback.chapter);
+      const source = CHAPTERS[callback.previousChapter as 1 | 2 | 3 | 4 | 5 | 6];
+      const scene = source.privateScenes[callback.character];
+      expect(
+        scene.options.some((option) => option.id === callback.response),
+      ).toBe(true);
+      expect(
+        CHAPTERS[callback.chapter as 1 | 2 | 3 | 4 | 5 | 6].privateScenes[
+          callback.character
+        ],
+      ).toBeTruthy();
+    }
+  });
+
+  it("carries a chapter-three choice into the finale callback", () => {
+    let current = createReverseState(players(2), "reverse-finale-callback");
+    const rounds = [
+      ["sumi", "point-mismatch", "record"],
+      ["sumi", "ask-fear", "wall"],
+      ["ritsu", "cover-for-him", "coordinate"],
+      ["ritsu", "listen-first", "question"],
+      ["ritsu", "find-sister", "copy"],
+    ] as const;
+    for (const [focus, response, vote] of rounds) {
+      current = play(current, [
+        action(0, focus, response, vote),
+        action(1, focus, response, vote),
+      ]);
+    }
+    const view = projectReverseTavern(current, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(view.chapter).toBe(6);
+    expect(view.chapterContent.privateScenes.ritsu.callback).toContain(
+      "关掉了定位",
+    );
   });
 
   it("finishes after six chapters with a volume ending", () => {

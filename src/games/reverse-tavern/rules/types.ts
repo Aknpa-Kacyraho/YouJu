@@ -109,7 +109,7 @@ export interface ReverseView {
       question: string;
       options: Array<{ id: string; label: string; hint: string }>;
     };
-    privateScenes: Record<CharacterId, { title: string; intro: string; options: Array<{ id: string; label: string; hint: string }> }>;
+    privateScenes: Record<CharacterId, { title: string; intro: string; callback?: string; options: Array<{ id: string; label: string; hint: string }> }>;
   };
   characters: Array<{
     id: CharacterId;

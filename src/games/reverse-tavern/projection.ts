@@ -10,10 +10,102 @@ import type { ReverseState, ReverseView } from "./rules/types";
 
 const PERSONAL_ENDINGS: Record<CharacterId, string> = {
   rin: "凛把柜台的备用钥匙推给你：“下次别一个人走。”",
-  sumi: "澄把一张折好的地图塞进你手里，背面写着：下次一起确认坐标。",
-  chikage: "千景把旧地图的一角撕下来给你：“这是你今晚的凭证。”",
+  sumi: "澄把两张身份记录叠在一起，分给你一张副本：“下次见面，用这个确认我。”",
+  chikage: "千景把父亲地图的一角撕下来给你：“这是你今晚的凭证。”",
   ritsu: "律在监察记录上停笔，最后写下：同行者，未登记。",
 };
+
+interface SceneCallback {
+  chapter: number;
+  character: CharacterId;
+  previousChapter: number;
+  response: string;
+  line: string;
+}
+
+export const SCENE_CALLBACKS: SceneCallback[] = [
+  {
+    chapter: 2,
+    character: "rin",
+    previousChapter: 1,
+    response: "ask-partner",
+    line: "「你还记得第三条规矩吧？」凛把抹布搭在吧台上。「今晚不管听见什么，都别替空房开门。」",
+  },
+  {
+    chapter: 2,
+    character: "sumi",
+    previousChapter: 1,
+    response: "point-mismatch",
+    line: "「你昨天问我相不相信自己死了。」澄把地图摊开。「我想了一夜。还是不相信。但我知道记录是真的。」",
+  },
+  {
+    chapter: 3,
+    character: "sumi",
+    previousChapter: 2,
+    response: "ask-fear",
+    line: "「你昨天问我在害怕什么。」澄把袖子拉好。「今天我可以告诉你一半。」",
+  },
+  {
+    chapter: 3,
+    character: "rin",
+    previousChapter: 2,
+    response: "trust-her",
+    line: "「你昨天问墙会不会记住声音。」凛把手电照向站台。「现在你知道了。它记得。」",
+  },
+  {
+    chapter: 4,
+    character: "chikage",
+    previousChapter: 3,
+    response: "ask-father",
+    line: "「你昨天问我父亲的事。」千景把拓印纸按在桌上。「今天可能会见到他留下的东西。」",
+  },
+  {
+    chapter: 4,
+    character: "ritsu",
+    previousChapter: 3,
+    response: "cover-for-him",
+    line: "「上次你替我关掉了定位。」律说。「这次我不问你为什么帮我。」",
+  },
+  {
+    chapter: 5,
+    character: "ritsu",
+    previousChapter: 4,
+    response: "listen-first",
+    line: "「你上次说先听她说完。」律把档案推过来。「这次轮到我们听档案说完。」",
+  },
+  {
+    chapter: 6,
+    character: "rin",
+    previousChapter: 1,
+    response: "ask-partner",
+    line: "「你第一天问我第三条规矩。」凛把钥匙推过来。「今晚可能要破例了。」",
+  },
+  {
+    chapter: 6,
+    character: "ritsu",
+    previousChapter: 3,
+    response: "cover-for-him",
+    line: "「上次你替我关掉了定位。」律把笔放在你面前。「这次，我不替你决定怎么写。」",
+  },
+];
+
+function sceneCallback(
+  chapter: number,
+  character: CharacterId,
+  choices: ReverseState["players"][number]["choices"],
+): string | undefined {
+  return SCENE_CALLBACKS.find(
+    (callback) =>
+      callback.chapter === chapter &&
+      callback.character === character &&
+      choices.some(
+        (choice) =>
+          choice.chapter === callback.previousChapter &&
+          choice.focus === character &&
+          choice.response === callback.response,
+      ),
+  )?.line;
+}
 
 export function projectReverseTavern(
   state: ReverseState,
@@ -90,18 +182,23 @@ export function projectReverseTavern(
         })),
       },
       privateScenes: Object.fromEntries(
-        CHARACTER_IDS.map((id) => [
-          id,
-          {
-            title: chapter.privateScenes[id].title,
-            intro: chapter.privateScenes[id].intro,
-            options: chapter.privateScenes[id].options.map((option) => ({
-              id: option.id,
-              label: option.label,
-              hint: option.hint,
-            })),
-          },
-        ]),
+        CHARACTER_IDS.map((id) => {
+          const scene = chapter.privateScenes[id];
+          const callback = sceneCallback(chapter.chapter, id, you.choices);
+          return [
+            id,
+            {
+              title: scene.title,
+              intro: scene.intro,
+              ...(callback ? { callback } : {}),
+              options: scene.options.map((option) => ({
+                id: option.id,
+                label: option.label,
+                hint: option.hint,
+              })),
+            },
+          ];
+        }),
       ) as ReverseView["chapterContent"]["privateScenes"],
     },
     characters: CHARACTER_IDS.map((id) => ({

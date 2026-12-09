@@ -144,7 +144,10 @@ async function view(headers: Headers, gameId: string) {
         view: {
           chapter: number;
           phase: string;
-          chapterContent: { title: string };
+          chapterContent: {
+            title: string;
+            privateScenes: Record<string, { callback?: string }>;
+          };
           you: { memories: string[]; clues: string[] };
           outcome: { title: string; personal: string[] } | null;
         };
@@ -213,6 +216,11 @@ describe("reverse tavern", () => {
     expect(chapter2.game.view.you.clues.length).toBeGreaterThan(0);
     expect(chapter2.game.view.outcome).toBeNull();
     expect(JSON.stringify(chapter2.game.view.you)).not.toContain("凛提到");
+
+    const chapter2ForP2 = await view(p2.headers, gameId);
+    expect(
+      chapter2ForP2.game.view.chapterContent.privateScenes.rin?.callback,
+    ).toContain("第三条规矩");
 
     await act(p1.headers, gameId, "sumi", "ask-fear", "wall");
     await act(p2.headers, gameId, "chikage", "ask-signature", "archive");
