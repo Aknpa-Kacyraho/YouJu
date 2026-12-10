@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="雨中的空座">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#1d2b2f"/>
+      <stop offset="100%" stop-color="#060b0d"/>
+    </radialGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6a5236"/>
+      <stop offset="100%" stop-color="#2c2115"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="220" r="150" fill="#6f9a9a" opacity=".1" filter="url(#glow)"/>
+  <path d="M120 380h272" stroke="#24363a" stroke-width="6" opacity=".7"/>
+  <g transform="translate(0 -8)">
+    <path d="M168 250h176v26H168Z" fill="url(#wood)" stroke="#160f08" stroke-width="4"/>
+    <path d="M168 276h176v16H168Z" fill="#3a2a1b" stroke="#160f08" stroke-width="3"/>
+    <path d="M180 292v72M332 292v72" stroke="#4a3522" stroke-width="10" stroke-linecap="round"/>
+    <path d="M168 150h176v22H168Z" fill="url(#wood)" stroke="#160f08" stroke-width="4"/>
+    <path d="M180 172v78M332 172v78" stroke="#4a3522" stroke-width="8"/>
+    <path d="M190 172v78M322 172v78" stroke="#4a3522" stroke-width="6"/>
+  </g>
+  <g stroke="#9fc6c2" stroke-width="2" opacity=".5">
+    <path d="M150 120l-12 34"/><path d="M196 104l-14 40"/><path d="M246 96l-12 36"/>
+    <path d="M300 104l-14 40"/><path d="M352 118l-12 34"/><path d="M398 136l-10 30"/>
+    <path d="M170 190l-8 24"/><path d="M340 196l-8 24"/><path d="M270 186l-8 24"/>
+  </g>
+  <g fill="#b9d4d1" opacity=".35">
+    <circle cx="210" cy="330" r="1.6"/>
+    <circle cx="304" cy="342" r="1.8"/>
+    <circle cx="256" cy="360" r="1.4"/>
+  </g>
+  <path d="M150 400c70 16 142 16 212 0" fill="none" stroke="#3b5256" stroke-width="2" opacity=".5"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="单向镜">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#242c31"/>
+      <stop offset="100%" stop-color="#070a0c"/>
+    </radialGradient>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d9bd85"/>
+      <stop offset="50%" stop-color="#8b6a3c"/>
+      <stop offset="100%" stop-color="#e2c78f"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="42%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#3d5560"/>
+      <stop offset="55%" stop-color="#1c2b33"/>
+      <stop offset="100%" stop-color="#0b1216"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="442" rx="118" ry="16" fill="#000" opacity=".45"/>
+  <circle cx="256" cy="250" r="128" fill="#9fc6c2" opacity=".08" filter="url(#glow)"/>
+  <ellipse cx="256" cy="248" rx="132" ry="156" fill="none" stroke="url(#frame)" stroke-width="18"/>
+  <ellipse cx="256" cy="248" rx="118" ry="142" fill="url(#glass)" stroke="#0a1216" stroke-width="4"/>
+  <path d="M170 300c40-34 92-48 172-40v70c-70 10-128 4-172-12Z" fill="#0a1216" opacity=".55"/>
+  <g opacity=".25" fill="none" stroke="#cbbfa8" stroke-width="2">
+    <path d="M196 234h44v40h-44zM272 212h52v52h-52z"/>
+    <path d="M196 274h44M272 264h52"/>
+  </g>
+  <path d="M176 166c22-20 52-32 84-34" fill="none" stroke="#dff2ef" stroke-width="6" stroke-linecap="round" opacity=".5"/>
+  <path d="M334 350c-18 14-40 20-62 20" fill="none" stroke="#dff2ef" stroke-width="3" stroke-linecap="round" opacity=".28"/>
+  <g fill="#cfc8b8" opacity=".45">
+    <circle cx="150" cy="160" r="2"/>
+    <circle cx="372" cy="196" r="2.2"/>
+    <circle cx="392" cy="340" r="1.8"/>
+    <circle cx="138" cy="352" r="1.6"/>
+  </g>
+</svg>

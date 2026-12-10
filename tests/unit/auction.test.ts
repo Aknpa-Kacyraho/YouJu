@@ -42,6 +42,16 @@ function play(state: AuctionState, bids: Array<{ seat: number; action: GameActio
 }
 
 describe("auction catalog", () => {
+  it("keeps at least twenty lots across all four categories", () => {
+    expect(AUCTION_ITEMS.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(AUCTION_ITEMS.map((item) => item.category))).toEqual(
+      new Set(["器物", "画作", "珠宝", "手稿"]),
+    );
+    expect(new Set(AUCTION_ITEMS.map((item) => item.id)).size).toBe(
+      AUCTION_ITEMS.length,
+    );
+  });
+
   it("uses five distinct weird lots per game", () => {
     const ids = [1, 2, 3, 4, 5].map(
       (round) => generateLot("catalog-seed", round, [0, 1]).itemId,

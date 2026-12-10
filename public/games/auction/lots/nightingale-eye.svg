@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="夜莺之眼">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#262a31"/>
+      <stop offset="100%" stop-color="#07080b"/>
+    </radialGradient>
+    <radialGradient id="opal" cx="42%" cy="36%" r="68%">
+      <stop offset="0%" stop-color="#5b6f86"/>
+      <stop offset="30%" stop-color="#2e3d52"/>
+      <stop offset="62%" stop-color="#17202e"/>
+      <stop offset="100%" stop-color="#0a0e15"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6e2ae"/>
+      <stop offset="55%" stop-color="#b98a4a"/>
+      <stop offset="100%" stop-color="#5e3f1d"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="150" fill="#7a9ac2" opacity=".1" filter="url(#glow)"/>
+  <ellipse cx="256" cy="250" rx="132" ry="150" fill="url(#opal)" stroke="url(#gold)" stroke-width="12"/>
+  <path d="M186 240c36-46 104-46 140 0-36 46-104 46-140 0Z" fill="#0a1018" stroke="#8fa6c2" stroke-width="3" opacity=".9"/>
+  <ellipse cx="256" cy="240" rx="26" ry="18" fill="#9fb8d4" opacity=".65"/>
+  <circle cx="256" cy="240" r="10" fill="#e8f0fb"/>
+  <circle cx="256" cy="240" r="4" fill="#101820"/>
+  <path d="M210 300c30 12 62 12 92 0" fill="none" stroke="#dff2ef" stroke-width="2" opacity=".28"/>
+  <path d="M196 168c24-16 52-22 78-20" fill="none" stroke="#dff2ef" stroke-width="4" stroke-linecap="round" opacity=".4"/>
+  <g fill="#a9c5bd" opacity=".5">
+    <circle cx="140" cy="180" r="1.8"/>
+    <circle cx="372" cy="190" r="2"/>
+    <circle cx="388" cy="320" r="1.5"/>
+    <circle cx="130" cy="330" r="1.5"/>
+  </g>
+</svg>

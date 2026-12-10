@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="无名剧本">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#2b2824"/>
+      <stop offset="100%" stop-color="#080807"/>
+    </radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e9dec4"/>
+      <stop offset="60%" stop-color="#c9b893"/>
+      <stop offset="100%" stop-color="#8f7b58"/>
+    </linearGradient>
+    <linearGradient id="cover" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a2a1b"/>
+      <stop offset="100%" stop-color="#1b1209"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="248" r="150" fill="#d7a45a" opacity=".08" filter="url(#glow)"/>
+  <g transform="rotate(6 256 256)">
+    <path d="M156 92h200v336H156Z" fill="url(#cover)" stroke="#0e0905" stroke-width="4"/>
+    <path d="M150 86h200v336H150Z" fill="url(#paper)" stroke="#7a6748" stroke-width="3"/>
+    <path d="M176 128h78" stroke="#6f5a3d" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+    <path d="M176 160h124M176 184h96M176 208h118M176 232h72" stroke="#6f5a3d" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    <path d="M176 280h124M176 304h88M176 328h112" stroke="#6f5a3d" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+    <path d="M300 86l50 50v-50Z" fill="#0a0806" opacity=".8"/>
+    <path d="M150 86l200 336" stroke="#8f7b58" stroke-width="1" opacity=".3"/>
+    <path d="M176 372h34M226 372h34" stroke="#8f7b58" stroke-width="3" stroke-linecap="round" opacity=".4"/>
+  </g>
+  <g opacity=".35" stroke="#d7a45a" stroke-width="1.5">
+    <path d="M110 140c-18 20-26 46-24 72" fill="none"/>
+    <path d="M402 320c14 18 20 40 18 62" fill="none"/>
+  </g>
+  <g fill="#cfc8b8" opacity=".4">
+    <circle cx="120" cy="300" r="1.6"/>
+    <circle cx="396" cy="150" r="1.8"/>
+  </g>
+</svg>

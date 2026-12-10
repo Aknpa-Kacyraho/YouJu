@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="倒挂的港口">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#233238"/>
+      <stop offset="100%" stop-color="#070d10"/>
+    </radialGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4a7c86"/>
+      <stop offset="100%" stop-color="#162b32"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3a2a1b"/>
+      <stop offset="50%" stop-color="#7a5a36"/>
+      <stop offset="100%" stop-color="#2c2115"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M96 150c60-18 120-18 180 0 50 15 96 15 140 0v-90H96Z" fill="url(#sea)" opacity=".9"/>
+  <path d="M120 150c50 12 100 12 150 0M280 150c50 12 100 12 120 0" fill="none" stroke="#9fc6c2" stroke-width="2" opacity=".4"/>
+  <circle cx="256" cy="250" r="160" fill="#6f9a9a" opacity=".07" filter="url(#glow)"/>
+  <g transform="translate(0 8)">
+    <path d="M206 244h100l-14 34h-72Z" fill="url(#hull)" stroke="#140d07" stroke-width="4"/>
+    <path d="M256 244V180" stroke="#5e4630" stroke-width="5"/>
+    <path d="M256 184c24 6 34 18 34 34h-34Z" fill="#d8c9a6" opacity=".85"/>
+    <path d="M256 188c-20 5-28 15-28 28h28Z" fill="#b7a37c" opacity=".7"/>
+  </g>
+  <g opacity=".7">
+    <path d="M150 300h44v28h-44Z" fill="#2c2115" stroke="#140d07" stroke-width="3"/>
+    <path d="M150 272h44v28h-44Z" fill="#3a2a1b" stroke="#140d07" stroke-width="3"/>
+    <path d="M172 272v-26" stroke="#8a6a3c" stroke-width="4"/>
+    <path d="M172 246l18 8-18 8Z" fill="#e0b878"/>
+  </g>
+  <g opacity=".35" stroke="#9fc6c2" stroke-width="1.5">
+    <path d="M320 268c40 12 70 40 80 76" fill="none"/>
+    <path d="M334 254c46 14 80 46 92 88" fill="none"/>
+  </g>
+  <path d="M112 420c82 18 206 18 288 0" fill="none" stroke="#24363a" stroke-width="2" opacity=".5"/>
+  <g fill="#e0b878" opacity=".4">
+    <circle cx="136" cy="220" r="1.6"/>
+    <circle cx="386" cy="236" r="1.8"/>
+    <circle cx="360" cy="330" r="1.4"/>
+  </g>
+</svg>

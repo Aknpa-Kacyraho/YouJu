@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="泪滴胸针">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#232b31"/>
+      <stop offset="100%" stop-color="#070a0c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6e2ae"/>
+      <stop offset="50%" stop-color="#c29350"/>
+      <stop offset="100%" stop-color="#6f4a22"/>
+    </linearGradient>
+    <radialGradient id="gem" cx="42%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#bfe6e4"/>
+      <stop offset="45%" stop-color="#4f8f92"/>
+      <stop offset="100%" stop-color="#123238"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="150" fill="#5f9a98" opacity=".1" filter="url(#glow)"/>
+  <path d="M256 104c52 58 86 106 86 150 0 48-38 86-86 86s-86-38-86-86c0-44 34-92 86-150Z" fill="url(#gem)" stroke="url(#gold)" stroke-width="10"/>
+  <path d="M256 150c-28 34-46 62-46 92 0 26 20 44 46 44" fill="none" stroke="#dff2ef" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <path d="M256 196c-14 20-22 36-22 52 0 14 10 24 22 24 12 0 22-10 22-24 0-16-8-32-22-52Z" fill="#e8fbf8" opacity=".8"/>
+  <circle cx="256" cy="246" r="12" fill="#ffffff" opacity=".55"/>
+  <path d="M256 340c0 20 10 34 24 40" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="284" cy="384" r="10" fill="none" stroke="url(#gold)" stroke-width="4"/>
+  <g fill="#e0b878" opacity=".5">
+    <circle cx="150" cy="180" r="2"/>
+    <circle cx="372" cy="210" r="2.2"/>
+    <circle cx="388" cy="330" r="1.6"/>
+    <circle cx="132" cy="340" r="1.6"/>
+  </g>
+</svg>
