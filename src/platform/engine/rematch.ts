@@ -5,6 +5,7 @@ import { normalizeRoomCode } from "@/platform/rooms/codes";
 import { ROOM_STATUS } from "@/platform/rooms/constants";
 import { roomHub } from "@/platform/realtime/room-hub";
 import type { AnyGameDefinition } from "@/games/contract";
+import { assertGameStartable } from "./archived";
 import { parseGameConfig, requireGameDefinition } from "./definitions";
 import {
   createRoomGameInTransaction,
@@ -69,6 +70,7 @@ function resolveDefinition(gameType: string): AnyGameDefinition {
   if (!definition.meta.modes.includes("quick")) {
     throw new AppError("CONFLICT", 409, "该游戏不支持快速房间对局");
   }
+  assertGameStartable(definition);
   return definition;
 }
 

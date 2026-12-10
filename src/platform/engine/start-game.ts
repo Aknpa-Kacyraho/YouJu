@@ -4,6 +4,7 @@ import { prisma } from "@/platform/db/client";
 import { normalizeRoomCode } from "@/platform/rooms/codes";
 import { ROOM_STATUS, type RoomStatusValue } from "@/platform/rooms/constants";
 import { roomHub } from "@/platform/realtime/room-hub";
+import { assertGameStartable } from "./archived";
 import { parseGameConfig, requireGameDefinition } from "./definitions";
 import {
   createRoomGameInTransaction,
@@ -76,6 +77,7 @@ export async function startRoomGame(input: {
   const now = input.now ?? Date.now();
   const definition = requireGameDefinition(input.gameType);
   const meta = definition.meta;
+  assertGameStartable(definition);
 
   if (!meta.modes.includes("quick")) {
     throw new AppError("VALIDATION_FAILED", 400, "该游戏不支持快速房间开局");

@@ -15,6 +15,7 @@ export type AppErrorCode =
   | "ROOM_IN_GAME"
   | "ROOM_FINISHED"
   | "GAME_FINISHED"
+  | "GAME_ARCHIVED"
   | "INVALID_ACTION"
   | "DAY_NOT_STARTED"
   | "DAY_NOT_CURRENT"
