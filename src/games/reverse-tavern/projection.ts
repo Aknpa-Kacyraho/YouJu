@@ -208,6 +208,7 @@ export function projectReverseTavern(
       role: CHARACTER_META[id].role,
       short: CHARACTER_META[id].short,
       portrait: CHARACTER_META[id].portrait,
+      fullBody: CHARACTER_META[id].fullBody,
       accent: CHARACTER_META[id].accent,
       quote: CHARACTER_META[id].quote,
       relationship: you.relationships[id],

@@ -120,6 +120,7 @@ export interface ReverseView {
     role: string;
     short: string;
     portrait: string;
+    fullBody: string;
     accent: string;
     quote: string;
     relationship: number;

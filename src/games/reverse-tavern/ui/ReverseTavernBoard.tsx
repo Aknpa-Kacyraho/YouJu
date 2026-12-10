@@ -77,13 +77,17 @@ function CharacterPortrait({
   name,
   accent,
   portrait,
+  fullBody,
 }: {
   id: CharacterId;
   name: string;
   accent: string;
   portrait: string;
+  fullBody?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [useFull, setUseFull] = useState(true);
+  const src = useFull && fullBody ? fullBody : portrait;
   return (
     <div
       className="relative h-full w-full overflow-hidden"
@@ -97,11 +101,17 @@ function CharacterPortrait({
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={portrait}
+          src={src}
           alt=""
           className="h-full w-full object-cover"
           style={{ objectPosition: "50% 22%" }}
-          onError={() => setFailed(true)}
+          onError={() => {
+            if (useFull && fullBody) {
+              setUseFull(false);
+            } else {
+              setFailed(true);
+            }
+          }}
         />
       )}
     </div>
@@ -861,6 +871,7 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
                   name={selectedCharacter.name}
                   accent={selectedCharacter.accent}
                   portrait={selectedCharacter.portrait}
+                  fullBody={selectedCharacter.fullBody}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-surface via-surface/20 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-5">
