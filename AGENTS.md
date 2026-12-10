@@ -9,7 +9,7 @@
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏：`artillery`《炮术》2–4p、`auction`《落槌》2–6p、`reverse-tavern`《逆页酒馆》2–4p 6 章 daily 剧情。`demo-quick`《暗牌竞速》、`connect-four`《四子棋》、`reversi`《黑白棋》、`ataxx`《翻色棋》、`sync`《同步》、`coop-station`《共谋》、`cat-mouse`《猫鼠》、`hinoti-tavern`《日之地酒馆》已归档，保留代码但不再从 `/api/games` 暴露。长期游戏只有 internal `persistent-fixture`；生产创建页“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。当前主推《落槌》《逆页酒馆》，炮术观察；处于维护期：新游戏/新玩法先提案、外部评审并经用户确认，不擅自扩张。
 - 总排行榜从已结束且带 `ranked` 标签的快速游戏实时聚合，只统计注册玩家；游客、机器人、练习局、取消局不计入。不要为了排行榜改各游戏的结束路径。
-- `reverse-tavern` 是原创 IP，不得重新引入已出版原作的角色、地名、剧情或专有设定。它使用 `lifecycle: "daily"`：不参与快速局 60 分钟无行动/单玩家离线清理，玩家不能认输；全员离线 5 分钟后自动结束并关闭房间。管理员仍可通过 `/admin/games/<id>` 或 `POST /api/admin/games/[gameId]/end` 强制结束，写审计并保留历史。
+- `reverse-tavern` 是原创 IP，不得重新引入已出版原作的角色、地名、剧情或专有设定。**剧情与文风是产品质量核心**，六章必须按 `docs/design/reverse-tavern-writing-bible.md` 统一：日轻叙事技法、主角有人格、角色声音分开、选择有代价、禁止机械天降/设定说明会/纯中文网文腔；第三章至第六章必须整体重写，不能只补开头结尾。它使用 `lifecycle: "daily"`：不参与快速局 60 分钟无行动/单玩家离线清理，玩家不能认输；全员离线 5 分钟后自动结束并关闭房间。管理员仍可通过 `/admin/games/<id>` 或 `POST /api/admin/games/[gameId]/end` 强制结束，写审计并保留历史。
 - Studio M2 媒体库仍为 Pending Production Acceptance：生产管理员真实上传、反向代理链路、真实媒体恢复未验证。不开发 M2.1、不重构媒体存储；三项验收完成前不得标 `DONE / Production Accepted`。
 - 备份与联系方式范围已定：不做异地/离线副本和专用联系邮箱；`D:\YouJu-Backups` 只是同机 VPS 外副本，不要重新列为待办。
 
