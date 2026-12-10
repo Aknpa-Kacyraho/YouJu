@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="无面瓷偶">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#2a3138"/>
+      <stop offset="100%" stop-color="#070b0e"/>
+    </radialGradient>
+    <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f0e6"/>
+      <stop offset="52%" stop-color="#d3ccbe"/>
+      <stop offset="100%" stop-color="#8a8378"/>
+    </linearGradient>
+    <linearGradient id="porcelainShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#efe9dc"/>
+      <stop offset="100%" stop-color="#a9a295"/>
+    </linearGradient>
+    <linearGradient id="dress" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#44565e"/>
+      <stop offset="60%" stop-color="#22323a"/>
+      <stop offset="100%" stop-color="#121e24"/>
+    </linearGradient>
+    <linearGradient id="dressTrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7d6a4a"/>
+      <stop offset="50%" stop-color="#c2a877"/>
+      <stop offset="100%" stop-color="#6d5a3c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ddd6c6" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#ddd6c6" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="452" rx="132" ry="18" fill="#000" opacity=".5"/>
+  <circle cx="256" cy="250" r="150" fill="url(#glow)" filter="url(#soft)"/>
+
+  <!-- 底座 -->
+  <path d="M196 430c0-12 27-20 60-20s60 8 60 20-27 18-60 18-60-6-60-18Z" fill="#1b262c" stroke="#0a1114" stroke-width="3"/>
+  <path d="M210 412c14-8 78-8 92 0l-6 10c-20-6-60-6-80 0Z" fill="#32434a"/>
+
+  <!-- 裙摆 -->
+  <path d="M214 392c4-46 14-78 42-96 28 18 38 50 42 96l-16 16c-16 8-36 8-52 0Z" fill="url(#dress)" stroke="#0a1114" stroke-width="4"/>
+  <path d="M214 392c26 10 58 10 84 0l10 24c-32 14-72 14-104 0Z" fill="#2b3d44" stroke="#0a1114" stroke-width="3"/>
+  <path d="M212 400c30 11 58 11 88 0" fill="none" stroke="url(#dressTrim)" stroke-width="3" opacity=".8"/>
+
+  <!-- 躯干与围裙 -->
+  <path d="M234 296c8-8 36-8 44 0l8 62c-18 8-42 8-60 0Z" fill="#33474f" stroke="#0a1114" stroke-width="3"/>
+  <path d="M240 310h32l6 48c-14 5-30 5-44 0Z" fill="#d9d2c3" opacity=".9"/>
+  <path d="M240 310h32" stroke="#a79f90" stroke-width="2"/>
+  <circle cx="238" cy="306" r="3" fill="#c2a877"/>
+  <circle cx="274" cy="306" r="3" fill="#c2a877"/>
+
+  <!-- 手臂 -->
+  <path d="M232 308c-22 8-34 30-34 58 0 8 4 14 12 14 8 0 10-6 10-14 0-20 6-34 18-40Z" fill="url(#porcelainShade)" stroke="#6f695e" stroke-width="3"/>
+  <path d="M280 308c22 8 34 30 34 58 0 8-4 14-12 14-8 0-10-6-10-14 0-20-6-34-18-40Z" fill="url(#porcelainShade)" stroke="#6f695e" stroke-width="3"/>
+
+  <!-- 脖子与头 -->
+  <path d="M244 258h24v30c-8 5-16 5-24 0Z" fill="#bdb6a8" stroke="#6f695e" stroke-width="3"/>
+  <ellipse cx="256" cy="212" rx="58" ry="62" fill="url(#porcelain)" stroke="#6f695e" stroke-width="4"/>
+  <!-- 发髻与发线 -->
+  <path d="M256 150c-30 0-52 18-56 42 10-10 24-16 40-16 18 0 32 6 42 16 10 10 14 22 14 36 4-56-16-78-40-78Z" fill="#3a332d"/>
+  <path d="M200 196c-6 12-8 24-8 34 6 2 12 0 16-6 4-8 1-19-8-28Z" fill="#3a332d"/>
+  <path d="M312 196c6 12 8 24 8 34-6 2-12 0-16-6-4-8-1-19 8-28Z" fill="#3a332d"/>
+  <!-- 无面：只在瓷面留下窑烧的弧线与裂纹 -->
+  <path d="M222 214c18 6 36 6 52 0" fill="none" stroke="#9b9487" stroke-width="2" opacity=".45"/>
+  <path d="M230 250c16-4 32-4 46 2" fill="none" stroke="#9b9487" stroke-width="1.5" opacity=".3"/>
+  <path d="M262 168c4 24 1 44-8 60" fill="none" stroke="#8a8378" stroke-width="1.5" opacity=".55"/>
+  <path d="M240 186c-4 10-3 20 2 28" fill="none" stroke="#8a8378" stroke-width="1.2" opacity=".4"/>
+
+  <!-- 旧车票从裙褶里露出 -->
+  <path d="M294 374l26-10 8 20-26 10Z" fill="#cbb48b" stroke="#7a6748" stroke-width="2"/>
+  <path d="M300 378l16-6M302 383l14-5" stroke="#8a7554" stroke-width="1.5"/>
+
+  <!-- 光与尘 -->
+  <g fill="#cfc8b8" opacity=".5">
+    <circle cx="150" cy="150" r="2"/>
+    <circle cx="360" cy="180" r="2.4"/>
+    <circle cx="384" cy="300" r="1.8"/>
+    <circle cx="128" cy="320" r="1.6"/>
+  </g>
+</svg>

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="瓶中雷雨">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1e3038"/>
+      <stop offset="100%" stop-color="#050d11"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9fded8" stop-opacity=".5"/>
+      <stop offset="35%" stop-color="#3f7f83" stop-opacity=".18"/>
+      <stop offset="70%" stop-color="#2a5b62" stop-opacity=".28"/>
+      <stop offset="100%" stop-color="#c8f2ec" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="glassEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cdf4ef"/>
+      <stop offset="100%" stop-color="#4f8f92"/>
+    </linearGradient>
+    <radialGradient id="cloud" cx="42%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#c2d0d1"/>
+      <stop offset="60%" stop-color="#7d9398"/>
+      <stop offset="100%" stop-color="#3c5157"/>
+    </radialGradient>
+    <linearGradient id="cork" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6d4f2c"/>
+      <stop offset="45%" stop-color="#b98a52"/>
+      <stop offset="100%" stop-color="#5b3f21"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="448" rx="142" ry="20" fill="#000" opacity=".45"/>
+
+  <!-- 瓶身玻璃 -->
+  <path d="M204 158c0-18 14-32 32-32h40c18 0 32 14 32 32v26c0 12 8 22 17 32 20 22 33 52 33 84 0 63-52 114-116 114S126 363 126 300c0-32 13-62 33-84 9-10 17-20 17-32v-26Z"
+        fill="url(#glass)" stroke="url(#glassEdge)" stroke-width="3" opacity=".95"/>
+  <path d="M150 318c34 18 78 26 122 22" fill="none" stroke="#d6f7f2" stroke-width="2" opacity=".25"/>
+
+  <!-- 瓶口与软木塞 -->
+  <rect x="216" y="96" width="80" height="46" rx="8" fill="url(#cork)" stroke="#3f2b15" stroke-width="3"/>
+  <path d="M222 108h68M222 120h68M222 132h68" stroke="#d9b477" stroke-width="2" opacity=".55"/>
+  <rect x="204" y="134" width="104" height="18" rx="9" fill="#2f6b6e" stroke="url(#glassEdge)" stroke-width="3"/>
+  <path d="M206 138c30 6 70 6 100 0" fill="none" stroke="#d6f7f2" stroke-width="2" opacity=".5"/>
+
+  <!-- 瓶内雷雨 -->
+  <g filter="url(#glow)" opacity=".55">
+    <ellipse cx="252" cy="252" rx="58" ry="34" fill="#9db5b6"/>
+    <ellipse cx="206" cy="268" rx="38" ry="24" fill="#7e979a"/>
+    <ellipse cx="300" cy="270" rx="42" ry="26" fill="#7e979a"/>
+  </g>
+  <g>
+    <ellipse cx="246" cy="240" rx="46" ry="24" fill="url(#cloud)"/>
+    <ellipse cx="292" cy="252" rx="36" ry="19" fill="url(#cloud)"/>
+    <ellipse cx="204" cy="258" rx="30" ry="16" fill="url(#cloud)"/>
+    <ellipse cx="256" cy="268" rx="52" ry="18" fill="url(#cloud)" opacity=".85"/>
+  </g>
+  <path d="M262 266 236 318h30l-20 52 62-70h-34l22-34Z" fill="#ffe3a0" stroke="#ffd27a" stroke-width="2"/>
+  <g stroke="#bfe7e4" stroke-width="2" opacity=".7">
+    <path d="M206 330l-14 26"/><path d="M286 344l-10 24"/><path d="M318 316l-12 24"/><path d="M234 372l-9 18"/><path d="M256 392l-7 14"/>
+  </g>
+
+  <!-- 玻璃高光 -->
+  <path d="M172 172c-12 8-21 20-25 34" fill="none" stroke="#e4fbf7" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+  <path d="M144 300c-2 26 6 52 22 70" fill="none" stroke="#e4fbf7" stroke-width="3" stroke-linecap="round" opacity=".35"/>
+
+  <!-- 标签 -->
+  <g transform="rotate(-4 256 396)">
+    <rect x="196" y="376" width="120" height="40" rx="5" fill="#d8c79e" opacity=".9" stroke="#8a7554" stroke-width="2"/>
+    <text x="256" y="402" text-anchor="middle" font-family="Georgia, serif" font-size="15" fill="#5d4a33" letter-spacing="3">No. 07</text>
+  </g>
+</svg>

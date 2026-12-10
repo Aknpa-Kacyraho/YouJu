@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { AuctionView } from "../rules/types";
 import { FOCUS_RING } from "@/components/focus-ring";
@@ -185,7 +186,9 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           <Link href="/rooms" className="text-sm text-ink-muted hover:text-brand">
             ← 返回房间
           </Link>
-          <p className="mt-3 text-xs tracking-[0.25em] text-brand">AUCTION</p>
+          <p className="mt-3 text-xs tracking-[0.25em] text-brand">
+            AUCTION · 异闻收藏
+          </p>
           <h1 className="mt-2 font-display text-3xl font-semibold text-ink">落槌</h1>
           <p className="mt-2 text-[15px] text-ink-muted">
             第 {view.round}/{view.totalRounds} 轮 ·{" "}
@@ -227,12 +230,43 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
       ) : null}
 
       <section className="grid gap-4 sm:grid-cols-2">
-        <article className="rounded-2xl border border-line bg-surface p-4">
+        <article className="overflow-hidden rounded-2xl border border-line bg-surface p-4">
           <h2 className="text-xl font-medium text-ink">本轮拍品</h2>
           {view.lot ? (
             <>
-              <p className="mt-2 text-[15px] text-ink">
-                {view.lot.category} · 估值区间 {view.lot.low}–{view.lot.high}
+              <div className="relative mt-3 overflow-hidden rounded-xl border border-line/70 bg-canvas">
+                {view.lot.image ? (
+                  <Image
+                    src={view.lot.image}
+                    alt={view.lot.name}
+                    width={512}
+                    height={512}
+                    className="aspect-square w-full object-cover"
+                    priority
+                  />
+                ) : (
+                  <div className="flex aspect-square w-full items-center justify-center bg-surface-raised text-4xl text-ink-muted">
+                    ?
+                  </div>
+                )}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface via-transparent to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <p className="text-[11px] tracking-[0.18em] text-brand">
+                    第 {view.round} 件 · {view.lot.category}
+                  </p>
+                  <h3 className="mt-1 font-display text-2xl font-semibold text-ink">
+                    {view.lot.name}
+                  </h3>
+                </div>
+              </div>
+              <p className="mt-3 text-[14px] leading-6 text-ink-muted">
+                {view.lot.description}
+              </p>
+              <p className="mt-2 border-l-2 border-brand/40 pl-3 text-[13px] italic leading-6 text-ink-muted">
+                「{view.lot.quote}」
+              </p>
+              <p className="mt-3 text-[15px] text-ink">
+                估值区间 {view.lot.low}–{view.lot.high}
               </p>
               <p className="mt-1 text-[13px] text-brand">
                 你的情报：{view.lot.info}
@@ -241,14 +275,13 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           ) : (
             <p className="mt-2 text-[15px] text-ink-muted">没有拍品</p>
           )}
-
         </article>
 
         <article className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="text-xl font-medium text-ink">你的状态</h2>
           <p className="mt-2 text-[15px] text-ink">现金 {view.you.cash}</p>
           <p className="mt-1 text-[14px] text-ink-muted">
-            藏品：{view.you.items.length ? view.you.items.map((item) => `${item.category}(${item.value})`).join("、") : "无"}
+            藏品：{view.you.items.length ? view.you.items.map((item) => `${item.name}(${item.value})`).join("、") : "无"}
           </p>
           <p className="mt-1 text-[14px] text-brand">
             合约：{view.you.contract.text}（+{view.you.contract.reward}）
@@ -258,11 +291,24 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
 
       {lastResult ? (
         <section className="rounded-2xl border border-line bg-surface p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-xl font-medium text-ink">上一轮竞价复盘</h2>
-            <span className="text-[12px] text-ink-muted">
-              第 {lastResult.round} 轮 · {lastResult.category}
-            </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {lastResult.image ? (
+              <Image
+                src={lastResult.image}
+                alt={lastResult.name}
+                width={64}
+                height={64}
+                className="h-16 w-16 rounded-xl border border-line object-cover"
+              />
+            ) : null}
+            <div className="min-w-0">
+              <h2 className="text-xl font-medium text-ink">
+                上一轮竞价复盘 · {lastResult.name}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-ink-muted">
+                第 {lastResult.round} 轮 · {lastResult.category}
+              </p>
+            </div>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded-xl bg-surface-raised px-3 py-2">
@@ -326,15 +372,46 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                 {game.outcome.reason}
               </p>
             ) : (
-              <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
-                {view.outcome?.ranking.map((entry) => (
-                  <p key={entry.seat}>
-                    座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
-                    藏品 {entry.itemsValue}
-                    {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
-                  </p>
-                ))}
-              </div>
+              <>
+                <div className="mt-2 space-y-1 text-[14px] text-ink-muted">
+                  {view.outcome?.ranking.map((entry) => (
+                    <p key={entry.seat}>
+                      座位 {entry.seat + 1}：净资产 {entry.netWorth}（现金 {entry.cash} +
+                      藏品 {entry.itemsValue}
+                      {entry.contractDone ? ` + 合约 ${entry.contractReward}` : ""}）
+                    </p>
+                  ))}
+                </div>
+                {view.you.items.length ? (
+                  <div className="mt-4">
+                    <h3 className="text-[14px] font-medium text-ink">你的收藏</h3>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {view.you.items.map((item, index) => (
+                        <div
+                          key={`${item.itemId}-${index}`}
+                          className="overflow-hidden rounded-xl border border-line bg-canvas"
+                        >
+                          {item.image ? (
+                            <Image
+                              src={item.image}
+                              alt={item.name}
+                              width={160}
+                              height={160}
+                              className="aspect-square w-full object-cover"
+                            />
+                          ) : null}
+                          <div className="p-2">
+                            <p className="text-[13px] text-ink">{item.name}</p>
+                            <p className="text-[12px] text-ink-muted">
+                              价值 {item.value}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </>
             )}
           </section>
           <GameFunFeedback

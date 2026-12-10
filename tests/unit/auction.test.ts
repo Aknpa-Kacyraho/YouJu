@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { GameAction } from "@/games/contract";
+import { AUCTION_ITEMS } from "@/games/auction/catalog";
+import { auction } from "@/games/auction/definition";
 import { projectAuction } from "@/games/auction/projection";
 import { resolveAuctionRound } from "@/games/auction/rules/actions";
-import { createAuctionState } from "@/games/auction/rules/state";
+import {
+  createAuctionState,
+  generateLot,
+  migrateAuctionState,
+} from "@/games/auction/rules/state";
+import { parseGameState } from "@/platform/engine/definitions";
 import type { AuctionState } from "@/games/auction/rules/types";
 
 function players(count: number) {
@@ -33,6 +40,60 @@ function play(state: AuctionState, bids: Array<{ seat: number; action: GameActio
   if (!result.ok) throw new Error(result.error.code);
   return result.value;
 }
+
+describe("auction catalog", () => {
+  it("uses five distinct weird lots per game", () => {
+    const ids = [1, 2, 3, 4, 5].map(
+      (round) => generateLot("catalog-seed", round, [0, 1]).itemId,
+    );
+    expect(new Set(ids).size).toBe(5);
+    for (const id of ids) {
+      expect(AUCTION_ITEMS.some((item) => item.id === id)).toBe(true);
+    }
+  });
+
+  it("projects lot names and images without leaking actual value", () => {
+    const state = baseState(3, "catalog-view");
+    const view = projectAuction(state, {
+      kind: "player",
+      userId: "user-0",
+      seat: 0,
+    });
+    expect(view.lot?.name).toBeTruthy();
+    expect(view.lot?.image).toMatch(/^\/games\/auction\/lots\/.+\.webp$/);
+    expect(view.lot?.description).toBeTruthy();
+    expect(view.lot?.actual).toBeNull();
+  });
+
+  it("migrates v1 lots and owned items to a legacy item id", () => {
+    const state = baseState(3, "legacy-state");
+    const legacy = {
+      ...state,
+      version: 1 as const,
+      players: state.players.map((player) => ({
+        ...player,
+        items: player.items.map((item) => ({
+          category: item.category,
+          value: item.value,
+        })),
+      })),
+      lot: state.lot
+        ? Object.fromEntries(
+            Object.entries(state.lot).filter(([key]) => key !== "itemId"),
+          )
+        : null,
+      lastResult: null,
+    };
+
+    const migrated = migrateAuctionState(legacy);
+    expect(migrated.version).toBe(2);
+    expect(migrated.lot?.itemId).toBe("legacy-untitled");
+
+    const viaPlatform = parseGameState(auction, legacy) as typeof migrated;
+    expect(viaPlatform.version).toBe(2);
+    expect(viaPlatform.lot?.itemId).toBe("legacy-untitled");
+  });
+});
 
 describe("auction setup", () => {
   it("creates players with cash, contracts and private infos", () => {

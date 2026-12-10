@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="第十三页手稿">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#2c2b27"/>
+      <stop offset="100%" stop-color="#080a0b"/>
+    </radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8dcc0"/>
+      <stop offset="55%" stop-color="#c9b893"/>
+      <stop offset="100%" stop-color="#8f7b58"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="250" r="140" fill="#d1ad6d" opacity=".1" filter="url(#glow)"/>
+  <g transform="rotate(-7 256 256)">
+    <path d="M154 92h204v328H154z" fill="#17130e" opacity=".45"/>
+    <path d="M144 82h204v328H144z" fill="url(#paper)" stroke="#7a6748" stroke-width="3"/>
+    <path d="M144 82h204v328H144z" fill="none" stroke="#f6ecd5" stroke-width="1" opacity=".5"/>
+    <path d="M176 132h140M176 164h116M176 196h132M176 228h96M176 260h124M176 292h104" stroke="#6f5a3d" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <path d="M176 336h86" stroke="#6f5a3d" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <text x="256" y="376" text-anchor="middle" font-family="Georgia, serif" font-size="30" fill="#59442b" letter-spacing="6">XIII</text>
+    <circle cx="300" cy="360" r="22" fill="none" stroke="#8f2f32" stroke-width="4" opacity=".75"/>
+    <path d="M290 360h20M300 350v20" stroke="#8f2f32" stroke-width="3" opacity=".7"/>
+    <path d="M348 82v328" stroke="#5d4a33" stroke-width="6" opacity=".5"/>
+    <path d="M330 82v328M348 82v328" stroke="#b8a27c" stroke-width="1" opacity=".5"/>
+  </g>
+  <path d="M96 420c64 14 128 18 192 12 50-5 92-14 128-29" fill="none" stroke="#b8a27c" stroke-width="2" opacity=".35"/>
+</svg>

@@ -4,6 +4,7 @@ import type {
   RoundAction,
   StateChange,
 } from "../../contract";
+import { findAuctionItem } from "../catalog";
 import type { JsonObject } from "../../shared/json";
 import { generateLot } from "./state";
 import {
@@ -123,7 +124,10 @@ export function resolveAuctionRound(
     return {
       ...player,
       cash: player.cash - top,
-      items: [...player.items, { category: lot.category, value: lot.actual }],
+      items: [
+        ...player.items,
+        { itemId: lot.itemId, category: lot.category, value: lot.actual },
+      ],
     };
   });
 
@@ -132,13 +136,14 @@ export function resolveAuctionRound(
     .sort((a, b) => a[0] - b[0])
     .map(([seat, amount]) => `座位 ${seat + 1} 出价 ${amount}`)
     .join("，");
+  const lotName = findAuctionItem(lot.itemId)?.name ?? lot.category;
   if (awarded === null) {
     log.push(
-      `第 ${state.round} 轮：${bidSummary}，流拍（${lot.category}，实际价值 ${lot.actual}）`,
+      `第 ${state.round} 轮：${bidSummary}，流拍（${lotName}，实际价值 ${lot.actual}）`,
     );
   } else {
     log.push(
-      `第 ${state.round} 轮：${bidSummary}；座位 ${awarded + 1} 以 ${top} 拍得${lot.category}，实际价值 ${lot.actual}`,
+      `第 ${state.round} 轮：${bidSummary}；座位 ${awarded + 1} 以 ${top} 拍得${lotName}，实际价值 ${lot.actual}`,
     );
   }
 
@@ -147,6 +152,7 @@ export function resolveAuctionRound(
     players,
     lastResult: {
       round: state.round,
+      itemId: lot.itemId,
       winner: awarded,
       price: awarded === null ? 0 : top,
       actual: lot.actual,

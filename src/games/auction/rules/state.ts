@@ -8,10 +8,10 @@ import {
   TOTAL_ROUNDS,
   type AuctionLot,
   type AuctionState,
-  type Category,
   type Contract,
   type ContractId,
 } from "./types";
+import { auctionItemForRound } from "../catalog";
 
 const categorySchema = z.enum(CATEGORIES);
 const contractIdSchema = z.enum([
@@ -23,7 +23,7 @@ const contractIdSchema = z.enum([
 ]);
 
 const stateSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   seed: z.string().min(1),
   phase: z.enum(["playing", "finished"]),
   round: z.number().int().min(1).max(TOTAL_ROUNDS),
@@ -37,6 +37,7 @@ const stateSchema = z.object({
       cash: z.number().int().min(0),
       items: z.array(
         z.object({
+          itemId: z.string().min(1),
           category: categorySchema,
           value: z.number().int().min(1),
         }),
@@ -50,6 +51,7 @@ const stateSchema = z.object({
   ),
   lot: z
     .object({
+      itemId: z.string().min(1),
       category: categorySchema,
       low: z.number().int().min(1),
       high: z.number().int().min(1),
@@ -60,6 +62,7 @@ const stateSchema = z.object({
   lastResult: z
     .object({
       round: z.number().int().min(1),
+      itemId: z.string().min(1),
       winner: z.number().int().nullable(),
       price: z.number().int().min(0),
       actual: z.number().int().min(1),
@@ -156,15 +159,22 @@ export function buildInfo(seed: string, round: number, seat: number, actual: num
 
 export function generateLot(seed: string, round: number, seats: readonly number[]): AuctionLot {
   const rng = makeRng(`${seed}:lot:${round}`);
-  const category = CATEGORIES[Math.floor(rng() * CATEGORIES.length)] as Category;
-  const low = 5 + Math.floor(rng() * 16);
-  const high = low + 15 + Math.floor(rng() * 16);
+  const item = auctionItemForRound(seed, round);
+  const low = item.low;
+  const high = item.high;
   const actual = low + Math.floor(rng() * (high - low + 1));
   const infos: Record<number, string> = {};
   for (const seat of seats) {
     infos[seat] = buildInfo(seed, round, seat, actual, low, high);
   }
-  return { category, low, high, actual, infos };
+  return {
+    itemId: item.id,
+    category: item.category,
+    low,
+    high,
+    actual,
+    infos,
+  };
 }
 
 export function createAuctionState(
@@ -181,7 +191,7 @@ export function createAuctionState(
 
   const rng = makeRng(`${seed}:contracts`);
   return {
-    version: 1,
+    version: 2,
     seed,
     phase: "playing",
     round: 1,
@@ -201,6 +211,55 @@ export function createAuctionState(
 
 export function parseAuctionState(input: unknown): AuctionState {
   return stateSchema.parse(input);
+}
+
+/**
+ * v1 没有拍品身份，只有类别与估值。迁移时补一个不会出现在目录里的
+ * legacy id；投影会显示“未命名拍品”，不会凭空改变旧对局的价值。
+ */
+export function migrateAuctionState(input: unknown): AuctionState {
+  const raw = input as Record<string, unknown>;
+  if (raw.version !== 1) {
+    throw new Error(`unsupported auction state version ${String(raw.version)}`);
+  }
+
+  const legacyItems = (value: unknown): unknown[] => {
+    if (!Array.isArray(value)) return [];
+    return value.map((entry) => ({
+      ...(entry as Record<string, unknown>),
+      itemId: "legacy-untitled",
+    }));
+  };
+
+  const players = Array.isArray(raw.players)
+    ? raw.players.map((entry) => {
+        const record = entry as Record<string, unknown>;
+        return {
+          ...record,
+          items: legacyItems(record.items),
+        };
+      })
+    : [];
+
+  const lot =
+    raw.lot && typeof raw.lot === "object"
+      ? { ...(raw.lot as Record<string, unknown>), itemId: "legacy-untitled" }
+      : null;
+  const lastResult =
+    raw.lastResult && typeof raw.lastResult === "object"
+      ? {
+          ...(raw.lastResult as Record<string, unknown>),
+          itemId: "legacy-untitled",
+        }
+      : null;
+
+  return parseAuctionState({
+    ...raw,
+    version: 2,
+    players,
+    lot,
+    lastResult,
+  });
 }
 
 export function runtimeAuctionStatus(state: AuctionState) {

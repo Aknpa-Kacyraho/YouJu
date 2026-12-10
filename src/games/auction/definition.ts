@@ -5,6 +5,7 @@ import { projectAuction } from "./projection";
 import { resolveAuctionRound } from "./rules/actions";
 import {
   createAuctionState,
+  migrateAuctionState,
   parseAuctionState,
   runtimeAuctionStatus,
 } from "./rules/state";
@@ -15,7 +16,7 @@ export const auction = defineGame<AuctionState, AuctionView>({
     id: "auction",
     name: "落槌",
     description:
-      "2–6 人暗标拍卖：5 轮藏品，公开区间与私有情报，现金有限；最终净资产最高者获胜。",
+      "2–6 人异闻收藏拍卖：5 轮怪奇拍品，公开估值、私有情报与有限现金；最终净资产最高者获胜。",
     modes: ["quick"],
     turnMode: "simultaneous",
     departurePolicy: "forfeit-opponent",
@@ -23,9 +24,11 @@ export const auction = defineGame<AuctionState, AuctionView>({
     estimatedMinutes: 12,
     tags: ["versus", "auction", "economy", "hidden-info", "ranked", "quick"],
   },
-  stateVersion: 1,
+  stateVersion: 2,
   configSchema: z.object({}),
   parseState: parseAuctionState,
+  migrateState: (state, fromVersion) =>
+    fromVersion === 1 ? migrateAuctionState(state) : parseAuctionState(state),
   create: (input) => createAuctionState(input.players, input.seed),
   botAction: auctionBotAction,
   resolveRound: resolveAuctionRound,

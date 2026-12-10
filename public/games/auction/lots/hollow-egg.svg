@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="空心金蛋">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#332a20"/>
+      <stop offset="100%" stop-color="#0b0907"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0bd"/>
+      <stop offset="30%" stop-color="#e0b45f"/>
+      <stop offset="62%" stop-color="#9b6b2a"/>
+      <stop offset="100%" stop-color="#f0cb7b"/>
+    </linearGradient>
+    <radialGradient id="velvet" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#6b1f27"/>
+      <stop offset="100%" stop-color="#21090d"/>
+    </radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="430" rx="170" ry="42" fill="url(#velvet)"/>
+  <circle cx="256" cy="246" r="130" fill="#e0b45f" opacity=".12" filter="url(#glow)"/>
+  <path d="M256 96c66 0 116 60 116 142 0 92-50 174-116 174s-116-82-116-174c0-82 50-142 116-142Z" fill="url(#gold)" stroke="#7d5522" stroke-width="5"/>
+  <path d="M256 96c-34 0-62 18-82 48 22-10 47-16 82-16 35 0 60 6 82 16-20-30-48-48-82-48Z" fill="#fff3c8" opacity=".5"/>
+  <path d="M164 258c12 40 39 70 74 82" fill="none" stroke="#fff0bd" stroke-width="9" stroke-linecap="round" opacity=".35"/>
+  <path d="M256 104v306" fill="none" stroke="#6f4a20" stroke-width="3" opacity=".7"/>
+  <path d="M256 192v56" stroke="#5b3b18" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="256" cy="262" r="13" fill="#3a2510" stroke="#e0b45f" stroke-width="3"/>
+  <path d="M256 272v24" stroke="#3a2510" stroke-width="7" stroke-linecap="round"/>
+  <path d="M214 388c26 10 58 10 84 0" fill="none" stroke="#6f4a20" stroke-width="3" opacity=".7"/>
+  <ellipse cx="256" cy="430" rx="128" ry="18" fill="#000" opacity=".3"/>
+</svg>

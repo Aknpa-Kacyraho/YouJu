@@ -21,11 +21,13 @@ export interface Contract {
 }
 
 export interface AuctionItem {
+  itemId: string;
   category: Category;
   value: number;
 }
 
 export interface AuctionLot {
+  itemId: string;
   category: Category;
   low: number;
   high: number;
@@ -51,7 +53,7 @@ export interface AuctionRankingEntry {
 }
 
 export interface AuctionState {
-  version: 1;
+  version: 2;
   seed: string;
   phase: "playing" | "finished";
   round: number;
@@ -60,6 +62,7 @@ export interface AuctionState {
   lot: AuctionLot | null;
   lastResult: {
     round: number;
+    itemId: string;
     winner: number | null;
     price: number;
     actual: number;
@@ -80,7 +83,7 @@ export interface AuctionView {
   selfSeat: number;
   you: {
     cash: number;
-    items: AuctionItem[];
+    items: Array<AuctionItem & { name: string; image: string | null }>;
     contract: Contract;
     info: string | null;
   };
@@ -90,13 +93,25 @@ export interface AuctionView {
     itemCount: number;
   }>;
   lot: {
+    itemId: string;
+    name: string;
+    image: string | null;
+    description: string;
+    quote: string;
     category: Category;
     low: number;
     high: number;
     actual: number | null;
     info: string | null;
   } | null;
-  lastResult: AuctionState["lastResult"];
+  lastResult:
+    | (NonNullable<AuctionState["lastResult"]> & {
+        name: string;
+        image: string | null;
+        description: string;
+        quote: string;
+      })
+    | null;
   log: string[];
   outcome: AuctionState["outcome"];
 }

@@ -95,7 +95,7 @@ export function GameFunFeedback({
 
       {rating ? (
         <p className="mt-3 text-[15px] text-brand" role="status">
-          已记录，谢谢。你的评价会影响下一步是否继续做 2 人《落槌》。
+          已记录，谢谢。你的评价会用于判断这个游戏接下来怎么改。
         </p>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">

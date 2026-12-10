@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="不存在的钥匙">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#213139"/>
+      <stop offset="100%" stop-color="#070c10"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f6dda4"/>
+      <stop offset="38%" stop-color="#c29350"/>
+      <stop offset="72%" stop-color="#8a5f2c"/>
+      <stop offset="100%" stop-color="#e0b878"/>
+    </linearGradient>
+    <linearGradient id="brassDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b98a4a"/>
+      <stop offset="100%" stop-color="#5e3f1d"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- 摊开的旧图纸：没有门的那一页 -->
+  <g opacity=".38" fill="none" stroke="#8fb0ae" stroke-width="2">
+    <path d="M92 120h328v276H92z"/>
+    <path d="M92 188h148v-68M240 188h180M92 300h328M172 300v96M300 120v180M300 300v96M372 188v112"/>
+    <path d="M126 232c18-14 38-14 56 0" stroke-dasharray="5 6"/>
+    <path d="M126 232v40h56v-40" stroke-dasharray="5 6"/>
+    <path d="M352 232c14 10 28 10 42 0" stroke-dasharray="5 6"/>
+  </g>
+  <path d="M92 396h328" stroke="#6f8f8e" stroke-width="1.5" opacity=".3"/>
+
+  <!-- 钥匙的投影 -->
+  <ellipse cx="256" cy="446" rx="150" ry="14" fill="#000" opacity=".4"/>
+
+  <!-- 整把钥匙：环、柄、齿连成一体，避免断裂 -->
+  <g transform="rotate(-20 256 256)">
+    <!-- 环 -->
+    <circle cx="176" cy="256" r="58" fill="none" stroke="url(#brass)" stroke-width="20"/>
+    <circle cx="176" cy="256" r="58" fill="none" stroke="#f8e6b8" stroke-width="3" opacity=".35"/>
+    <circle cx="176" cy="256" r="20" fill="#101a1e" stroke="#8a5f2c" stroke-width="4"/>
+    <!-- 柄 -->
+    <rect x="226" y="242" width="180" height="28" rx="6" fill="url(#brass)" stroke="#5e3f1d" stroke-width="3"/>
+    <path d="M238 246h156v6H238Z" fill="#f6dda4" opacity=".45"/>
+    <!-- 不可能弯折的齿：从柄向下伸出，齿纹自己拐弯 -->
+    <path d="M326 270v44c0 12 8 18 18 18h12v-20h-10c-4 0-6-2-6-6v-36Z" fill="url(#brassDark)" stroke="#5e3f1d" stroke-width="3"/>
+    <path d="M366 270v64h24v-18h-8v-46Z" fill="url(#brass)" stroke="#5e3f1d" stroke-width="3"/>
+    <path d="M398 270v40c0 10 6 16 16 16h10v-18h-8c-4 0-6-2-6-6v-32Z" fill="url(#brassDark)" stroke="#5e3f1d" stroke-width="3"/>
+    <!-- 齿纹在纸上拐了个不可能的弯 -->
+    <path d="M300 292c26 8 52 8 78 0" fill="none" stroke="#c29350" stroke-width="2" stroke-dasharray="4 7" opacity=".6"/>
+  </g>
+
+  <!-- 卡片标签 -->
+  <g transform="rotate(-3 380 138)">
+    <rect x="336" y="118" width="96" height="40" rx="4" fill="#cbb48b" opacity=".92" stroke="#7a6748" stroke-width="2"/>
+    <text x="384" y="144" text-anchor="middle" font-family="Georgia, serif" font-size="16" fill="#5d4a33" letter-spacing="2">NO DOOR</text>
+  </g>
+
+  <g fill="#b9d4d1" opacity=".45">
+    <circle cx="128" cy="170" r="1.8"/>
+    <circle cx="408" cy="352" r="2"/>
+    <circle cx="152" cy="366" r="1.5"/>
+  </g>
+</svg>

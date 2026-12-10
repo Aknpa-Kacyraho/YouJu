@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="人造日落">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#2c2b26"/>
+      <stop offset="100%" stop-color="#080b0d"/>
+    </radialGradient>
+    <radialGradient id="sunset" cx="50%" cy="62%" r="60%">
+      <stop offset="0%" stop-color="#ffe1a2"/>
+      <stop offset="28%" stop-color="#e98b4c"/>
+      <stop offset="58%" stop-color="#8e4250"/>
+      <stop offset="100%" stop-color="#2c3e57"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#debb78"/>
+      <stop offset="55%" stop-color="#8d6231"/>
+      <stop offset="100%" stop-color="#e7ca8c"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="154" fill="#e98b4c" opacity=".12" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="144" fill="url(#brass)" stroke="#4f361a" stroke-width="5"/>
+  <circle cx="256" cy="244" r="96" fill="#0b151c" stroke="#b98a4a" stroke-width="8"/>
+  <circle cx="256" cy="244" r="82" fill="url(#sunset)"/>
+  <path d="M174 250c28-16 58-16 86 0 30 16 60 16 88 0v34c-30 14-60 14-90 0-28-14-56-14-84 0Z" fill="#1a2d3c" opacity=".8"/>
+  <circle cx="256" cy="212" r="23" fill="#ffe8ad" opacity=".9"/>
+  <path d="M154 372c70 25 134 25 204 0" fill="none" stroke="#d7b06a" stroke-width="12" stroke-linecap="round" opacity=".65"/>
+  <g stroke="#d7b06a" stroke-width="4" fill="none" opacity=".8">
+    <circle cx="158" cy="158" r="16"/><path d="M158 150v8l6 4"/>
+    <circle cx="356" cy="160" r="18"/><path d="M356 150v10l7 5"/>
+  </g>
+  <path d="M124 356h264" stroke="#6d4b24" stroke-width="3" opacity=".7"/>
+  <circle cx="256" cy="418" r="14" fill="#8d6231" stroke="#e7ca8c" stroke-width="3"/>
+  <path d="M224 418h64" stroke="#e7ca8c" stroke-width="3" opacity=".5"/>
+</svg>

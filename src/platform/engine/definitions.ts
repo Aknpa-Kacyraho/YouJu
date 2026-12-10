@@ -67,7 +67,23 @@ export function parseGameState(
 ): unknown {
   let state: unknown;
   try {
-    state = definition.parseState(input);
+    // 状态自带的 version 是游戏自己的 schema 版本。平台在读取时负责
+    // 把旧版本状态迁到当前版本，避免升级后进行中的对局直接不可用。
+    const savedVersion =
+      input && typeof input === "object" && "version" in input
+        ? (input as { version?: unknown }).version
+        : undefined;
+    if (
+      typeof savedVersion === "number" &&
+      savedVersion !== definition.stateVersion &&
+      definition.migrateState
+    ) {
+      state = definition.parseState(
+        definition.migrateState(input, savedVersion),
+      );
+    } else {
+      state = definition.parseState(input);
+    }
     assertJsonSerializable(state);
   } catch (error) {
     if (error instanceof AppError) throw error;
