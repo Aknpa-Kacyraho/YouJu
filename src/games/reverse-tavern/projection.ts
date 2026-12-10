@@ -170,6 +170,7 @@ export function projectReverseTavern(
       chapter: chapter.chapter,
       title: chapter.title,
       eyebrow: chapter.eyebrow,
+      image: chapter.image,
       recap: [...chapter.recap],
       publicText: [...variant, ...chapter.publicText],
       hook: [...chapter.hook],

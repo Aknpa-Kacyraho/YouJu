@@ -535,6 +535,19 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
             </span>
           </div>
 
+          <figure className="mt-4 overflow-hidden rounded-xl border border-line/70 bg-canvas">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={view.chapterContent.image}
+              alt={`${view.chapterContent.title} 场景插图`}
+              className="aspect-[16/9] w-full object-cover"
+              loading="lazy"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          </figure>
+
           <details className="mt-3 rounded-xl border border-line/60 bg-surface-raised px-3 py-2">
             <summary className="cursor-pointer text-[12px] text-ink-muted">
               前情提要 · 给没看过前文的人

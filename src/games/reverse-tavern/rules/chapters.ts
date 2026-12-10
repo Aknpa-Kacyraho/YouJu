@@ -3,6 +3,7 @@ import type { ChapterDefinition } from "./types";
 export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   1: {
     chapter: 1,
+    image: "/games/reverse-tavern/chapters/ch1-platform.webp",
     title: "地图上的第十三号房",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [
@@ -254,6 +255,7 @@ export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   },
   2: {
     chapter: 2,
+    image: "/games/reverse-tavern/chapters/ch2-tavern.webp",
     title: "没有酒馆的地图",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [
@@ -500,6 +502,7 @@ export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   },
   3: {
     chapter: 3,
+    image: "/games/reverse-tavern/chapters/ch3-branch.webp",
     title: "末班车没有终点",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [
@@ -735,6 +738,7 @@ export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   },
   4: {
     chapter: 4,
+    image: "/games/reverse-tavern/chapters/ch4-academy.webp",
     title: "从未发生的调查",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [
@@ -987,6 +991,7 @@ export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   },
   5: {
     chapter: 5,
+    image: "/games/reverse-tavern/chapters/ch5-archive.webp",
     title: "第二份雨宫澄",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [
@@ -1238,6 +1243,7 @@ export const CHAPTERS: Record<1 | 2 | 3 | 4 | 5 | 6, ChapterDefinition> = {
   },
   6: {
     chapter: 6,
+    image: "/games/reverse-tavern/chapters/ch6-table.webp",
     title: "逆页酒馆",
     eyebrow: "第一卷 · 地图上没有的房间",
     recap: [

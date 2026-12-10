@@ -35,6 +35,8 @@ export interface ChapterDefinition {
   chapter: 1 | 2 | 3 | 4 | 5 | 6;
   title: string;
   eyebrow: string;
+  /** 章节场景插图；与拍品图一样直出 WebP，不参与规则。 */
+  image: string;
   recap: string[];
   publicText: string[];
   /** 上一章公共选择对应的条件化开场；键是上一章选项 id。 */
@@ -102,6 +104,7 @@ export interface ReverseView {
     chapter: number;
     title: string;
     eyebrow: string;
+    image: string;
     recap: string[];
     publicText: string[];
     hook: string[];
