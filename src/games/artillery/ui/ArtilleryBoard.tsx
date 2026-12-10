@@ -271,13 +271,15 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
             你执{myTank ? seatLabel(view, game.selfSeat) : "未知"} · {turnLabel}
           </p>
         </div>
-        <GameForfeitButton
-          gameId={gameId}
-          roomCode={game.roomCode}
-          finished={finished}
-          playerCount={game.players.length}
-          practice={false}
-        />
+        <div className="flex w-full justify-end sm:w-auto">
+          <GameForfeitButton
+            gameId={gameId}
+            roomCode={game.roomCode}
+            finished={finished}
+            playerCount={game.players.length}
+            practice={false}
+          />
+        </div>
       </header>
 
       <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">

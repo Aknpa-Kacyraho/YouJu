@@ -243,6 +243,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                     height={512}
                     className="aspect-square w-full object-cover"
                     priority
+                    unoptimized
                   />
                 ) : (
                   <div className="flex aspect-square w-full items-center justify-center bg-surface-raised text-4xl text-ink-muted">
@@ -299,6 +300,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                 width={64}
                 height={64}
                 className="h-16 w-16 rounded-xl border border-line object-cover"
+                unoptimized
               />
             ) : null}
             <div className="min-w-0">
@@ -398,6 +400,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                               width={160}
                               height={160}
                               className="aspect-square w-full object-cover"
+                              unoptimized
                             />
                           ) : null}
                           <div className="p-2">
