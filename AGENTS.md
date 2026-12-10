@@ -5,7 +5,7 @@
 
 ## 0. 当前硬边界
 
-- `play.kacyraho.site` 已于 2026-12-05 公开开放，Caddy 反代 `app:3000`；公网 `/api/health` 404 是刻意设计，不要为监控改成公开。生产镜像 `youju:0.9.12`，回滚 `youju:0.9.11` / `youju:0.9.10` / `youju:0.9.9` / `youju:0.9.8` / `youju:0.9.7` / `youju:0.9.6` / `youju:0.9.4` / `youju:0.9.3` / `youju:0.9.2` / `youju:0.9.1` / `youju:0.9.0` / `youju:0.8.1`。ICP 与公安备案已通过。禁止用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，均需逐项授权。
+- `play.kacyraho.site` 已于 2026-12-05 公开开放，Caddy 反代 `app:3000`；公网 `/api/health` 404 是刻意设计，不要为监控改成公开。生产镜像 `youju:0.9.13`，回滚 `youju:0.9.12` / `youju:0.9.11` / `youju:0.9.10` / `youju:0.9.9` / `youju:0.9.8` / `youju:0.9.7` / `youju:0.9.6` / `youju:0.9.4` / `youju:0.9.3` / `youju:0.9.2` / `youju:0.9.1` / `youju:0.9.0` / `youju:0.8.1`。ICP 与公安备案已通过。禁止用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，均需逐项授权。
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏：`artillery`《炮术》2–4p、`auction`《落槌》2–6p、`reverse-tavern`《逆页酒馆》2–4p 6 章 daily 剧情。`demo-quick`《暗牌竞速》、`connect-four`《四子棋》、`reversi`《黑白棋》、`ataxx`《翻色棋》、`sync`《同步》、`coop-station`《共谋》、`cat-mouse`《猫鼠》、`hinoti-tavern`《日之地酒馆》已归档，保留代码但不再从 `/api/games` 暴露。长期游戏只有 internal `persistent-fixture`；生产创建页“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。当前主推《落槌》《逆页酒馆》，炮术要塞化 v2 待真实试玩；处于维护期：新游戏/新玩法先提案、外部评审并经用户确认，不擅自扩张。
 - 总排行榜从已结束且带 `ranked` 标签的快速游戏实时聚合，只统计注册玩家；游客、机器人、练习局、取消局不计入。不要为了排行榜改各游戏的结束路径。
