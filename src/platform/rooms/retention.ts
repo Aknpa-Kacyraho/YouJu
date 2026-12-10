@@ -10,6 +10,10 @@ export const ROOM_RETENTION = {
   finishedDays: 30,
   /** CLOSED 且无 Game、无聊天记录的房间超过该天数后可物理删除。 */
   closedDays: 30,
+  /** 空 LOBBY（没有成员）超过该小时数后转 CLOSED。 */
+  lobbyIdleHours: 24,
+  /** 有成员的 LOBBY 超过该天数后也转 CLOSED，避免永久占位。 */
+  lobbyMaxDays: 7,
   batchSize: 100,
 } as const;
 
@@ -100,6 +104,85 @@ export async function closeStaleFinishedRooms(
   return closed;
 }
 
+/**
+ * 列出应关闭的 LOBBY：
+ * - 没有成员且创建超过 24 小时；
+ * - 有成员但创建超过 7 天。
+ * 只关状态，不物理删除，聊天与成员记录保留给后续保留期处理。
+ */
+export async function listStaleLobbyRooms(
+  now = Date.now(),
+  limit = ROOM_RETENTION.batchSize,
+): Promise<RetentionCandidate[]> {
+  const idleCutoff = new Date(
+    now - ROOM_RETENTION.lobbyIdleHours * 60 * 60_000,
+  );
+  const maxCutoff = new Date(now - ROOM_RETENTION.lobbyMaxDays * DAY_MS);
+  const rooms = await prisma.room.findMany({
+    where: {
+      status: ROOM_STATUS.LOBBY,
+      OR: [
+        { createdAt: { lt: maxCutoff } },
+        { createdAt: { lt: idleCutoff }, members: { none: {} } },
+      ],
+    },
+    select: {
+      id: true,
+      code: true,
+      version: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "asc" },
+    take: limit,
+  });
+
+  return rooms.map((room) => ({
+    id: room.id,
+    code: room.code,
+    version: room.version,
+    lastActivityAt: room.createdAt,
+  }));
+}
+
+export async function closeStaleLobbyRooms(
+  now = Date.now(),
+  limit = ROOM_RETENTION.batchSize,
+): Promise<number> {
+  const candidates = await listStaleLobbyRooms(now, limit);
+  let closed = 0;
+
+  for (const room of candidates) {
+    const result = await prisma.room.updateMany({
+      where: { id: room.id, status: ROOM_STATUS.LOBBY },
+      data: {
+        status: ROOM_STATUS.CLOSED,
+        closedAt: new Date(now),
+        version: { increment: 1 },
+      },
+    });
+    if (result.count !== 1) continue;
+
+    closed += 1;
+    roomHub.publish(room.code, {
+      type: "room.closed",
+      data: {
+        code: room.code,
+        version: room.version + 1,
+        status: ROOM_STATUS.CLOSED,
+      },
+    });
+    roomHub.disconnectRoom(room.code);
+    logger.info("room_retention_lobby_closed", {
+      roomCode: room.code,
+      count: Math.floor(
+        (now - room.lastActivityAt.getTime()) / 3_600_000,
+      ),
+    });
+  }
+
+  return closed;
+}
+
 /** 列出可安全物理删除的空 CLOSED 房间：无 Game 引用、无聊天记录。 */
 export async function listEmptyClosedRooms(
   now = Date.now(),
@@ -181,6 +264,9 @@ export function startRoomRetention(): void {
   const run = () => {
     void closeStaleFinishedRooms().catch((error: unknown) => {
       logger.warn("room_retention_failed", safeError(error));
+    });
+    void closeStaleLobbyRooms().catch((error: unknown) => {
+      logger.warn("room_retention_lobby_failed", safeError(error));
     });
   };
 

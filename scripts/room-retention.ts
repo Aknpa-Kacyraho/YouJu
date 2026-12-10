@@ -2,9 +2,11 @@ import "dotenv/config";
 import { prisma } from "../src/platform/db/client";
 import {
   closeStaleFinishedRooms,
+  closeStaleLobbyRooms,
   deleteEmptyClosedRooms,
   listEmptyClosedRooms,
   listStaleFinishedRooms,
+  listStaleLobbyRooms,
   ROOM_RETENTION,
 } from "../src/platform/rooms/retention";
 
@@ -14,6 +16,7 @@ async function main(): Promise<void> {
   const now = Date.now();
   const finished = await listStaleFinishedRooms(now);
   const closed = await listEmptyClosedRooms(now);
+  const lobbies = await listStaleLobbyRooms(now);
 
   if (!apply) {
     console.log(
@@ -24,6 +27,10 @@ async function main(): Promise<void> {
           finishedCandidates: finished.map((room) => ({
             code: room.code,
             lastActivityAt: room.lastActivityAt.toISOString(),
+          })),
+          lobbyCandidates: lobbies.map((room) => ({
+            code: room.code,
+            createdAt: room.lastActivityAt.toISOString(),
           })),
           closedCandidates: closed.map((room) => ({
             code: room.code,
@@ -39,6 +46,7 @@ async function main(): Promise<void> {
   }
 
   const finishedClosed = await closeStaleFinishedRooms(now);
+  const lobbiesClosed = await closeStaleLobbyRooms(now);
   const emptyClosedRoomsDeleted = await deleteEmptyClosedRooms(now);
 
   console.log(
@@ -46,6 +54,7 @@ async function main(): Promise<void> {
       {
         mode: "apply",
         finishedClosed,
+        lobbiesClosed,
         emptyClosedRoomsDeleted,
       },
       null,

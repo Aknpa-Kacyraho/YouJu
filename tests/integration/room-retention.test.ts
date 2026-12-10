@@ -3,9 +3,11 @@ import { prisma } from "@/platform/db/client";
 import { createRoom } from "@/platform/rooms/service";
 import {
   closeStaleFinishedRooms,
+  closeStaleLobbyRooms,
   deleteEmptyClosedRooms,
   listEmptyClosedRooms,
   listStaleFinishedRooms,
+  listStaleLobbyRooms,
 } from "@/platform/rooms/retention";
 import { createTestUser, resetDatabase } from "../helpers/db";
 
@@ -112,5 +114,56 @@ describe("room retention", () => {
       (await listEmptyClosedRooms(now)).map((item) => item.code),
     ).not.toContain(room.code);
     expect(await deleteEmptyClosedRooms(now)).toBe(0);
+  });
+
+  it("closes an empty LOBBY after 24 hours", async () => {
+    const { room } = await createHostedRoom();
+    await prisma.roomMember.deleteMany({ where: { roomId: room.id } });
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { createdAt: new Date(now - 25 * 60 * 60_000) },
+    });
+
+    expect(
+      (await listStaleLobbyRooms(now)).map((item) => item.code),
+    ).toContain(room.code);
+    expect(await closeStaleLobbyRooms(now)).toBe(1);
+
+    const stored = await prisma.room.findUniqueOrThrow({
+      where: { id: room.id },
+    });
+    expect(stored.status).toBe("CLOSED");
+    expect(stored.closedAt).not.toBeNull();
+
+    // 重复执行不会再次处理。
+    expect(await closeStaleLobbyRooms(now)).toBe(0);
+  });
+
+  it("keeps a recent empty LOBBY", async () => {
+    const { room } = await createHostedRoom();
+    await prisma.roomMember.deleteMany({ where: { roomId: room.id } });
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { createdAt: new Date(now - 60 * 60_000) },
+    });
+    expect(await closeStaleLobbyRooms(now)).toBe(0);
+  });
+
+  it("keeps a LOBBY with members inside seven days", async () => {
+    const { room } = await createHostedRoom();
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { createdAt: new Date(now - 2 * DAY_MS) },
+    });
+    expect(await closeStaleLobbyRooms(now)).toBe(0);
+  });
+
+  it("closes a LOBBY with members after seven days", async () => {
+    const { room } = await createHostedRoom();
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { createdAt: new Date(now - 8 * DAY_MS) },
+    });
+    expect(await closeStaleLobbyRooms(now)).toBe(1);
   });
 });
