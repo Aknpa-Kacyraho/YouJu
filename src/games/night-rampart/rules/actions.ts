@@ -6,6 +6,7 @@ import type {
   StateChange,
 } from "../../contract";
 import {
+  NIGHT_RAMPART_MAX_LEVEL,
   NIGHT_RAMPART_PATH,
   NIGHT_RAMPART_TOWER_TYPES,
   NIGHT_RAMPART_TOWERS,
