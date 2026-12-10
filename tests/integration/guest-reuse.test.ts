@@ -86,6 +86,26 @@ describe("guest identity reuse", () => {
     expect(users[0]?.name).toBe("游客甲改");
   });
 
+  it("keeps a new guest session for 24 hours, not 30 days", async () => {
+    const response = await guestRoute(guestRequest("临时游客"));
+    const payload = (await response.json()) as GuestPayload;
+    const userId = payload.data.user.id!;
+    const sessionCookie = response.headers
+      .getSetCookie()
+      .find((cookie) => cookie.startsWith("better-auth.session_token="));
+
+    expect(sessionCookie).toBeTruthy();
+    expect(sessionCookie).toMatch(/Max-Age=86400/i);
+
+    const session = await prisma.session.findFirstOrThrow({
+      where: { userId },
+    });
+    const hours =
+      (session.expiresAt.getTime() - Date.now()) / (60 * 60_000);
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThan(24.1);
+  });
+
   it("still prevents one guest session from taking two seats", async () => {
     const first = await guestRoute(guestRequest("游客乙"));
     const firstPayload = (await first.json()) as GuestPayload;

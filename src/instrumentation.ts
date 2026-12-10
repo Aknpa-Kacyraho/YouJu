@@ -27,6 +27,11 @@ export async function register(): Promise<void> {
 
   const { startRoomRetention } = await import("@/platform/rooms/retention");
   startRoomRetention();
+
+  const { startGuestRetention } = await import(
+    "@/platform/auth/guest-retention"
+  );
+  startGuestRetention();
 }
 
 /**

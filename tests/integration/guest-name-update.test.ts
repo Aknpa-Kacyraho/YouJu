@@ -185,9 +185,12 @@ describe("T-038 guest name update result semantics", () => {
       signIn.mock.results[0]?.value as Promise<Response>
     )) as Response;
     expect(signInResponse).toBeDefined();
-    expect(response.headers.getSetCookie()).toEqual(
-      signInResponse.headers.getSetCookie(),
+    const normalizeMaxAge = (cookies: string[]) =>
+      cookies.map((cookie) => cookie.replace(/Max-Age=\d+/i, "Max-Age"));
+    expect(normalizeMaxAge(response.headers.getSetCookie())).toEqual(
+      normalizeMaxAge(signInResponse.headers.getSetCookie()),
     );
+    expect(response.headers.getSetCookie()[0]).toMatch(/Max-Age=86400/i);
   });
 
   it("retries once and reports success when the second update attempt works", async () => {

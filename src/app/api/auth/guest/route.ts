@@ -6,6 +6,11 @@ import { requestIdFromHeaders } from "@/lib/request-id";
 import { withApiLogging } from "@/lib/with-api-logging";
 import { consumeRateLimit, getClientIp } from "@/platform/rate-limit/limiter";
 import { assertSameOrigin } from "@/lib/request";
+import {
+  limitGuestSession,
+  limitGuestSessionsForUser,
+  shortenGuestCookie,
+} from "@/platform/auth/guest-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -126,6 +131,9 @@ async function handlePost(request: Request) {
     const reusableGuest = await findReusableGuest(request.headers);
     if (reusableGuest) {
       const updateResult = await tryUpdateGuestName(request.headers, body.name);
+      if (typeof reusableGuest.user.id === "string") {
+        await limitGuestSessionsForUser(reusableGuest.user.id).catch(() => {});
+      }
       const user = updateResult.ok
         ? { ...reusableGuest.user, name: body.name }
         : reusableGuest.user;
@@ -160,13 +168,15 @@ async function handlePost(request: Request) {
       .clone()
       .json()
       .catch(() => null)) as {
+      token?: string;
       user?: Record<string, unknown> & { id?: string; name?: string };
     } | null;
 
-    const setCookies =
+    const setCookies = (
       typeof signInResponse.headers.getSetCookie === "function"
         ? signInResponse.headers.getSetCookie()
-        : [];
+        : []
+    ).map((cookie) => shortenGuestCookie(cookie));
 
     const cookieHeader = setCookies
       .map((cookie) => cookie.split(";")[0])
@@ -214,6 +224,20 @@ async function handlePost(request: Request) {
           appVersion: getDeploymentVersion(),
           reason: "update_failed",
           ...safeError(updateResult.error),
+        });
+      }
+    }
+
+    // updateUser 可能刷新 Session 过期时间；必须在改名之后再压回 24 小时。
+    if (payload?.token && payload.user?.id) {
+      try {
+        await limitGuestSession(payload.token, payload.user.id);
+      } catch (error) {
+        logger.warn("guest_session_shorten_failed", {
+          requestId,
+          route: "/api/auth/guest",
+          method: "POST",
+          ...safeError(error),
         });
       }
     }
