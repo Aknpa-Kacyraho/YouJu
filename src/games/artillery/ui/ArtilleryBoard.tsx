@@ -299,33 +299,59 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
             />
 
             {pathPoints ? (
-              <polyline
-                points={pathPoints}
-                fill="none"
-                stroke="#c9a46a"
-                strokeWidth="0.7"
-                strokeDasharray="2 1.5"
-                opacity="0.9"
-              />
+              <g key={`trace-${game.revision}`}>
+                <polyline
+                  points={pathPoints}
+                  fill="none"
+                  stroke="#e6c17a"
+                  strokeWidth="0.7"
+                  pathLength={1}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="artillery-trace"
+                />
+              </g>
             ) : null}
 
             {view.lastShot ? (
-              <g>
+              <g key={`blast-${game.revision}`} pointerEvents="none">
                 <circle
                   cx={view.lastShot.explosion.x}
                   cy={view.lastShot.explosion.y}
-                  r="9"
-                  fill="#e05b5b"
-                  opacity="0.12"
+                  r="2.6"
+                  fill="#ffd7a0"
+                  className="artillery-flash"
                 />
                 <circle
                   cx={view.lastShot.explosion.x}
                   cy={view.lastShot.explosion.y}
-                  r="2.2"
-                  fill="#e05b5b"
-                  opacity="0.8"
-                  className="motion-safe:animate-pulse"
+                  r="6"
+                  fill="none"
+                  stroke="#e05b5b"
+                  strokeWidth="0.9"
+                  className="artillery-blast"
                 />
+                <circle
+                  cx={view.lastShot.explosion.x}
+                  cy={view.lastShot.explosion.y}
+                  r="1.3"
+                  fill="#e05b5b"
+                  opacity="0.9"
+                />
+                {view.lastShot.damages.map((damage, index) => (
+                  <text
+                    key={damage.seat}
+                    x={view.lastShot!.explosion.x}
+                    y={view.lastShot!.explosion.y - 5 - index * 3.4}
+                    textAnchor="middle"
+                    fontSize="3.4"
+                    fontWeight="700"
+                    fill="#ffd7a0"
+                    className="artillery-damage"
+                  >
+                    -{damage.amount}
+                  </text>
+                ))}
               </g>
             ) : null}
 

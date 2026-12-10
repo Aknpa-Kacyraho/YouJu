@@ -57,3 +57,89 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes artillery-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.artillery-trace {
+  stroke-dasharray: 1;
+  animation: artillery-trace 620ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes artillery-blast {
+  0% {
+    transform: scale(0.25);
+    opacity: 0.95;
+  }
+  70% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.artillery-blast {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: artillery-blast 720ms ease-out both;
+}
+
+@keyframes artillery-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.artillery-flash {
+  animation: artillery-flash 420ms ease-out both;
+}
+
+@keyframes artillery-damage {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+
+.artillery-damage {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: artillery-damage 1200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artillery-trace {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .artillery-blast {
+    animation: none;
+    opacity: 0.35;
+  }
+  .artillery-flash {
+    animation: none;
+    opacity: 0.6;
+  }
+  .artillery-damage {
+    animation: none;
+    opacity: 1;
+  }
+}
