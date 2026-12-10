@@ -293,12 +293,14 @@ describe("P2-A room to game lifecycle", () => {
     await expect(joinRoom(room.code, outsider.id)).rejects.toMatchObject({
       code: "ROOM_FINISHED",
     });
-    await expect(leaveRoom(room.code, guest.id)).rejects.toMatchObject({
-      code: "ROOM_FINISHED",
-    });
-    await expect(
-      postMessage(room.code, host.id, "结束后消息"),
-    ).rejects.toMatchObject({ code: "ROOM_FINISHED" });
+    const postGameMessage = await postMessage(
+      room.code,
+      host.id,
+      "结束后消息",
+    );
+    expect(postGameMessage.body).toBe("结束后消息");
+    const guestLeft = await leaveRoom(room.code, guest.id);
+    expect(guestLeft.left).toBe(true);
 
     const closed = await closeRoom(room.code, host.id);
     expect(closed.status).toBe("CLOSED");

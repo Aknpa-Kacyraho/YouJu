@@ -147,6 +147,7 @@ export function RoomLobby({
   const [joining, setJoining] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [kickingId, setKickingId] = useState<string | null>(null);
   const [rematching, setRematching] = useState(false);
   const [rematchError, setRematchError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -577,6 +578,39 @@ export function RoomLobby({
     }
   }
 
+  async function kick(member: RoomMemberDto) {
+    if (!canWrite || !room?.isHost || kickingId) return;
+    if (
+      !window.confirm(
+        `确定将 ${member.name} 移出房间？对方仍可通过邀请码重新加入。`,
+      )
+    ) {
+      return;
+    }
+    setKickingId(member.userId);
+    setError("");
+    try {
+      const response = await fetchWrite(
+        `/api/rooms/${encodeURIComponent(code)}/kick`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: member.userId }),
+        },
+      );
+      if (!response.ok) {
+        setError(await readError(response));
+        await refreshRoom();
+        return;
+      }
+      await refreshRoom();
+    } catch {
+      setUncertainWrite("移出成员");
+    } finally {
+      setKickingId(null);
+    }
+  }
+
   async function close() {
     if (!canWrite) return;
     if (!window.confirm("关闭房间后不能继续聊天或加入，确定关闭？")) return;
@@ -776,9 +810,14 @@ export function RoomLobby({
   const canChat =
     room.isMember &&
     !closed &&
-    (room.status === "LOBBY" || room.status === "IN_GAME");
+    (room.status === "LOBBY" ||
+      room.status === "IN_GAME" ||
+      room.status === "FINISHED");
   const canLeave =
-    room.isMember && (room.status === "LOBBY" || room.status === "CLOSED");
+    room.isMember &&
+    (room.status === "LOBBY" ||
+      room.status === "FINISHED" ||
+      room.status === "CLOSED");
   const canClose =
     room.isHost && (room.status === "LOBBY" || room.status === "FINISHED");
   const selectedGame =
@@ -959,7 +998,7 @@ export function RoomLobby({
       ) : null}
       {finished ? (
         <p className="mt-4 rounded-xl border border-line bg-surface px-4 py-3 text-[15px] text-ink-muted">
-          对局已结束，房间只读。房主可以关闭房间。
+          对局已结束，房间仍保留聊天。房主可以再来一局或关闭房间。
         </p>
       ) : null}
 
@@ -1056,7 +1095,7 @@ export function RoomLobby({
                       : closed
                         ? "房间已关闭"
                         : finished
-                          ? "对局已结束"
+                          ? "赛后聊两句…"
                           : "发送一条消息…"
                   }
                 />
@@ -1077,7 +1116,7 @@ export function RoomLobby({
               {room.members.map((member) => (
                 <li
                   key={member.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-surface-raised px-3 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-raised px-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[15px] text-ink">{member.name}</p>
@@ -1089,6 +1128,18 @@ export function RoomLobby({
                     <span className="shrink-0 rounded-full bg-brand/15 px-2 py-0.5 text-[11px] text-brand">
                       房主
                     </span>
+                  ) : null}
+                  {room.isHost &&
+                  !member.isHost &&
+                  (room.status === "LOBBY" || room.status === "FINISHED") ? (
+                    <button
+                      type="button"
+                      onClick={() => void kick(member)}
+                      disabled={kickingId !== null || !canWrite}
+                      className={`min-h-11 shrink-0 rounded-full border border-danger/30 px-3 text-xs text-danger hover:bg-danger/10 disabled:opacity-50 ${FOCUS_RING}`}
+                    >
+                      {kickingId === member.userId ? "移出中…" : "移出"}
+                    </button>
                   ) : null}
                 </li>
               ))}
@@ -1138,6 +1189,7 @@ export function RoomLobby({
                           {games.map((game) => (
                             <option key={game.id} value={game.id}>
                               {game.name}
+                              {game.tags.includes("demo") ? "（Demo）" : ""}
                             </option>
                           ))}
                         </select>
@@ -1145,6 +1197,9 @@ export function RoomLobby({
                       <p className="mt-2 text-sm leading-5 text-ink-muted">
                         {selectedGame?.name} · 需要 {selectedGame?.players.min}～
                         {selectedGame?.players.max} 人；当前 {room.memberCount} 人。
+                        {selectedGame?.tags.includes("demo")
+                          ? " 这是引擎验证 Demo，不是完整策略游戏。"
+                          : ""}
                       </p>
                       <button
                         type="button"

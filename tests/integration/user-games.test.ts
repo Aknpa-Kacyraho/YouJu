@@ -122,6 +122,54 @@ describe("user game history", () => {
     ]);
   });
 
+  it("shows draws and co-winner draws as DRAW", async () => {
+    const alice = await createTestUser({
+      email: "alice-draw-history@example.test",
+      name: "Alice",
+    });
+    const bob = await createTestUser({
+      email: "bob-draw-history@example.test",
+      name: "Bob",
+    });
+
+    const draw = await createGame({
+      createdById: alice.id,
+      status: "FINISHED",
+      createdAt: new Date("2026-12-01T12:00:00.000Z"),
+      outcome: { winnerSeats: [], result: "COMPLETED", reason: "平局" },
+      players: [
+        { userId: alice.id, seat: 0, displayName: "Alice" },
+        { userId: bob.id, seat: 1, displayName: "Bob" },
+      ],
+    });
+    const coWin = await createGame({
+      createdById: alice.id,
+      status: "FINISHED",
+      createdAt: new Date("2026-11-30T12:00:00.000Z"),
+      outcome: { winnerSeats: [0, 1], reason: "并列第一" },
+      players: [
+        { userId: alice.id, seat: 0, displayName: "Alice" },
+        { userId: bob.id, seat: 1, displayName: "Bob" },
+      ],
+    });
+
+    const aliceGames = await listUserGames(alice.id);
+    expect(aliceGames.games.map((game) => game.id)).toEqual([
+      draw.id,
+      coWin.id,
+    ]);
+    expect(aliceGames.games.map((game) => game.result)).toEqual([
+      "DRAW",
+      "DRAW",
+    ]);
+
+    const bobGames = await listUserGames(bob.id);
+    expect(bobGames.games.map((game) => game.result)).toEqual([
+      "DRAW",
+      "DRAW",
+    ]);
+  });
+
   it("rejects an invalid cursor", async () => {
     const user = await createTestUser({
       email: "cursor-history@example.test",

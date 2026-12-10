@@ -35,6 +35,31 @@ function getDeploymentVersion(): string | undefined {
   return version ? version : undefined;
 }
 
+function isAnonymousUser(user: unknown): boolean {
+  return Boolean(
+    user &&
+      typeof user === "object" &&
+      (user as { isAnonymous?: unknown }).isAnonymous === true,
+  );
+}
+
+/**
+ * 同一浏览器已经有游客 Session 时复用它，而不是再创建一个匿名 User。
+ * 这是阻止“同一个人连续创建多个游客占座”的第一道防线；换浏览器、
+ * 清 Cookie 或无痕模式仍可创建新游客，由房主移出成员兜底。
+ */
+async function findReusableGuest(
+  headers: Headers,
+): Promise<{ user: Record<string, unknown> } | null> {
+  try {
+    const session = await auth.api.getSession({ headers });
+    if (!session || !isAnonymousUser(session.user)) return null;
+    return { user: session.user as unknown as Record<string, unknown> };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * updateUser 失败最多重试一次；仍失败时返回最后一次错误，由调用方决定响应。
  */
@@ -93,6 +118,30 @@ async function handlePost(request: Request) {
           headers: {
             "Cache-Control": "no-store",
             "Retry-After": String(limit.retryAfterSeconds),
+          },
+        },
+      );
+    }
+
+    const reusableGuest = await findReusableGuest(request.headers);
+    if (reusableGuest) {
+      const updateResult = await tryUpdateGuestName(request.headers, body.name);
+      const user = updateResult.ok
+        ? { ...reusableGuest.user, name: body.name }
+        : reusableGuest.user;
+      return Response.json(
+        {
+          ok: true,
+          data: {
+            user,
+            nameUpdated: updateResult.ok,
+            reused: true,
+          },
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
           },
         },
       );

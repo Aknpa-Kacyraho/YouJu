@@ -43,6 +43,12 @@ export default async function RoomsPage({
             我的对局
           </Link>
           <Link
+            href="/leaderboard"
+            className="inline-flex min-h-11 items-center text-brand hover:underline"
+          >
+            总排行榜
+          </Link>
+          <Link
             href="/feedback"
             className="inline-flex min-h-11 items-center text-brand hover:underline"
           >

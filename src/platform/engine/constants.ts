@@ -13,7 +13,16 @@ export const GAME_LIMITS = {
 export const GAME_LIFECYCLE = {
   scanIntervalMs: 60_000,
   startupGraceMs: 2 * 60_000,
-  allOfflineGraceMs: 5 * 60_000,
+  /**
+   * 全员离线只说明已经没人看着这局，90 秒足够覆盖刷新和短暂断网；
+   * 单个玩家离线仍保留 5 分钟，避免把队友的短暂掉线直接判负。
+   */
+  allOfflineGraceMs: 90_000,
+  /**
+   * 长线剧情只处理“全员离线”这一种情况；剧情阅读/切标签页可能停留较久，
+   * 用 5 分钟宽限，避免把短暂离开误判成弃局。
+   */
+  dailyAllOfflineGraceMs: 5 * 60_000,
   playerOfflineGraceMs: 5 * 60_000,
   staleActivityMs: 60 * 60_000,
 } as const;

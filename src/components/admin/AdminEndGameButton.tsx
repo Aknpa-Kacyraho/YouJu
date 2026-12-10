@@ -46,7 +46,7 @@ export function AdminEndGameButton({ gameId }: { gameId: string }) {
     <section className="mt-6 rounded-2xl border border-danger/30 bg-danger/5 p-5">
       <h2 className="text-lg font-medium text-ink">管理员结束</h2>
       <p className="mt-1 text-[13px] leading-6 text-ink-muted">
-        长期对局不会被离线和空房自动结束。只有管理员可以在这里强制结束；结束后对局与房间进入只读，历史保留。
+        长期对局不会因单人离线或空房自动结束；全员离线 5 分钟后会自动结束。管理员仍可在这里强制结束；结束后对局与房间关闭，历史保留。
       </p>
       {!open ? (
         <button

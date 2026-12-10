@@ -25,6 +25,9 @@ function resultLabel(game: UserGameItem): {
   if (game.result === "LOSS") {
     return { text: "失败", className: "bg-danger/10 text-danger" };
   }
+  if (game.result === "DRAW") {
+    return { text: "平局", className: "bg-surface-raised text-ink-muted" };
+  }
   if (game.status === "ACTIVE") {
     return { text: "进行中", className: "bg-brand/15 text-brand" };
   }
@@ -67,6 +70,14 @@ export default async function MyGamesPage({
         </p>
         <p className="mt-2 text-[15px] text-ink-muted">
           当前账号：<span className="break-all text-ink">{current.user.name}</span>
+        </p>
+        <p className="mt-2 text-[15px]">
+          <Link
+            href="/leaderboard"
+            className="inline-flex min-h-11 items-center text-brand hover:underline"
+          >
+            查看总排行榜
+          </Link>
         </p>
       </header>
 

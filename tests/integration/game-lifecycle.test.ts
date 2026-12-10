@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { auth } from "@/platform/auth/auth";
 import { prisma } from "@/platform/db/client";
 import { listUserGames } from "@/platform/engine/user-games";
@@ -19,9 +27,21 @@ import {
 } from "@/platform/engine/game-cleanup";
 import { GAME_LIFECYCLE } from "@/platform/engine/constants";
 
+let ipSeed = 0;
+
+function nextIp(): string {
+  ipSeed += 1;
+  return `10.7.${Math.floor(ipSeed / 256) % 256}.${ipSeed % 256}`;
+}
+
 beforeEach(async () => {
+  vi.stubEnv("TRUST_PROXY", "true");
   resetGameCleanupForTests();
   await resetDatabase();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 afterAll(async () => {
@@ -65,6 +85,7 @@ function request(
 ): Request {
   const headers = new Headers(options.headers);
   headers.set("origin", "http://localhost:3000");
+  headers.set("x-forwarded-for", nextIp());
   if (options.body !== undefined) headers.set("content-type", "application/json");
   return new Request(`http://localhost:3000${path}`, {
     method: options.method ?? "GET",
@@ -259,6 +280,40 @@ describe("game lifecycle", () => {
       result: "CANCELLED",
       endReason: "ALL_DISCONNECTED",
     });
+  });
+
+  it("refuses to end a game that changed after the cleanup scan", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startGame(p1.headers, code, "cat-mouse");
+    const gameId = started.payload.data!.gameId;
+    const before = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+      select: { revision: true },
+    });
+
+    // 模拟扫描之后玩家刚好行动，revision 已经前进。
+    await prisma.game.update({
+      where: { id: gameId },
+      data: { revision: { increment: 1 } },
+    });
+
+    await expect(
+      endGame({
+        gameId,
+        result: "CANCELLED",
+        endReason: "ALL_DISCONNECTED",
+        reason: "所有玩家已离开，对局自动结束",
+        expectedRevision: before.revision,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    const game = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+    });
+    expect(game.status).toBe("ACTIVE");
   });
 
   it("does not let players end or auto-clean a persistent game", async () => {

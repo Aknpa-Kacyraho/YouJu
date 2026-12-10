@@ -68,7 +68,7 @@ export default async function AdminGameDetailPage({
             <section className="rounded-2xl border border-line bg-surface p-5">
               <h2 className="text-lg font-medium text-ink">每日剧情对局</h2>
               <p className="mt-1 text-[14px] leading-6 text-ink-muted">
-                该对局使用快速引擎的 daily 生命周期：不自动清理、玩家不能认输，章节由全员提交后自动推进。
+                该对局使用快速引擎的 daily 生命周期：单人离线/长时间无行动不会自动结束，全员离线 5 分钟后关闭；玩家不能认输，章节由全员提交后自动推进。
               </p>
               <Link
                 href={`/games/${gameId}`}

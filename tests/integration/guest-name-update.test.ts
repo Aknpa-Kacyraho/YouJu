@@ -44,6 +44,7 @@ interface GuestPayload {
   data: {
     user: { id?: string; name?: string; isAnonymous?: boolean };
     nameUpdated: boolean;
+    reused?: boolean;
   };
 }
 
@@ -216,21 +217,27 @@ describe("T-038 guest name update result semantics", () => {
     expect(failedEvents).toHaveLength(0);
   });
 
-  it("does not disturb an existing valid guest session", async () => {
+  it("reuses an existing valid guest session instead of creating another user", async () => {
     const first = await guestRoute(guestRequest("有效旧游客"));
     expect(first.status).toBe(200);
+    const firstPayload = (await first.json()) as GuestPayload;
     const oldCookie = cookiePair(first);
     const before = await prisma.user.count();
 
     const second = await guestRoute(
       guestRequest("重复游客", { cookie: oldCookie }),
     );
-    // Better Auth anonymous 插件拒绝在有效匿名 Session 上再次匿名登录。
-    expect(second.status).toBe(400);
+    expect(second.status).toBe(200);
+    const secondPayload = (await second.json()) as GuestPayload;
+    expect(secondPayload.data.reused).toBe(true);
+    expect(secondPayload.data.user.id).toBe(firstPayload.data.user.id);
     expect(await prisma.user.count()).toBe(before);
     expect(
-      await prisma.user.findFirst({ where: { name: "有效旧游客" } }),
-    ).not.toBeNull();
+      await prisma.user.findFirst({
+        where: { id: firstPayload.data.user.id },
+        select: { name: true, isAnonymous: true },
+      }),
+    ).toMatchObject({ name: "重复游客", isAnonymous: true });
   });
 
   it("creates a new guest when the carried cookie is stale", async () => {

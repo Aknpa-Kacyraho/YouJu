@@ -1,10 +1,14 @@
 import type { AnyGameDefinition } from "./contract";
+import { artillery } from "./artillery/definition";
+import { ataxx } from "./ataxx/definition";
 import { auction } from "./auction/definition";
 import { catMouse } from "./cat-mouse/definition";
+import { connectFour } from "./connect-four/definition";
 import { coopStation } from "./coop-station/definition";
 import { demoQuick } from "./demo-quick/definition";
 import { engineFixture } from "./fixture/definition";
 import { hinotiTavern } from "./hinoti-tavern/definition";
+import { reversi } from "./reversi/definition";
 import { reverseTavern } from "./reverse-tavern/definition";
 import { sync } from "./sync/definition";
 
@@ -55,6 +59,10 @@ export function listGameDefinitions(): readonly AnyGameDefinition[] {
 }
 
 registerGame(demoQuick);
+registerGame(connectFour);
+registerGame(reversi);
+registerGame(ataxx);
+registerGame(artillery);
 registerGame(reverseTavern);
 registerGame(hinotiTavern);
 registerGame(coopStation);

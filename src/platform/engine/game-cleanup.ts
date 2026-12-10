@@ -10,6 +10,7 @@ import { GAME_LIFECYCLE } from "./constants";
 interface ActiveGame {
   id: string;
   gameType: string;
+  revision: number;
   updatedAt: Date;
   room: { code: string; status: string } | null;
   players: Array<{ userId: string; seat: number }>;
@@ -50,6 +51,7 @@ async function endInactiveGame(
     endReason: input.endReason,
     reason: input.reason,
     winnerSeats: input.winnerSeats,
+    expectedRevision: game.revision,
   });
   clearGameState(game.id);
   logger.info("game_lifecycle_ended", {
@@ -71,6 +73,7 @@ async function scan(now: number): Promise<void> {
       select: {
         id: true,
         gameType: true,
+        revision: true,
         updatedAt: true,
         room: { select: { code: true, status: true } },
         players: { select: { userId: true, seat: true } },
@@ -106,13 +109,13 @@ async function scan(now: number): Promise<void> {
       } catch {
         // 未知游戏类型仍按快速局清理，避免永久挂起。
       }
-      if (lifecycle === "daily") {
-        clearGameState(game.id);
-        continue;
-      }
+      const isDaily = lifecycle === "daily";
 
       if (!game.room || game.room.status !== ROOM_STATUS.IN_GAME) {
-        if (now - lastActivityAt(game) >= GAME_LIFECYCLE.staleActivityMs) {
+        if (
+          !isDaily &&
+          now - lastActivityAt(game) >= GAME_LIFECYCLE.staleActivityMs
+        ) {
           await endInactiveGame(game, {
             result: "CANCELLED",
             endReason: "INACTIVITY_TIMEOUT",
@@ -143,17 +146,37 @@ async function scan(now: number): Promise<void> {
           emptySince.set(game.id, now);
           continue;
         }
-        if (now - since >= GAME_LIFECYCLE.allOfflineGraceMs) {
+        const graceMs = isDaily
+          ? GAME_LIFECYCLE.dailyAllOfflineGraceMs
+          : GAME_LIFECYCLE.allOfflineGraceMs;
+        if (now - since >= graceMs) {
+          // 结束前再确认一次：扫描期间可能刚好有人刷新或重连。
+          const reconnected = humans.some(
+            (player) =>
+              gameHub.userConnectionCount(game.id, player.userId) > 0,
+          );
+          if (reconnected) {
+            emptySince.delete(game.id);
+            continue;
+          }
           await endInactiveGame(game, {
             result: "CANCELLED",
             endReason: "ALL_DISCONNECTED",
-            reason: "所有玩家已离开，对局自动结束",
+            reason: isDaily
+              ? "所有玩家已离开，剧情房间自动结束"
+              : "所有玩家已离开，对局自动结束",
           });
         }
         continue;
       }
 
       emptySince.delete(game.id);
+
+      if (isDaily) {
+        // 长线剧情只处理全员离线；单人离线、60 分钟无行动都不自动结束。
+        clearGameState(game.id);
+        continue;
+      }
 
       if (now - lastActivityAt(game) >= GAME_LIFECYCLE.staleActivityMs) {
         await endInactiveGame(game, {

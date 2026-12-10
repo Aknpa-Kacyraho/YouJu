@@ -24,6 +24,9 @@ export async function register(): Promise<void> {
 
   const { startGameCleanup } = await import("@/platform/engine/game-cleanup");
   startGameCleanup();
+
+  const { startRoomRetention } = await import("@/platform/rooms/retention");
+  startRoomRetention();
 }
 
 /**

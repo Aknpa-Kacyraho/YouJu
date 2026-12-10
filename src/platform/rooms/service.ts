@@ -265,6 +265,7 @@ export async function joinRoom(
 export interface LeaveRoomResult {
   left: boolean;
   closed: boolean;
+  status: "LOBBY" | "IN_GAME" | "FINISHED" | "CLOSED";
   version: number;
   newHostId: string | null;
   room: RoomView | null;
@@ -290,15 +291,13 @@ export async function leaveRoom(
     if (room.status === ROOM_STATUS.IN_GAME) {
       throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能离开");
     }
-    if (room.status === ROOM_STATUS.FINISHED) {
-      throw new AppError("ROOM_FINISHED", 409, "对局已结束，房间只读");
-    }
 
     const member = room.members.find((item) => item.userId === userId);
     if (!member) {
       return {
         left: false,
         closed: room.status === ROOM_STATUS.CLOSED,
+        status: room.status,
         version: room.version,
         newHostId: room.hostId,
       };
@@ -307,43 +306,44 @@ export async function leaveRoom(
     await tx.roomMember.delete({ where: { id: member.id } });
 
     const remaining = room.members.filter((item) => item.id !== member.id);
-    let newHostId: string | null = room.hostId;
     let closed = room.status === ROOM_STATUS.CLOSED;
 
-    if (room.hostId === userId) {
-      if (remaining.length === 0) {
-        closed = true;
-        await tx.room.update({
-          where: { id: room.id },
-          data: {
-            status: ROOM_STATUS.CLOSED,
-            closedAt: room.closedAt ?? new Date(),
-            version: { increment: 1 },
-          },
-        });
-        newHostId = null;
-        return {
-          left: true,
-          closed,
-          version: room.version + 1,
-          newHostId,
-        };
-      }
-
-      const nextHost = remaining[0];
-      if (!nextHost) {
-        throw new AppError("INTERNAL", 500, "房主转移失败");
-      }
-      newHostId = nextHost.userId;
+    // 无论离开的是不是房主，最后一名成员离开后都关闭房间，避免留下
+    // 永不结束的 FINISHED/LOBBY 房间和无法清理的成员记录。
+    if (remaining.length === 0) {
+      closed = true;
       await tx.room.update({
         where: { id: room.id },
-        data: { hostId: newHostId, version: { increment: 1 } },
+        data: {
+          status: ROOM_STATUS.CLOSED,
+          closedAt: room.closedAt ?? new Date(),
+          version: { increment: 1 },
+        },
       });
       return {
         left: true,
         closed,
+        status: ROOM_STATUS.CLOSED,
         version: room.version + 1,
-        newHostId,
+        newHostId: null,
+      };
+    }
+
+    if (room.hostId === userId) {
+      const nextHost = remaining[0];
+      if (!nextHost) {
+        throw new AppError("INTERNAL", 500, "房主转移失败");
+      }
+      await tx.room.update({
+        where: { id: room.id },
+        data: { hostId: nextHost.userId, version: { increment: 1 } },
+      });
+      return {
+        left: true,
+        closed,
+        status: room.status,
+        version: room.version + 1,
+        newHostId: nextHost.userId,
       };
     }
 
@@ -356,8 +356,9 @@ export async function leaveRoom(
     return {
       left: true,
       closed,
+      status: room.status,
       version: updated.version,
-      newHostId,
+      newHostId: room.hostId,
     };
   });
 
@@ -370,7 +371,7 @@ export async function leaveRoom(
       data: {
         code,
         version: result.version,
-        status: result.closed ? "CLOSED" : "LOBBY",
+        status: result.status,
         hostId: result.newHostId ?? undefined,
       },
     });
@@ -446,6 +447,86 @@ export async function closeRoom(
   roomHub.disconnectRoom(code);
 
   return getRoomView(code, userId);
+}
+
+export interface KickMemberResult {
+  removed: boolean;
+  version: number;
+  room: RoomView | null;
+}
+
+/**
+ * 房主移出成员。对局中不允许直接踢人，必须走游戏内的认输/取消流程，
+ * 避免只删 RoomMember 而让 GamePlayer 与对局状态失配。
+ */
+export async function kickMember(
+  rawCode: string,
+  hostId: string,
+  targetUserId: string,
+): Promise<KickMemberResult> {
+  const code = normalizeRoomCode(rawCode);
+
+  const result = await prisma.$transaction(async (tx) => {
+    const room = await tx.room.findUnique({
+      where: { code },
+      include: {
+        members: { select: { id: true, userId: true } },
+      },
+    });
+    if (!room) throw new AppError("NOT_FOUND", 404, "房间不存在");
+    if (room.hostId !== hostId) {
+      throw new AppError("FORBIDDEN", 403, "只有房主可以移出成员");
+    }
+    if (targetUserId === hostId) {
+      throw new AppError("VALIDATION_FAILED", 422, "不能移出房主自己");
+    }
+    if (room.status === ROOM_STATUS.IN_GAME) {
+      throw new AppError("ROOM_IN_GAME", 409, "对局进行中，不能移出成员");
+    }
+    if (room.status === ROOM_STATUS.CLOSED) {
+      throw new AppError("ROOM_CLOSED", 409, "房间已关闭");
+    }
+
+    const member = room.members.find((item) => item.userId === targetUserId);
+    if (!member) {
+      return { removed: false, version: room.version, status: room.status };
+    }
+
+    await tx.roomMember.delete({ where: { id: member.id } });
+    const updated = await tx.room.update({
+      where: { id: room.id },
+      data: { version: { increment: 1 } },
+      select: { version: true },
+    });
+    return {
+      removed: true,
+      version: updated.version,
+      status: room.status,
+    };
+  });
+
+  if (result.removed) {
+    // 被移出的成员不应继续收到房间事件。
+    roomHub.disconnectUser(code, targetUserId);
+    roomHub.publish(code, {
+      type: "room.updated",
+      data: {
+        code,
+        version: result.version,
+        status: result.status,
+        hostId,
+      },
+    });
+  }
+
+  let room: RoomView | null = null;
+  try {
+    room = await getRoomView(code, hostId);
+  } catch {
+    room = null;
+  }
+
+  return { removed: result.removed, version: result.version, room };
 }
 
 export async function requireRoomMember(
@@ -540,9 +621,6 @@ export async function postMessage(
   const { roomId, code, status } = await requireRoomMember(rawCode, userId);
   if (status === ROOM_STATUS.CLOSED) {
     throw new AppError("ROOM_CLOSED", 409, "房间已关闭");
-  }
-  if (status === ROOM_STATUS.FINISHED) {
-    throw new AppError("ROOM_FINISHED", 409, "对局已结束，房间只读");
   }
 
   const message = await prisma.chatMessage.create({

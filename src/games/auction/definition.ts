@@ -21,7 +21,7 @@ export const auction = defineGame<AuctionState, AuctionView>({
     departurePolicy: "forfeit-opponent",
     players: { min: 2, max: 6 },
     estimatedMinutes: 12,
-    tags: ["versus", "auction", "economy", "hidden-info", "quick"],
+    tags: ["versus", "auction", "economy", "hidden-info", "ranked", "quick"],
   },
   stateVersion: 1,
   configSchema: z.object({}),

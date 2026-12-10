@@ -3,9 +3,12 @@ import { AppError } from "@/lib/errors";
 import {
   closeRoom,
   createRoom,
+  getMessages,
   getRoomView,
   joinRoom,
+  kickMember,
   leaveRoom,
+  postMessage,
 } from "@/platform/rooms/service";
 import { prisma } from "@/platform/db/client";
 import { createTestUser, resetDatabase } from "../helpers/db";
@@ -167,6 +170,94 @@ describe("room lifecycle", () => {
     expect(first.left).toBe(true);
     expect(second.left).toBe(false);
     expect(await prisma.roomMember.count({ where: { roomId: room.id } })).toBe(1);
+  });
+
+  it("keeps post-game chat in FINISHED rooms and closes them after the last leave", async () => {
+    const { host, room } = await createHostedRoom(4);
+    const member = await createTestUser({
+      email: `post-game-${crypto.randomUUID()}@example.test`,
+      name: "赛后玩家",
+    });
+    await joinRoom(room.code, member.id);
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { status: "FINISHED" },
+    });
+
+    const message = await postMessage(room.code, host.id, "赛后聊两句");
+    expect(message.body).toBe("赛后聊两句");
+
+    const page = await getMessages(room.code, member.id);
+    expect(page.messages.map((item) => item.body)).toContain("赛后聊两句");
+
+    const hostLeaves = await leaveRoom(room.code, host.id);
+    expect(hostLeaves.left).toBe(true);
+    expect(hostLeaves.closed).toBe(false);
+    expect(hostLeaves.status).toBe("FINISHED");
+    expect(hostLeaves.newHostId).toBe(member.id);
+
+    const lastLeaves = await leaveRoom(room.code, member.id);
+    expect(lastLeaves.closed).toBe(true);
+    expect(lastLeaves.status).toBe("CLOSED");
+    const stored = await prisma.room.findUniqueOrThrow({
+      where: { id: room.id },
+    });
+    expect(stored.status).toBe("CLOSED");
+  });
+
+  it("still rejects chat after the room is CLOSED", async () => {
+    const { host, room } = await createHostedRoom(4);
+    await closeRoom(room.code, host.id);
+
+    await expect(
+      postMessage(room.code, host.id, "还能说话吗"),
+    ).rejects.toMatchObject({ code: "ROOM_CLOSED" });
+  });
+
+  it("lets only the host kick members outside an active game", async () => {
+    const { host, room } = await createHostedRoom(4);
+    const member = await createTestUser({
+      email: `kick-${crypto.randomUUID()}@example.test`,
+      name: "被移出者",
+    });
+    await joinRoom(room.code, member.id);
+
+    await expect(
+      kickMember(room.code, member.id, host.id),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      kickMember(room.code, host.id, host.id),
+    ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+
+    const kicked = await kickMember(room.code, host.id, member.id);
+    expect(kicked.removed).toBe(true);
+    expect(kicked.room?.memberCount).toBe(1);
+    expect(
+      await prisma.roomMember.count({ where: { roomId: room.id } }),
+    ).toBe(1);
+
+    await expect(
+      postMessage(room.code, member.id, "被踢后发言"),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+
+    const again = await kickMember(room.code, host.id, member.id);
+    expect(again.removed).toBe(false);
+  });
+
+  it("refuses to kick members while the game is running", async () => {
+    const { host, room } = await createHostedRoom(4);
+    const member = await createTestUser({
+      email: `kick-in-game-${crypto.randomUUID()}@example.test`,
+    });
+    await joinRoom(room.code, member.id);
+    await prisma.room.update({
+      where: { id: room.id },
+      data: { status: "IN_GAME" },
+    });
+
+    await expect(
+      kickMember(room.code, host.id, member.id),
+    ).rejects.toMatchObject({ code: "ROOM_IN_GAME" });
   });
 
   it("hides members from non-members and allows guest membership", async () => {

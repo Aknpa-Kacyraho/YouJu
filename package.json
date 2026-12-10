@@ -23,6 +23,7 @@
     "db:backup": "node scripts/backup-db.mjs",
     "db:studio": "prisma studio",
     "db:verify": "tsx scripts/verify-db.ts",
+    "rooms:retention": "tsx scripts/room-retention.ts",
     "studio:backup": "tsx scripts/studio-backup.ts",
     "studio:restore": "tsx scripts/studio-restore.ts",
     "studio:validate": "tsx scripts/studio-validate.ts",

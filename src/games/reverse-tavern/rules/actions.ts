@@ -144,12 +144,35 @@ export function resolveReverseChapter(
   const winnerOption =
     chapter.publicChoice.options.find((entry) => entry.id === winner) ??
     chapter.publicChoice.options[0]!;
+
+  // 多数决定路线，但少数派的声音留在公共记录里；不改变胜负，
+  // 只让玩家看到自己的立场没有被系统当成“没发生过”。
+  const minorityLabels = [
+    ...new Set(
+      votes
+        .filter((vote) => vote !== winner)
+        .map(
+          (vote) =>
+            chapter.publicChoice.options.find((entry) => entry.id === vote)
+              ?.label ?? vote,
+        ),
+    ),
+  ];
+  const minorityLine =
+    minorityLabels.length > 0
+      ? `票数没有让所有人改变主意。有人仍然主张「${minorityLabels.join("」「")}」。`
+      : null;
+
   next.shared.publicLog.push({
     chapter: state.chapter,
     title: chapter.title,
-    result: winnerOption.result,
+    result: minorityLine
+      ? `${winnerOption.result}\n${minorityLine}`
+      : winnerOption.result,
   });
-  next.shared.lastResult = [winnerOption.result];
+  next.shared.lastResult = minorityLine
+    ? [winnerOption.result, minorityLine]
+    : [winnerOption.result];
   next.shared.lastWinner = winner;
 
   for (const player of next.players) {

@@ -14,7 +14,7 @@ export interface UserGameItem {
   displayName: string;
   playerCount: number;
   roomCode: string | null;
-  result: "WIN" | "LOSS" | null;
+  result: "WIN" | "DRAW" | "LOSS" | null;
   reason: string | null;
 }
 
@@ -60,7 +60,7 @@ function resultFor(
   status: "ACTIVE" | "FINISHED",
   outcome: unknown,
   seat: number,
-): { result: "WIN" | "LOSS" | null; reason: string | null } {
+): { result: "WIN" | "DRAW" | "LOSS" | null; reason: string | null } {
   if (status !== "FINISHED") return { result: null, reason: null };
   if (!outcome || typeof outcome !== "object") {
     return { result: null, reason: null };
@@ -77,8 +77,23 @@ function resultFor(
   if (!Array.isArray(value.winnerSeats)) {
     return { result: null, reason };
   }
+
+  const winners = value.winnerSeats;
+  if (winners.length === 0) {
+    return {
+      result: value.result === "COMPLETED" ? "DRAW" : null,
+      reason,
+    };
+  }
+  if (winners.length === 1) {
+    return {
+      result: winners.includes(seat) ? "WIN" : "LOSS",
+      reason,
+    };
+  }
+  // 多人并列第一：并列者记平局，其余记负。
   return {
-    result: value.winnerSeats.includes(seat) ? "WIN" : "LOSS",
+    result: winners.includes(seat) ? "DRAW" : "LOSS",
     reason,
   };
 }

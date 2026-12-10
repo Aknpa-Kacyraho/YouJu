@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { ArtilleryBoard } from "./artillery/ui/ArtilleryBoard";
+import { AtaxxBoard } from "./ataxx/ui/AtaxxBoard";
 import { AuctionBoard } from "./auction/ui/AuctionBoard";
 import { CatMouseBoard } from "./cat-mouse/ui/CatMouseBoard";
+import { ConnectFourBoard } from "./connect-four/ui/ConnectFourBoard";
 import { CoopStationBoard } from "./coop-station/ui/CoopStationBoard";
+import { ReversiBoard } from "./reversi/ui/ReversiBoard";
 import { DemoQuickBoard } from "./demo-quick/ui/DemoQuickBoard";
 import { ReverseTavernBoard } from "./reverse-tavern/ui/ReverseTavernBoard";
 import { TavernBoard } from "./hinoti-tavern/ui/TavernBoard";
@@ -32,6 +36,14 @@ export function GameBoard({
   gameId: string;
 }) {
   switch (gameType) {
+    case "connect-four":
+      return <ConnectFourBoard gameId={gameId} />;
+    case "reversi":
+      return <ReversiBoard gameId={gameId} />;
+    case "ataxx":
+      return <AtaxxBoard gameId={gameId} />;
+    case "artillery":
+      return <ArtilleryBoard gameId={gameId} />;
     case "cat-mouse":
       return <CatMouseBoard gameId={gameId} />;
     case "sync":

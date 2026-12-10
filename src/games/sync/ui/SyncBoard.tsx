@@ -241,6 +241,20 @@ export function SyncBoard({ gameId }: { gameId: string }) {
     );
   }
 
+  const resolvedRound = finished ? view.totalRounds : view.round - 1;
+  const roundStart = view.log.lastIndexOf(`第 ${resolvedRound} 轮开始`);
+  const nextStart = view.log.indexOf(
+    `第 ${resolvedRound + 1} 轮开始`,
+    roundStart + 1,
+  );
+  const lastRoundEvents =
+    resolvedRound >= 1 && roundStart >= 0
+      ? view.log
+          .slice(roundStart + 1, nextStart >= 0 ? nextStart : undefined)
+          .filter((line) => !line.startsWith("对局结束"))
+          .slice(-8)
+      : [];
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-6 px-5 py-6 sm:px-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
@@ -318,7 +332,7 @@ export function SyncBoard({ gameId }: { gameId: string }) {
             })}
           </div>
           <p className="mt-3 text-[12px] leading-5 text-ink-muted">
-            绿色 +N 是资源格，数字是座位号；资源每轮刷新。碰撞会让双方回到原位并取消收集。
+            绿色 +N 是资源格，数字是座位号；资源每轮刷新。结算顺序：移动 → 碰撞 → 护盾 → 干扰 → 收集。碰撞会让双方回到原位并取消收集。
           </p>
         </div>
 
@@ -376,6 +390,30 @@ export function SyncBoard({ gameId }: { gameId: string }) {
               ))}
             </div>
           </section>
+
+          {lastRoundEvents.length > 0 ? (
+            <section className="rounded-2xl border border-line bg-surface p-4">
+              <h2 className="text-lg font-medium text-ink">
+                第 {resolvedRound} 轮结算
+              </h2>
+              <div className="mt-2 space-y-1 text-[13px] leading-5">
+                {lastRoundEvents.map((line, index) => {
+                  const tone = line.includes("碰撞")
+                    ? "text-danger"
+                    : line.includes("干扰")
+                      ? "text-brand"
+                      : line.includes("收集")
+                        ? "text-ok"
+                        : "text-ink-muted";
+                  return (
+                    <p key={`${index}-${line}`} className={tone}>
+                      {line}
+                    </p>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
 
           <section className="rounded-2xl border border-line bg-surface p-4">
             <h2 className="text-lg font-medium text-ink">记录</h2>

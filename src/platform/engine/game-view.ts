@@ -34,6 +34,18 @@ function assertPlayer(game: GameWithPlayers, userId: string) {
   return player;
 }
 
+function readOutcomeWinnerSeats(outcome: unknown): number[] {
+  if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
+    return [];
+  }
+  const value = (outcome as Record<string, unknown>).winnerSeats;
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (seat): seat is number =>
+      typeof seat === "number" && Number.isInteger(seat),
+  );
+}
+
 function buildView(
   game: GameWithPlayers,
   player: { userId: string; seat: number },
@@ -64,6 +76,7 @@ function buildView(
     })),
     view,
     outcome: game.outcome,
+    winnerSeats: readOutcomeWinnerSeats(game.outcome),
   };
 }
 

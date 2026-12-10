@@ -65,7 +65,7 @@ export default async function AdminGamesPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-medium text-ink">每日剧情对局</h2>
               <span className="text-[12px] text-ink-muted">
-                daily 生命周期 · 不自动清理 · 管理员可结束
+                daily 生命周期 · 单人离线不清理 · 全员退出 5 分钟关闭 · 管理员可结束
               </span>
             </div>
             {dailyGames.length === 0 ? (

@@ -31,6 +31,7 @@ npm.cmd run dev
 | `npm.cmd run db:restore` | 解密 + 完整性校验 + 恢复目标库 |
 | `npm.cmd run db:restore:smoke` | 恢复库业务数据 Smoke Test |
 | `npm.cmd run db:verify` | 验证 SQLite JSON 读写 |
+| `npm.cmd run rooms:retention` | 房间保留期 dry-run；加 `-- --apply` 才删除空 CLOSED 房间 |
 | `npm.cmd run admin:create` | 创建/提升管理员（需 `ADMIN_PASSWORD`） |
 | `npm.cmd run admin:reset-2fa` | 清除管理员 TOTP 与全部 Session（CLI） |
 

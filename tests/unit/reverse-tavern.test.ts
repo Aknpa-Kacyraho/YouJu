@@ -234,5 +234,10 @@ describe("reverse tavern chapters", () => {
     expect(change.chapter).toBe(2);
     expect(change.shared.lastWinner).toBe("record");
     expect(change.players).toHaveLength(4);
+    expect(change.shared.lastResult).toHaveLength(2);
+    expect(change.shared.lastResult?.[1]).toContain(
+      "票数没有让所有人改变主意",
+    );
+    expect(change.shared.lastResult?.[1]).toContain("封存");
   });
 });

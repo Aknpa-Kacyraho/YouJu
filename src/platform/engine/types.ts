@@ -35,6 +35,8 @@ export interface GameViewPayload {
   }>;
   view: unknown;
   outcome: unknown;
+  /** 从 outcome 归一化出的胜者座位；认输/取消也可靠。 */
+  winnerSeats: number[];
 }
 
 export interface GameAccess {

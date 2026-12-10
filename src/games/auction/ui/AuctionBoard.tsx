@@ -77,6 +77,27 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
   const view = game?.view;
   const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
   const finished = Boolean(game?.finished) || view?.phase === "finished";
+  const lastResult = view?.lastResult ?? null;
+  const lastBidLine =
+    lastResult && view
+      ? [...view.log]
+          .reverse()
+          .find((line) =>
+            line.startsWith(`第 ${lastResult.round} 轮：`),
+          ) ?? ""
+      : "";
+  const yourBid = lastResult
+    ? new RegExp(`座位 ${(game?.selfSeat ?? 0) + 1} 出价 (\\d+)`).exec(
+        lastBidLine,
+      )?.[1] ?? null
+    : null;
+  const youWon = Boolean(
+    lastResult &&
+      game &&
+      lastResult.winner === game.selfSeat,
+  );
+  const profit =
+    youWon && lastResult ? lastResult.actual - lastResult.price : 0;
   const playerNames = new Map(
     game?.players.map((player) => [player.seat, player.displayName]) ?? [],
   );
@@ -220,15 +241,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           ) : (
             <p className="mt-2 text-[15px] text-ink-muted">没有拍品</p>
           )}
-          {view.lastResult ? (
-            <p className="mt-4 border-t border-line/60 pt-3 text-[13px] text-ink-muted">
-              上一轮：{view.lastResult.category}，实际价值{" "}
-              {view.lastResult.actual}，
-              {view.lastResult.winner === null
-                ? "流拍"
-                : `座位 ${view.lastResult.winner + 1} 以 ${view.lastResult.price} 得标`}
-            </p>
-          ) : null}
+
         </article>
 
         <article className="rounded-2xl border border-line bg-surface p-4">
@@ -242,6 +255,65 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           </p>
         </article>
       </section>
+
+      {lastResult ? (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-medium text-ink">上一轮竞价复盘</h2>
+            <span className="text-[12px] text-ink-muted">
+              第 {lastResult.round} 轮 · {lastResult.category}
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">你的出价</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {yourBid ?? "—"}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">成交价</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {lastResult.winner === null ? "流拍" : lastResult.price}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">实际价值</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {lastResult.actual}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">本轮盈亏</p>
+              <p
+                className={`mt-0.5 text-lg font-medium ${
+                  !youWon
+                    ? "text-ink-muted"
+                    : profit >= 0
+                      ? "text-ok"
+                      : "text-danger"
+                }`}
+              >
+                {!youWon
+                  ? "未得标"
+                  : `${profit >= 0 ? "+" : ""}${profit}`}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-[13px] leading-6 text-ink-muted">
+            {lastResult.winner === null
+              ? "本轮流拍：最高价相同或无人出价，拍品移出本局，没有人扣款。"
+              : youWon
+                ? `你以 ${lastResult.price} 得标，实际价值 ${lastResult.actual}，账面${profit >= 0 ? "盈利" : "亏损"} ${Math.abs(profit)}。`
+                : `你未得标，没有现金支出；成交价 ${lastResult.price}，实际价值 ${lastResult.actual}，成交方${lastResult.price <= lastResult.actual ? "拿到了账面收益" : "出价高于实际价值"}。`}
+          </p>
+          {lastBidLine ? (
+            <p className="mt-2 rounded-lg bg-canvas/60 px-3 py-2 text-[12px] leading-5 text-ink-muted">
+              出价记录：{lastBidLine}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {finished ? (
         <>

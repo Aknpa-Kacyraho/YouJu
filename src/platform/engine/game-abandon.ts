@@ -21,6 +21,11 @@ export interface EndGameInput {
   endReason: GameEndReason;
   reason: string;
   winnerSeats?: readonly number[];
+  /**
+   * 可选的乐观并发校验。清理任务使用扫描到的 revision，避免在“检查离线”
+   * 与“写入结束”之间玩家刚好行动/重连时覆盖新状态。
+   */
+  expectedRevision?: number;
 }
 
 export interface EndGameResult {
@@ -96,7 +101,13 @@ export async function endGame(input: EndGameInput): Promise<EndGameResult> {
     const nextRevision = game.revision + 1;
 
     const updated = await tx.game.updateMany({
-      where: { id: game.id, status: "ACTIVE" },
+      where: {
+        id: game.id,
+        status: "ACTIVE",
+        ...(input.expectedRevision !== undefined
+          ? { revision: input.expectedRevision }
+          : {}),
+      },
       data: {
         status: "FINISHED",
         outcome: outcome as unknown as Prisma.InputJsonValue,

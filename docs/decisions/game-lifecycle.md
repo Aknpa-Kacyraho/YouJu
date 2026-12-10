@@ -70,11 +70,21 @@
 - 单实例 `setInterval` 每 60 秒扫描，启动由 `src/instrumentation.ts` 触发。
 - 内部 `/api/health` 也会以 60 秒节流触发一次扫描，避免 standalone 定时器不可靠；健康检查只触发后台任务，不等待清理结果。
 - 启动后 2 分钟为恢复宽限期，避免进程重启误杀正在重连的对局。
-- 全员离线 5 分钟：`ALL_DISCONNECTED` 取消。
+- 全员离线 90 秒：`ALL_DISCONNECTED` 取消。90 秒足够覆盖刷新和短暂断网，
+  同时避免“人都走了，对局还挂着”持续数分钟；结束前会再检查一次在线连接，
+  防止扫描期间刚好有人重连。
 - 单个玩家离线 5 分钟：2p 竞技判对手胜，其余取消。
 - 60 分钟无任何行动：`INACTIVITY_TIMEOUT` 取消。
 - 在线判断使用进程内 `gameHub` 的 SSE 连接计数；不把 SSE 当成绝对可靠，先用宽限期兜底。
 - 不引入 Redis、队列或新表。
+
+### 5. 赛后房间
+
+- Game 结束不等于 Room 关闭：正常结束/认输后 Room 进入 `FINISHED`，保留成员和聊天。
+- `FINISHED` 房间允许发消息、离开、房主再来一局或关闭；禁止新成员加入、禁止直接开局。
+- 最后一名成员离开后 Room 自动 `CLOSED`，避免留下永久房间。
+- `FINISHED` 房间 30 天无聊天活动后由每日任务转为 `CLOSED`；空 `CLOSED` 房间的物理删除只由 `npm.cmd run rooms:retention -- --apply` 执行，需要单独授权。
+- 房主可在 `LOBBY` / `FINISHED` 移出成员；`IN_GAME` 不允许踢人，必须走游戏内认输/取消，避免 GamePlayer 与对局状态失配。
 
 ## 已知限制
 
@@ -88,6 +98,7 @@
 - `tests/integration/game-lifecycle.test.ts`
   - 2p 竞技认输：Game FINISHED、对手 WIN、Room FINISHED；
   - 2p 合作放弃：CANCELLED、Room CLOSED；
-  - 全员断线结束幂等；
+  - 全员断线结束幂等；全员离线宽限为 90 秒；
   - 归档游戏不出现在 `/api/games`；
-  - 2p《落槌》可开局并完成一轮暗标。
+  - 2p《落槌》可开局并完成一轮暗标；
+  - `tests/integration/rooms.test.ts`：FINISHED 可赛后聊天/离开，最后一人离开关闭房间，房主可在非对局中移出成员。

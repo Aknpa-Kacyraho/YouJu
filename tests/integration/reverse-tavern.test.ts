@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { auth } from "@/platform/auth/auth";
 import { prisma } from "@/platform/db/client";
 import { resetDatabase } from "../helpers/db";
@@ -19,10 +27,23 @@ import {
   runGameCleanupOnce,
 } from "@/platform/engine/game-cleanup";
 import { GAME_LIFECYCLE } from "@/platform/engine/constants";
+import { gameHub } from "@/platform/realtime/game-hub";
+
+let ipSeed = 0;
+
+function nextIp(): string {
+  ipSeed += 1;
+  return `10.8.${Math.floor(ipSeed / 256) % 256}.${ipSeed % 256}`;
+}
 
 beforeEach(async () => {
+  vi.stubEnv("TRUST_PROXY", "true");
   resetGameCleanupForTests();
   await resetDatabase();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 afterAll(async () => {
@@ -67,6 +88,7 @@ function request(
 ): Request {
   const headers = new Headers(options.headers);
   headers.set("origin", "http://localhost:3000");
+  headers.set("x-forwarded-for", nextIp());
   if (options.body !== undefined) headers.set("content-type", "application/json");
   return new Request(`http://localhost:3000${path}`, {
     method: options.method ?? "GET",
@@ -381,6 +403,70 @@ describe("reverse tavern", () => {
       { params: Promise.resolve({ gameId }) },
     );
     expect(denied.status).toBe(403);
+  });
+
+  it("auto-closes a daily room after all players disconnect", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers);
+    await joinRoom(p2.headers, code);
+    const started = await startStory(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+
+    const now = Date.now();
+    await runGameCleanupOnce(now, true);
+    let game = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+      include: { room: true },
+    });
+    expect(game.status).toBe("ACTIVE");
+
+    await runGameCleanupOnce(
+      now + GAME_LIFECYCLE.dailyAllOfflineGraceMs + 1,
+      true,
+    );
+    game = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+      include: { room: true },
+    });
+    expect(game.status).toBe("FINISHED");
+    expect(game.outcome).toMatchObject({
+      result: "CANCELLED",
+      endReason: "ALL_DISCONNECTED",
+    });
+    expect(game.room?.status).toBe("CLOSED");
+  });
+
+  it("does not end a daily room for one offline player or 60 minutes of inactivity", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers);
+    await joinRoom(p2.headers, code);
+    const started = await startStory(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+
+    // p1 保持一个 SSE 连接，p2 离线；长线剧情不应因单人离线取消。
+    const unsubscribe = gameHub.subscribe(
+      gameId,
+      p1.userId,
+      "daily-test-session",
+      () => {},
+    );
+    const now = Date.now();
+    await runGameCleanupOnce(
+      now + GAME_LIFECYCLE.playerOfflineGraceMs + 1,
+      true,
+    );
+    await runGameCleanupOnce(
+      now + GAME_LIFECYCLE.staleActivityMs + 1,
+      true,
+    );
+    unsubscribe();
+
+    const game = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+    });
+    expect(game.status).toBe("ACTIVE");
   });
 
   it("lets only an admin end a daily game and writes an audit", async () => {
