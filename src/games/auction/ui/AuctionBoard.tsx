@@ -66,18 +66,21 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
     }
   }, [gameId]);
 
+  const view = game?.view;
+  const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
+  const finished = Boolean(game?.finished) || view?.phase === "finished";
+
   useEffect(() => {
     const kick = setTimeout(() => void refresh(), 0);
+    if (finished) {
+      return () => clearTimeout(kick);
+    }
     const timer = setInterval(() => void refresh(), 1200);
     return () => {
       clearTimeout(kick);
       clearInterval(timer);
     };
-  }, [refresh]);
-
-  const view = game?.view;
-  const submitted = game?.submittedSeats.includes(game.selfSeat) ?? false;
-  const finished = Boolean(game?.finished) || view?.phase === "finished";
+  }, [refresh, finished]);
   const lastResult = view?.lastResult ?? null;
   const lastBidLine =
     lastResult && view

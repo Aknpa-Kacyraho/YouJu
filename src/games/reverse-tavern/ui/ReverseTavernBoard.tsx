@@ -209,12 +209,15 @@ export function ReverseTavernBoard({ gameId }: { gameId: string }) {
 
   useEffect(() => {
     const kick = setTimeout(() => void refresh(), 0);
+    if (finished) {
+      return () => clearTimeout(kick);
+    }
     const timer = setInterval(() => void refresh(), 2500);
     return () => {
       clearTimeout(kick);
       clearInterval(timer);
     };
-  }, [refresh]);
+  }, [refresh, finished]);
 
   useEffect(() => {
     if (!view?.chapter) return;
