@@ -5,8 +5,18 @@ import type {
   StateChange,
 } from "../../contract";
 import {
+  ARTILLERY_AMMO_LABEL,
+  ARTILLERY_AMMO_PROFILES,
+  type ArtilleryAmmoProfile,
+} from "./ammo";
+import {
+  ARTILLERY_TANK_RADIUS,
+  isArtilleryInCrater,
+  simulateArtilleryShot,
+} from "./ballistics";
+import {
   ARTILLERY_MAX_FORTIFY,
-  ARTILLERY_TERRAIN_POINTS,
+  ARTILLERY_MAX_Y,
   type ArtilleryAmmoType,
   type ArtilleryDamage,
   type ArtilleryPoint,
@@ -15,50 +25,6 @@ import {
   type ArtilleryTank,
 } from "./types";
 import { maxArtilleryShots } from "./state";
-
-const GRAVITY = 0.18;
-const SPEED_FACTOR = 0.09;
-const TANK_RADIUS = 2.5;
-const PROJECTILE_MAX_STEPS = 239;
-
-interface AmmoProfile {
-  blast: number;
-  maxDamage: number;
-  craterRadius: number;
-  craterDepth: number;
-  /** 钻地弹无视工事，直接伤 HP。 */
-  pierceFortify: boolean;
-}
-
-const AMMO_PROFILES: Record<ArtilleryAmmoType, AmmoProfile> = {
-  standard: {
-    blast: 9,
-    maxDamage: 40,
-    craterRadius: 4,
-    craterDepth: 5,
-    pierceFortify: false,
-  },
-  heavy: {
-    blast: 13,
-    maxDamage: 55,
-    craterRadius: 6,
-    craterDepth: 8,
-    pierceFortify: false,
-  },
-  digger: {
-    blast: 6,
-    maxDamage: 22,
-    craterRadius: 9,
-    craterDepth: 12,
-    pierceFortify: true,
-  },
-};
-
-const AMMO_LABEL: Record<ArtilleryAmmoType, string> = {
-  standard: "标准弹",
-  heavy: "重弹",
-  digger: "钻地弹",
-};
 
 function ok(
   value: StateChange<ArtilleryState>,
@@ -77,86 +43,35 @@ function distance(
   return Math.hypot(left.x - right.x, left.y - right.y);
 }
 
-function terrainAt(state: ArtilleryState, x: number): number {
-  const index = Math.max(
-    0,
-    Math.min(ARTILLERY_TERRAIN_POINTS - 1, Math.round(x)),
-  );
-  return state.terrain[index]!;
-}
-
 function tankCenter(tank: ArtilleryTank): ArtilleryPoint {
   return { x: tank.x, y: tank.y - 3 };
 }
 
-function simulateShot(
-  state: ArtilleryState,
-  tank: ArtilleryTank,
-  angle: number,
-  power: number,
-): { path: ArtilleryPoint[]; explosion: ArtilleryPoint } {
-  const radians = (angle * Math.PI) / 180;
-  const speed = power * SPEED_FACTOR;
-  let x = tank.x;
-  let y = tank.y - 4;
-  const velocityX = Math.cos(radians) * speed;
-  let velocityY = -Math.sin(radians) * speed;
-  const path: ArtilleryPoint[] = [{ x, y }];
-  let explosion: ArtilleryPoint | null = null;
-
-  for (let step = 0; step < PROJECTILE_MAX_STEPS; step += 1) {
-    x += velocityX;
-    y += velocityY;
-    velocityY += GRAVITY;
-    path.push({ x, y });
-
-    if (x < 0 || x > 100 || y > 60) {
-      explosion = { x, y };
-      break;
-    }
-
-    const ground = terrainAt(state, x);
-    if (y >= ground) {
-      explosion = { x, y: ground };
-      break;
-    }
-
-    if (step > 2) {
-      const hit = state.tanks.find(
-        (candidate) =>
-          candidate.hp > 0 &&
-          distance({ x, y }, tankCenter(candidate)) < TANK_RADIUS,
-      );
-      if (hit) {
-        explosion = { x, y };
-        break;
-      }
-    }
-  }
-
-  return {
-    path,
-    explosion: explosion ?? path[path.length - 1]!,
-  };
-}
-
-function damageFromExplosion(
+export function damageFromExplosion(
   tanks: readonly ArtilleryTank[],
   explosion: ArtilleryPoint,
-  profile: AmmoProfile,
+  profile: ArtilleryAmmoProfile,
+  terrain: readonly number[],
 ): ArtilleryDamage[] {
   return tanks
     .filter((tank) => tank.hp > 0)
     .map((tank) => {
       const hitDistance = distance(explosion, tankCenter(tank));
-      if (hitDistance > profile.blast) return null;
-      const total = Math.min(
-        profile.maxDamage,
-        Math.round(
-          profile.maxDamage * (1 - hitDistance / profile.blast),
-        ),
-      );
+      const isDirect = hitDistance <= ARTILLERY_TANK_RADIUS;
+      if (!isDirect && hitDistance > profile.blast) return null;
+      let total = isDirect
+        ? profile.directDamage
+        : Math.round(
+            profile.maxSplash *
+              Math.max(0, 1 - hitDistance / profile.blast),
+          );
       if (total <= 0) return null;
+      if (isArtilleryInCrater(terrain, tank.x)) {
+        // 弹坑提供地面掩护；钻地弹专门克制掩体。
+        total = profile.pierceFortify
+          ? total + 10
+          : Math.floor(total * 0.85);
+      }
       const fortifyAbsorbed = profile.pierceFortify
         ? 0
         : Math.min(tank.fortify, total);
@@ -175,11 +90,13 @@ function craterTerrain(
   radius: number,
   depth: number,
 ): number[] {
+  // terrain 存的是 SVG 地面线 y 坐标：值越大，画面位置越低。
+  // 弹坑要向下挖，所以这里是增加 y，而不是减少。
   return terrain.map((height, x) => {
     const distanceToBlast = Math.abs(x - explosion.x);
     if (distanceToBlast > radius) return height;
     const falloff = 1 - distanceToBlast / (radius + 1);
-    return Math.max(0, height - Math.round(depth * falloff));
+    return Math.min(ARTILLERY_MAX_Y - 5, height + Math.round(depth * falloff));
   });
 }
 
@@ -283,7 +200,7 @@ export function fireArtillery(
     return error("INVALID_POWER", "力度必须在 10–100 之间");
   }
 
-  const profile = AMMO_PROFILES[ammo];
+  const profile = ARTILLERY_AMMO_PROFILES[ammo];
   if (!profile) {
     return error("INVALID_AMMO", "未知弹药");
   }
@@ -293,16 +210,22 @@ export function fireArtillery(
     return error("INVALID_PLAYER", "你的坦克已被击毁");
   }
   if (ammo !== "standard" && shooter.ammo[ammo] <= 0) {
-    return error("NO_AMMO", `${AMMO_LABEL[ammo]}已经用完`);
+    return error("NO_AMMO", `${ARTILLERY_AMMO_LABEL[ammo]}已经用完`);
   }
 
-  const { path, explosion } = simulateShot(
-    state,
+  const { path, explosion } = simulateArtilleryShot(
+    state.terrain,
+    state.tanks,
     shooter,
     angle,
     power,
   );
-  const damages = damageFromExplosion(state.tanks, explosion, profile);
+  const damages = damageFromExplosion(
+    state.tanks,
+    explosion,
+    profile,
+    state.terrain,
+  );
   const damageBySeat = new Map(
     damages.map((damage) => [damage.seat, damage]),
   );
@@ -466,8 +389,4 @@ export function actArtillery(
   return fireArtillery(state, ctx.actor.seat, angle, power, ammo);
 }
 
-export function artilleryAmmoProfile(ammo: ArtilleryAmmoType): AmmoProfile {
-  return AMMO_PROFILES[ammo];
-}
 
-export const ARTILLERY_AMMO_LABEL = AMMO_LABEL;

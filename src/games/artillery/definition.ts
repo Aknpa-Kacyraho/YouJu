@@ -26,11 +26,11 @@ export const artillery = defineGame<ArtilleryState, ArtilleryView>({
     estimatedMinutes: 10,
     tags: ["classic", "artillery", "versus", "ranked", "quick"],
   },
-  stateVersion: 2,
+  stateVersion: 3,
   configSchema: z.object({}),
   parseState: parseArtilleryState,
   migrateState: (state, fromVersion) =>
-    fromVersion === 1
+    fromVersion === 1 || fromVersion === 2
       ? migrateArtilleryState(state)
       : parseArtilleryState(state),
   create: (input) => createArtilleryState(input.players, input.seed),

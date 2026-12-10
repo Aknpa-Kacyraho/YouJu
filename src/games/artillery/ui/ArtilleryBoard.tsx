@@ -7,7 +7,7 @@ import {
   type ArtilleryAmmoType,
   type ArtilleryView,
 } from "../rules/types";
-import { ARTILLERY_AMMO_LABEL } from "../rules/actions";
+import { ARTILLERY_AMMO_LABEL } from "../rules/ammo";
 import { FOCUS_RING } from "@/components/focus-ring";
 import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 import { acceptGameSnapshot } from "@/games/shared/game-sse-sync";
@@ -70,6 +70,9 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [building, setBuilding] = useState(false);
+  const [shotFrame, setShotFrame] = useState<{ x: number; y: number } | null>(
+    null,
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -94,6 +97,65 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
 
   const view = game?.view;
   const finished = Boolean(game?.finished) || view?.phase === "finished";
+
+  const shotKey = view?.lastShot
+    ? `${game?.revision ?? 0}-${view.lastShot.seat}`
+    : null;
+
+  useEffect(() => {
+    const shot = view?.lastShot;
+    if (!shot || shot.path.length < 2) return;
+    const points = shot.path;
+    const segments: Array<{
+      ax: number;
+      ay: number;
+      bx: number;
+      by: number;
+      len: number;
+      start: number;
+    }> = [];
+    let total = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1]!;
+      const to = points[index]!;
+      const len = Math.hypot(to.x - from.x, to.y - from.y);
+      segments.push({
+        ax: from.x,
+        ay: from.y,
+        bx: to.x,
+        by: to.y,
+        len,
+        start: total,
+      });
+      total += len;
+    }
+    const duration = 2600;
+    const startedAt = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const distance = total * t;
+      const segment =
+        segments.find((entry) => distance <= entry.start + entry.len) ??
+        segments[segments.length - 1]!;
+      const local =
+        segment.len === 0
+          ? 0
+          : Math.min(1, (distance - segment.start) / segment.len);
+      setShotFrame({
+        x: segment.ax + (segment.bx - segment.ax) * local,
+        y: segment.ay + (segment.by - segment.ay) * local,
+      });
+      if (t < 1) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        setShotFrame(null);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shotKey]);
 
   useEffect(() => {
     const kick = setTimeout(() => void refresh(), 0);
@@ -247,12 +309,23 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
     ? {
         x:
           myMuzzle.x +
-          Math.cos((effectiveAngle * Math.PI) / 180) * 8,
+          Math.cos((effectiveAngle * Math.PI) / 180) * 12,
         y:
           myMuzzle.y -
-          Math.sin((effectiveAngle * Math.PI) / 180) * 8,
+          Math.sin((effectiveAngle * Math.PI) / 180) * 12,
       }
     : null;
+
+  const camera = shotFrame
+    ? {
+        x: Math.max(-20, Math.min(60, shotFrame.x - 60)),
+        y: Math.max(-30, Math.min(18, shotFrame.y - 36)),
+      }
+    : null;
+  const svgViewBox = camera
+    ? `${camera.x} ${camera.y} 120 72`
+    : "0 0 150 90";
+
   const turnLabel = myTurn
     ? "轮到你开炮"
     : finished
@@ -333,7 +406,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
       <section className="rounded-3xl border border-line bg-surface p-2 sm:p-4">
         <div className="overflow-hidden rounded-2xl border border-[#0b2a25] bg-[#0f2f29]">
           <svg
-            viewBox="0 0 100 60"
+            viewBox={svgViewBox}
             role="img"
             aria-label="炮术战场"
             className="h-auto w-full"
@@ -346,7 +419,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
               points={terrainPoints}
               fill="none"
               stroke="#2a6a5e"
-              strokeWidth="0.8"
+              strokeWidth="1.2"
             />
 
             {pathPoints ? (
@@ -355,7 +428,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                   points={pathPoints}
                   fill="none"
                   stroke="#e6c17a"
-                  strokeWidth="0.7"
+                  strokeWidth="1"
                   pathLength={1}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -364,28 +437,46 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
               </g>
             ) : null}
 
-            {view.lastShot ? (
+            {shotFrame ? (
+              <g pointerEvents="none">
+                <circle
+                  cx={shotFrame.x}
+                  cy={shotFrame.y}
+                  r="3.6"
+                  fill="#ffd7a0"
+                  opacity="0.2"
+                />
+                <circle
+                  cx={shotFrame.x}
+                  cy={shotFrame.y}
+                  r="1.8"
+                  fill="#ffd7a0"
+                />
+              </g>
+            ) : null}
+
+            {view.lastShot && !shotFrame ? (
               <g key={`blast-${game.revision}`} pointerEvents="none">
                 <circle
                   cx={view.lastShot.explosion.x}
                   cy={view.lastShot.explosion.y}
-                  r="2.6"
+                  r="4"
                   fill="#ffd7a0"
                   className="artillery-flash"
                 />
                 <circle
                   cx={view.lastShot.explosion.x}
                   cy={view.lastShot.explosion.y}
-                  r="6"
+                  r="9"
                   fill="none"
                   stroke="#e05b5b"
-                  strokeWidth="0.9"
+                  strokeWidth="1.3"
                   className="artillery-blast"
                 />
                 <circle
                   cx={view.lastShot.explosion.x}
                   cy={view.lastShot.explosion.y}
-                  r="1.3"
+                  r="2"
                   fill="#e05b5b"
                   opacity="0.9"
                 />
@@ -393,9 +484,9 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                   <text
                     key={damage.seat}
                     x={view.lastShot!.explosion.x}
-                    y={view.lastShot!.explosion.y - 5 - index * 3.4}
+                    y={view.lastShot!.explosion.y - 7.5 - index * 5.1}
                     textAnchor="middle"
-                    fontSize="3.4"
+                    fontSize="5"
                     fontWeight="700"
                     fill="#ffd7a0"
                     className="artillery-damage"
@@ -410,65 +501,65 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
               const color = seatColor(view, tank.seat);
               const dead = tank.hp <= 0;
               const active = !finished && view.currentSeat === tank.seat;
-              const hpWidth = (tank.hp / 100) * 8;
+              const hpWidth = (tank.hp / 100) * 12;
               return (
                 <g key={tank.seat} opacity={dead ? 0.45 : 1}>
                   <rect
-                    x={tank.x - 2.5}
-                    y={tank.y - 4}
-                    width="5"
-                    height="4"
-                    rx="1"
+                    x={tank.x - 3.75}
+                    y={tank.y - 6}
+                    width="7.5"
+                    height="6"
+                    rx="1.5"
                     fill={dead ? "#56616d" : color}
                     stroke={active ? "#e6edf3" : "#0b2a25"}
-                    strokeWidth={active ? "0.7" : "0.3"}
+                    strokeWidth={active ? "1" : "0.5"}
                   />
                   <line
                     x1={tank.x}
-                    y1={tank.y - 3.5}
-                    x2={tank.x + (tank.x < 50 ? 2.4 : -2.4)}
-                    y2={tank.y - 5.2}
+                    y1={tank.y - 5.25}
+                    x2={tank.x + (tank.x < 75 ? 3.6 : -3.6)}
+                    y2={tank.y - 7.8}
                     stroke={dead ? "#56616d" : color}
-                    strokeWidth="0.8"
+                    strokeWidth="1.2"
                   />
                   <rect
-                    x={tank.x - 4}
-                    y={tank.y - 9.6}
-                    width="8"
-                    height="0.9"
-                    rx="0.45"
+                    x={tank.x - 6}
+                    y={tank.y - 14.4}
+                    width="12"
+                    height="1.35"
+                    rx="0.675"
                     fill="#0b2a25"
                   />
                   <rect
-                    x={tank.x - 4}
-                    y={tank.y - 9.6}
-                    width={(tank.fortify / ARTILLERY_MAX_FORTIFY) * 8}
-                    height="0.9"
-                    rx="0.45"
+                    x={tank.x - 6}
+                    y={tank.y - 14.4}
+                    width={(tank.fortify / ARTILLERY_MAX_FORTIFY) * 12}
+                    height="1.35"
+                    rx="0.675"
                     fill="#3fa6a0"
                   />
                   <rect
-                    x={tank.x - 4}
-                    y={tank.y - 8}
-                    width="8"
-                    height="1.2"
-                    rx="0.6"
+                    x={tank.x - 6}
+                    y={tank.y - 12}
+                    width="12"
+                    height="1.8"
+                    rx="0.9"
                     fill="#0b2a25"
                   />
                   <rect
-                    x={tank.x - 4}
-                    y={tank.y - 8}
+                    x={tank.x - 6}
+                    y={tank.y - 12}
                     width={hpWidth}
-                    height="1.2"
-                    rx="0.6"
+                    height="1.8"
+                    rx="0.9"
                     fill={dead ? "#56616d" : "#4fae86"}
                   />
                   {dead ? (
                     <text
                       x={tank.x}
-                      y={tank.y - 3}
+                      y={tank.y - 4.5}
                       textAnchor="middle"
-                      fontSize="3"
+                      fontSize="4.5"
                       fill="#e6edf3"
                     >
                       ×
@@ -485,7 +576,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                 x2={aimEnd.x}
                 y2={aimEnd.y}
                 stroke="#e6edf3"
-                strokeWidth="0.7"
+                strokeWidth="1"
                 strokeDasharray="1.2 1"
               />
             ) : null}
@@ -611,7 +702,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
               ? notice
               : view.lastShot
                 ? `爆炸结果：${damageText}`
-                : "0° 向右，90° 向上，180° 向左；允许自伤。"}
+                : "0° 向右，90° 向上，180° 向左；力度越大飞得越远。"}
           </p>
         </div>
 

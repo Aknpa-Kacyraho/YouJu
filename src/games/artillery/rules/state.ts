@@ -7,6 +7,8 @@ import {
   ARTILLERY_MAX_HP,
   ARTILLERY_MAX_PLAYERS,
   ARTILLERY_MAX_SHOTS_PER_PLAYER,
+  ARTILLERY_MAX_X,
+  ARTILLERY_MAX_Y,
   ARTILLERY_MIN_PLAYERS,
   ARTILLERY_TERRAIN_POINTS,
   type ArtilleryState,
@@ -19,21 +21,21 @@ const pointSchema = z.object({
 });
 
 const stateSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   seed: z.string().min(1),
   seatOrder: z
     .array(z.number().int().min(0).max(5))
     .min(ARTILLERY_MIN_PLAYERS)
     .max(ARTILLERY_MAX_PLAYERS),
   terrain: z
-    .array(z.number().int().min(0).max(60))
+    .array(z.number().int().min(0).max(ARTILLERY_MAX_Y))
     .length(ARTILLERY_TERRAIN_POINTS),
   tanks: z
     .array(
       z.object({
         seat: z.number().int().min(0).max(5),
-        x: z.number().int().min(0).max(100),
-        y: z.number().int().min(0).max(60),
+        x: z.number().int().min(0).max(ARTILLERY_MAX_X),
+        y: z.number().int().min(0).max(ARTILLERY_MAX_Y),
         hp: z.number().int().min(0).max(ARTILLERY_MAX_HP),
         fortify: z.number().int().min(0).max(ARTILLERY_MAX_FORTIFY),
         ammo: z.object({
@@ -89,17 +91,17 @@ function terrainForSeed(seed: string): number[] {
   const offset = fnv1a(seed) % 101;
   return Array.from({ length: ARTILLERY_TERRAIN_POINTS }, (_, x) => {
     const height =
-      40 +
-      7 * Math.sin((x + offset) * 0.11) +
-      4 * Math.sin((x + offset) * 0.29);
-    return Math.max(30, Math.min(50, Math.round(height)));
+      62 +
+      9 * Math.sin((x + offset) * 0.11) +
+      5 * Math.sin((x + offset) * 0.29);
+    return Math.max(50, Math.min(80, Math.round(height)));
   });
 }
 
 function tankXs(playerCount: number): number[] {
-  if (playerCount === 2) return [16, 84];
-  if (playerCount === 3) return [12, 50, 88];
-  return [10, 36, 64, 90];
+  if (playerCount === 2) return [30, 120];
+  if (playerCount === 3) return [22, 75, 128];
+  return [18, 55, 95, 132];
 }
 
 export function maxArtilleryShots(state: ArtilleryState): number {
@@ -145,7 +147,7 @@ export function createArtilleryState(
   );
 
   return {
-    version: 2,
+    version: 3,
     seed,
     seatOrder,
     terrain,
@@ -164,17 +166,12 @@ export function parseArtilleryState(input: unknown): ArtilleryState {
 }
 
 /**
- * v1 没有工事、特殊弹药和 build 行动。迁移时工事给 0（不白送优势），
- * 特殊弹药给 0（旧局不补发），但允许每名玩家修筑一次工事。
+ * v1 → v2：补工事、特殊弹药和 build 行动。旧局不白送工事/弹药。
+ * v2 → v3：地图 100×60 → 150×90，地形、坦克、弹道坐标按 1.5 倍缩放。
  */
-export function migrateArtilleryState(input: unknown): ArtilleryState {
-  const raw = input as Record<string, unknown>;
-  if (raw.version !== 1) {
-    throw new Error(
-      `unsupported artillery state version ${String(raw.version)}`,
-    );
-  }
-
+function upgradeArtilleryV1ToV2(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
   const tanks = Array.isArray(raw.tanks)
     ? raw.tanks.map((entry) => {
         const tank = entry as Record<string, unknown>;
@@ -205,12 +202,66 @@ export function migrateArtilleryState(input: unknown): ArtilleryState {
         }
       : null;
 
+  return { ...raw, version: 2, tanks, lastShot };
+}
+
+function upgradeArtilleryV2ToV3(
+  raw: Record<string, unknown>,
+): ArtilleryState {
+  const scale = (value: unknown): number =>
+    Math.round((typeof value === "number" ? value : 0) * 1.5);
+
+  const terrain = Array.isArray(raw.terrain)
+    ? raw.terrain.map((height) => scale(height))
+    : [];
+  const tanks = Array.isArray(raw.tanks)
+    ? raw.tanks.map((entry) => {
+        const tank = entry as Record<string, unknown>;
+        return { ...tank, x: scale(tank.x), y: scale(tank.y) };
+      })
+    : [];
+  const lastShot =
+    raw.lastShot && typeof raw.lastShot === "object"
+      ? {
+          ...(raw.lastShot as Record<string, unknown>),
+          path: Array.isArray(
+            (raw.lastShot as Record<string, unknown>).path,
+          )
+            ? (
+                (raw.lastShot as Record<string, unknown>).path as unknown[]
+              ).map((entry) => {
+                const point = entry as Record<string, unknown>;
+                return { x: scale(point.x), y: scale(point.y) };
+              })
+            : [],
+          explosion: (() => {
+            const point = (raw.lastShot as Record<string, unknown>)
+              .explosion as Record<string, unknown> | undefined;
+            return { x: scale(point?.x), y: scale(point?.y) };
+          })(),
+        }
+      : null;
+
   return parseArtilleryState({
     ...raw,
-    version: 2,
+    version: 3,
+    terrain,
     tanks,
     lastShot,
   });
+}
+
+export function migrateArtilleryState(input: unknown): ArtilleryState {
+  const raw = input as Record<string, unknown>;
+  if (raw.version === 1) {
+    return upgradeArtilleryV2ToV3(upgradeArtilleryV1ToV2(raw));
+  }
+  if (raw.version === 2) {
+    return upgradeArtilleryV2ToV3(raw);
+  }
+  throw new Error(
+    `unsupported artillery state version ${String(raw.version)}`,
+  );
 }
 
 export function runtimeArtilleryStatus(state: ArtilleryState) {

@@ -7,7 +7,9 @@ export const ARTILLERY_MAX_DAMAGE = 40;
 export const ARTILLERY_MAX_SHOTS_PER_PLAYER = 6;
 export const ARTILLERY_MAX_SHOT_COUNT =
   ARTILLERY_MAX_PLAYERS * ARTILLERY_MAX_SHOTS_PER_PLAYER;
-export const ARTILLERY_TERRAIN_POINTS = 101;
+export const ARTILLERY_TERRAIN_POINTS = 151;
+export const ARTILLERY_MAX_X = 150;
+export const ARTILLERY_MAX_Y = 90;
 export const ARTILLERY_MAX_FORTIFY = 30;
 export const ARTILLERY_HEAVY_AMMO = 1;
 export const ARTILLERY_DIGGER_AMMO = 1;
@@ -55,7 +57,7 @@ export interface ArtilleryShot {
 }
 
 export interface ArtilleryState {
-  version: 2;
+  version: 3;
   seed: string;
   seatOrder: number[];
   terrain: number[];
@@ -68,7 +70,7 @@ export interface ArtilleryState {
 }
 
 export interface ArtilleryView {
-  version: 2;
+  version: 3;
   seatOrder: number[];
   terrain: number[];
   tanks: ArtilleryTank[];
