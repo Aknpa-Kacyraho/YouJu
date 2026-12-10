@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import type { ArtilleryView } from "../rules/types";
+import {
+  ARTILLERY_MAX_FORTIFY,
+  type ArtilleryAmmoType,
+  type ArtilleryView,
+} from "../rules/types";
+import { ARTILLERY_AMMO_LABEL } from "../rules/actions";
 import { FOCUS_RING } from "@/components/focus-ring";
 import { GameForfeitButton } from "@/games/shared/GameForfeitButton";
 import { acceptGameSnapshot } from "@/games/shared/game-sse-sync";
@@ -60,8 +65,10 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
   const [game, setGame] = useState<GameDto | null>(null);
   const [angle, setAngle] = useState<number | null>(null);
   const [power, setPower] = useState<number | null>(null);
+  const [ammo, setAmmo] = useState<ArtilleryAmmoType>("standard");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [building, setBuilding] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -137,7 +144,10 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
           const name =
             game?.players.find((player) => player.seat === damage.seat)
               ?.displayName ?? `座位 ${damage.seat + 1}`;
-          return `${name} -${damage.amount}`;
+          const parts: string[] = [];
+          if (damage.amount > 0) parts.push(`HP -${damage.amount}`);
+          if (damage.fortify > 0) parts.push(`工事 -${damage.fortify}`);
+          return `${name} ${parts.join(" / ")}`;
         })
         .join("，")
     : "未命中";
@@ -158,6 +168,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
             payload: {
               angle: effectiveAngle,
               power: effectivePower,
+              ammo,
             },
           }),
         },
@@ -167,12 +178,42 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
       } else {
         setAngle(null);
         setPower(null);
+        if (ammo !== "standard") setAmmo("standard");
         await refresh();
       }
     } catch {
       setError("网络异常，请稍后重试。");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function build() {
+    if (!game || !view || !myTurn || building) return;
+    setBuilding(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/games/${encodeURIComponent(gameId)}/actions`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            actionId: crypto.randomUUID(),
+            type: "build",
+            payload: {},
+          }),
+        },
+      );
+      if (!response.ok) {
+        setError(await readError(response));
+      } else {
+        await refresh();
+      }
+    } catch {
+      setError("网络异常，请稍后重试。");
+    } finally {
+      setBuilding(false);
     }
   }
 
@@ -263,8 +304,13 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                     {seatLabel(view, tank.seat)}
                   </span>
                 </span>
-                <span className="text-lg font-semibold tabular-nums text-ink">
-                  {tank.hp}
+                <span className="text-right leading-tight">
+                  <span className="block text-lg font-semibold tabular-nums text-ink">
+                    {tank.hp}
+                  </span>
+                  <span className="block text-[10px] tabular-nums text-islands">
+                    工事 {tank.fortify}
+                  </span>
                 </span>
               </div>
               <p className="mt-0.5 truncate text-[11px] text-ink-muted">
@@ -349,7 +395,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                     fill="#ffd7a0"
                     className="artillery-damage"
                   >
-                    -{damage.amount}
+                    -{damage.amount + damage.fortify}
                   </text>
                 ))}
               </g>
@@ -379,6 +425,22 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
                     y2={tank.y - 5.2}
                     stroke={dead ? "#56616d" : color}
                     strokeWidth="0.8"
+                  />
+                  <rect
+                    x={tank.x - 4}
+                    y={tank.y - 9.6}
+                    width="8"
+                    height="0.9"
+                    rx="0.45"
+                    fill="#0b2a25"
+                  />
+                  <rect
+                    x={tank.x - 4}
+                    y={tank.y - 9.6}
+                    width={(tank.fortify / ARTILLERY_MAX_FORTIFY) * 8}
+                    height="0.9"
+                    rx="0.45"
+                    fill="#3fa6a0"
                   />
                   <rect
                     x={tank.x - 4}
@@ -434,7 +496,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
           </span>
           <span>
             {view.lastShot
-              ? `上一发：${seatLabel(view, view.lastShot.seat)} · ${view.lastShot.angle}° / ${view.lastShot.power}`
+              ? `上一发：${seatLabel(view, view.lastShot.seat)} · ${ARTILLERY_AMMO_LABEL[view.lastShot.ammo]} · ${view.lastShot.angle}° / ${view.lastShot.power}`
               : "还没有开炮"}
           </span>
         </div>
@@ -480,15 +542,65 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
           </label>
         </div>
 
+        <div className="mt-3">
+          <p className="text-[13px] text-ink-muted">弹药</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(["standard", "heavy", "digger"] as const).map((type) => {
+              const stock =
+                type === "standard" ? null : (myTank?.ammo[type] ?? 0);
+              const disabled =
+                !myTurn ||
+                submitting ||
+                building ||
+                (stock !== null && stock <= 0);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setAmmo(type)}
+                  aria-pressed={ammo === type}
+                  disabled={disabled}
+                  className={`min-h-11 rounded-full border px-4 text-[13px] disabled:opacity-40 ${
+                    ammo === type
+                      ? "border-brand bg-brand/15 text-brand"
+                      : "border-line text-ink-muted hover:border-brand/40 hover:text-brand"
+                  } ${FOCUS_RING}`}
+                >
+                  {ARTILLERY_AMMO_LABEL[type]}
+                  {stock !== null ? ` × ${stock}` : ""}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[12px] leading-5 text-ink-muted">
+            重弹：大范围高伤。钻地弹：无视工事，炸出深坑。标准弹不单独计数。
+          </p>
+        </div>
+
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => void fire()}
-            disabled={!myTurn || submitting}
+            disabled={!myTurn || submitting || building}
             className={`min-h-11 rounded-full border border-brand/50 bg-brand/15 px-6 text-[15px] text-brand disabled:opacity-50 ${FOCUS_RING}`}
           >
             {submitting ? "开炮中…" : "开炮"}
           </button>
+          {myTurn &&
+          myTank &&
+          myTank.canBuild &&
+          myTank.fortify < ARTILLERY_MAX_FORTIFY ? (
+            <button
+              type="button"
+              onClick={() => void build()}
+              disabled={building || submitting}
+              className={`min-h-11 rounded-full border border-islands/50 bg-islands/10 px-5 text-[14px] text-islands disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              {building
+                ? "修筑中…"
+                : `修筑工事 +${ARTILLERY_MAX_FORTIFY - myTank.fortify}`}
+            </button>
+          ) : null}
           <p className="text-[13px] text-ink-muted">
             {view.lastShot
               ? `爆炸结果：${damageText}`

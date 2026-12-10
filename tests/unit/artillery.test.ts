@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildArtillery,
   finishArtillery,
   fireArtillery,
 } from "@/games/artillery/rules/actions";
 import {
   createArtilleryState,
   maxArtilleryShots,
+  migrateArtilleryState,
 } from "@/games/artillery/rules/state";
 import type {
   ArtilleryShot,
@@ -13,6 +15,8 @@ import type {
   ArtilleryTank,
 } from "@/games/artillery/rules/types";
 import { projectArtillery } from "@/games/artillery/projection";
+import { artillery } from "@/games/artillery/definition";
+import { parseGameState } from "@/platform/engine/definitions";
 
 function players(count: number) {
   return Array.from({ length: count }, (_, seat) => ({
@@ -20,6 +24,25 @@ function players(count: number) {
     seat,
     displayName: `炮手 ${seat}`,
   }));
+}
+
+function tank(
+  seat: number,
+  x: number,
+  y: number,
+  hp: number,
+  overrides: Partial<ArtilleryTank> = {},
+): ArtilleryTank {
+  return {
+    seat,
+    x,
+    y,
+    hp,
+    fortify: 0,
+    ammo: { heavy: 0, digger: 0 },
+    canBuild: false,
+    ...overrides,
+  };
 }
 
 function base(count = 2, seed = "artillery-test"): ArtilleryState {
@@ -44,12 +67,17 @@ function flatState(
 }
 
 describe("artillery setup", () => {
-  it("creates tanks with 100 HP and a 101-point terrain", () => {
+  it("creates tanks with HP, fortify, ammo and a 101-point terrain", () => {
     const state = base(2);
+    expect(state.version).toBe(2);
     expect(state.seatOrder).toEqual([0, 1]);
     expect(state.terrain).toHaveLength(101);
     expect(state.tanks).toHaveLength(2);
-    expect(state.tanks.every((tank) => tank.hp === 100)).toBe(true);
+    expect(state.tanks.every((entry) => entry.hp === 100)).toBe(true);
+    expect(state.tanks.every((entry) => entry.fortify === 30)).toBe(true);
+    expect(state.tanks.every((entry) => entry.ammo.heavy === 1)).toBe(true);
+    expect(state.tanks.every((entry) => entry.ammo.digger === 1)).toBe(true);
+    expect(state.tanks.every((entry) => entry.canBuild)).toBe(true);
     expect(state.shotCount).toBe(0);
     expect(state.phase).toBe("playing");
     expect(maxArtilleryShots(state)).toBe(12);
@@ -74,13 +102,46 @@ describe("artillery setup", () => {
       ),
     ).toThrow();
   });
+
+  it("migrates v1 tanks and shots to the fortify/ammo schema", () => {
+    const state = base(2);
+    const legacy = {
+      ...state,
+      version: 1 as const,
+      tanks: state.tanks.map((entry) => ({
+        seat: entry.seat,
+        x: entry.x,
+        y: entry.y,
+        hp: entry.hp,
+      })),
+      lastShot: {
+        seat: 0,
+        angle: 45,
+        power: 40,
+        path: [{ x: 0, y: 0 }],
+        explosion: { x: 0, y: 0 },
+        damages: [{ seat: 1, amount: 10 }],
+      },
+    };
+
+    const migrated = migrateArtilleryState(legacy);
+    expect(migrated.version).toBe(2);
+    expect(migrated.tanks.every((entry) => entry.fortify === 0)).toBe(true);
+    expect(migrated.tanks.every((entry) => entry.ammo.heavy === 0)).toBe(true);
+    expect(migrated.tanks.every((entry) => entry.canBuild)).toBe(true);
+    expect(migrated.lastShot?.ammo).toBe("standard");
+    expect(migrated.lastShot?.damages[0]?.fortify).toBe(0);
+
+    const viaPlatform = parseGameState(artillery, legacy) as ArtilleryState;
+    expect(viaPlatform.version).toBe(2);
+  });
 });
 
 describe("artillery shots", () => {
-  it("rejects out-of-turn, bad angle/power and dead shooters", () => {
+  it("rejects out-of-turn, bad angle/power, bad ammo and dead shooters", () => {
     const state = flatState([
-      { seat: 0, x: 20, y: 40, hp: 100 },
-      { seat: 1, x: 50, y: 40, hp: 100 },
+      tank(0, 20, 40, 100),
+      tank(1, 50, 40, 100),
     ]);
 
     const outOfTurn = fireArtillery(state, 1, 45, 25);
@@ -95,6 +156,10 @@ describe("artillery shots", () => {
     expect(badPower.ok).toBe(false);
     if (!badPower.ok) expect(badPower.error.code).toBe("INVALID_POWER");
 
+    const noAmmo = fireArtillery(state, 0, 45, 25, "heavy");
+    expect(noAmmo.ok).toBe(false);
+    if (!noAmmo.ok) expect(noAmmo.error.code).toBe("NO_AMMO");
+
     const finished = fireArtillery(
       { ...state, phase: "finished" },
       0,
@@ -107,10 +172,7 @@ describe("artillery shots", () => {
     const dead = fireArtillery(
       {
         ...state,
-        tanks: [
-          { seat: 0, x: 20, y: 40, hp: 0 },
-          { seat: 1, x: 50, y: 40, hp: 100 },
-        ],
+        tanks: [tank(0, 20, 40, 0), tank(1, 50, 40, 100)],
       },
       0,
       45,
@@ -122,8 +184,8 @@ describe("artillery shots", () => {
 
   it("flies a ballistic path and damages a nearby tank", () => {
     const state = flatState([
-      { seat: 0, x: 20, y: 40, hp: 100 },
-      { seat: 1, x: 50, y: 40, hp: 100 },
+      tank(0, 20, 40, 100),
+      tank(1, 50, 40, 100),
     ]);
 
     const result = fireArtillery(state, 0, 45, 25);
@@ -132,7 +194,8 @@ describe("artillery shots", () => {
 
     expect(result.value.state.shotCount).toBe(1);
     expect(result.value.state.lastShot?.path.length).toBeGreaterThan(2);
-    const target = result.value.state.tanks.find((tank) => tank.seat === 1)!;
+    expect(result.value.state.lastShot?.ammo).toBe("standard");
+    const target = result.value.state.tanks.find((entry) => entry.seat === 1)!;
     expect(target.hp).toBeLessThan(100);
     expect(
       result.value.state.lastShot?.damages.some(
@@ -141,24 +204,108 @@ describe("artillery shots", () => {
     ).toBe(true);
   });
 
-  it("allows self-damage from a low shot", () => {
+  it("lets fortify absorb damage before HP", () => {
     const state = flatState([
-      { seat: 0, x: 20, y: 40, hp: 100 },
-      { seat: 1, x: 80, y: 40, hp: 100 },
+      tank(0, 20, 40, 100),
+      tank(1, 50, 40, 100, { fortify: 30 }),
+    ]);
+
+    const result = fireArtillery(state, 0, 45, 25);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const target = result.value.state.tanks.find((entry) => entry.seat === 1)!;
+    const damage = result.value.state.lastShot!.damages.find(
+      (entry) => entry.seat === 1,
+    )!;
+    expect(damage.fortify).toBeGreaterThan(0);
+    expect(target.fortify).toBe(30 - damage.fortify);
+    expect(target.hp).toBe(100 - damage.amount);
+    expect(target.hp).toBeGreaterThanOrEqual(60);
+  });
+
+  it("heavy ammo breaks fortify and is consumed", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100, { ammo: { heavy: 1, digger: 0 } }),
+      tank(1, 50, 40, 100, { fortify: 30 }),
+    ]);
+
+    const result = fireArtillery(state, 0, 45, 25, "heavy");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const shooter = result.value.state.tanks.find((entry) => entry.seat === 0)!;
+    const target = result.value.state.tanks.find((entry) => entry.seat === 1)!;
+    expect(shooter.ammo.heavy).toBe(0);
+    expect(target.fortify).toBe(0);
+    expect(target.hp).toBeLessThan(100);
+
+    const again = fireArtillery(
+      { ...result.value.state, currentSeat: 0 },
+      0,
+      45,
+      25,
+      "heavy",
+    );
+    expect(again.ok).toBe(false);
+    if (!again.ok) expect(again.error.code).toBe("NO_AMMO");
+  });
+
+  it("digger ammo pierces fortify and digs a deeper crater", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100, { ammo: { heavy: 0, digger: 1 } }),
+      tank(1, 50, 40, 100, { fortify: 30 }),
+    ]);
+
+    const result = fireArtillery(state, 0, 45, 25, "digger");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const target = result.value.state.tanks.find((entry) => entry.seat === 1)!;
+    const damage = result.value.state.lastShot!.damages.find(
+      (entry) => entry.seat === 1,
+    )!;
+    expect(damage.fortify).toBe(0);
+    expect(target.fortify).toBe(30);
+    expect(target.hp).toBeLessThan(100);
+    const craterX = Math.round(result.value.state.lastShot!.explosion.x);
+    expect(result.value.state.terrain[craterX]!).toBeLessThan(40);
+  });
+
+  it("digs terrain around the explosion and settles tanks", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100),
+      tank(1, 50, 40, 100),
     ]);
 
     const result = fireArtillery(state, 0, 0, 10);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    const shooter = result.value.state.tanks.find((tank) => tank.seat === 0)!;
+    const craterX = Math.round(result.value.state.lastShot!.explosion.x);
+    expect(result.value.state.terrain[craterX]!).toBeLessThan(40);
+    const target = result.value.state.tanks.find((entry) => entry.seat === 1)!;
+    expect(target.y).toBe(result.value.state.terrain[50]!);
+  });
+
+  it("allows self-damage from a low shot", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100),
+      tank(1, 80, 40, 100),
+    ]);
+
+    const result = fireArtillery(state, 0, 0, 10);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const shooter = result.value.state.tanks.find((entry) => entry.seat === 0)!;
     expect(shooter.hp).toBeLessThan(100);
   });
 
   it("kills a target and finishes with one survivor", () => {
     const state = flatState([
-      { seat: 0, x: 20, y: 40, hp: 100 },
-      { seat: 1, x: 50, y: 40, hp: 5 },
+      tank(0, 20, 40, 100),
+      tank(1, 50, 40, 5),
     ]);
 
     const result = fireArtillery(state, 0, 45, 25);
@@ -172,10 +319,7 @@ describe("artillery shots", () => {
 
   it("ends by HP when the shot limit is reached", () => {
     const state = flatState(
-      [
-        { seat: 0, x: 20, y: 40, hp: 100 },
-        { seat: 1, x: 80, y: 40, hp: 100 },
-      ],
+      [tank(0, 20, 40, 100), tank(1, 80, 40, 100)],
       { shotCount: 11 },
     );
 
@@ -189,11 +333,65 @@ describe("artillery shots", () => {
   });
 });
 
+describe("artillery fortify building", () => {
+  it("repairs fortify once and passes the turn without using a shot", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100, { fortify: 10, canBuild: true }),
+      tank(1, 80, 40, 100, { canBuild: true }),
+    ]);
+
+    const result = buildArtillery(state, 0);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.state.tanks[0]!.fortify).toBe(30);
+    expect(result.value.state.tanks[0]!.canBuild).toBe(false);
+    expect(result.value.state.shotCount).toBe(0);
+    expect(result.value.state.currentSeat).toBe(1);
+  });
+
+  it("rejects a second build, a full fortify and out-of-turn builds", () => {
+    const state = flatState([
+      tank(0, 20, 40, 100, { fortify: 10, canBuild: true }),
+      tank(1, 80, 40, 100, { canBuild: true }),
+    ]);
+
+    const outOfTurn = buildArtillery(state, 1);
+    expect(outOfTurn.ok).toBe(false);
+    if (!outOfTurn.ok) expect(outOfTurn.error.code).toBe("NOT_YOUR_TURN");
+
+    const first = buildArtillery(state, 0);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const again = buildArtillery(first.value.state, 1);
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    const second = buildArtillery(again.value.state, 0);
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error.code).toBe("NO_BUILD");
+
+    const full = buildArtillery(
+      {
+        ...state,
+        currentSeat: 0,
+        tanks: [
+          tank(0, 20, 40, 100, { fortify: 30, canBuild: true }),
+          tank(1, 80, 40, 100),
+        ],
+      },
+      0,
+    );
+    expect(full.ok).toBe(false);
+    if (!full.ok) expect(full.error.code).toBe("FORTIFY_FULL");
+  });
+});
+
 describe("artillery tie scoring", () => {
   const dummyShot: ArtilleryShot = {
     seat: 0,
     angle: 45,
     power: 40,
+    ammo: "standard",
     path: [{ x: 0, y: 0 }],
     explosion: { x: 0, y: 0 },
     damages: [],
@@ -204,10 +402,10 @@ describe("artillery tie scoring", () => {
     const result = finishArtillery(
       state,
       [
-        { seat: 0, x: 10, y: 40, hp: 50 },
-        { seat: 1, x: 36, y: 40, hp: 50 },
-        { seat: 2, x: 64, y: 40, hp: 10 },
-        { seat: 3, x: 90, y: 40, hp: 10 },
+        tank(0, 10, 40, 50),
+        tank(1, 36, 40, 50),
+        tank(2, 64, 40, 10),
+        tank(3, 90, 40, 10),
       ],
       24,
       dummyShot,
@@ -223,10 +421,10 @@ describe("artillery tie scoring", () => {
     const result = finishArtillery(
       state,
       [
-        { seat: 0, x: 10, y: 40, hp: 50 },
-        { seat: 1, x: 36, y: 40, hp: 50 },
-        { seat: 2, x: 64, y: 40, hp: 50 },
-        { seat: 3, x: 90, y: 40, hp: 50 },
+        tank(0, 10, 40, 50),
+        tank(1, 36, 40, 50),
+        tank(2, 64, 40, 50),
+        tank(3, 90, 40, 50),
       ],
       24,
       dummyShot,
@@ -239,10 +437,10 @@ describe("artillery tie scoring", () => {
 });
 
 describe("artillery projection", () => {
-  it("returns public terrain, tanks and max shots", () => {
+  it("returns public terrain, tanks, fortify, ammo and max shots", () => {
     const state = flatState([
-      { seat: 0, x: 20, y: 40, hp: 100 },
-      { seat: 1, x: 50, y: 40, hp: 80 },
+      tank(0, 20, 40, 100, { fortify: 20, canBuild: true }),
+      tank(1, 50, 40, 80),
     ]);
     const view = projectArtillery(state, {
       kind: "player",
@@ -253,12 +451,16 @@ describe("artillery projection", () => {
     expect(view.selfSeat).toBe(0);
     expect(view.terrain).toEqual(state.terrain);
     expect(view.tanks).toHaveLength(2);
+    expect(view.tanks[0]!.fortify).toBe(20);
+    expect(view.tanks[0]!.canBuild).toBe(true);
     expect(view.maxShots).toBe(12);
     expect(view.lastShot).toBeNull();
 
     view.tanks[0]!.hp = 0;
+    view.tanks[0]!.ammo.heavy = 9;
     view.terrain[0] = 0;
     expect(state.tanks[0]?.hp).toBe(100);
+    expect(state.tanks[0]?.ammo.heavy).toBe(0);
     expect(state.terrain[0]).not.toBe(0);
   });
 
@@ -274,22 +476,39 @@ describe("artillery projection", () => {
 });
 
 describe("artillery simulation", () => {
-  it("finishes 100 deterministic games", () => {
+  it("finishes 100 deterministic games with mixed ammo and builds", () => {
     for (let game = 0; game < 100; game += 1) {
       const count = 2 + (game % 3);
       let state = base(count, `artillery-simulation-${game}`);
-      for (let step = 0; step < maxArtilleryShots(state); step += 1) {
-        if (state.phase === "finished") break;
-        const result = fireArtillery(
-          state,
-          state.currentSeat,
-          45,
-          55,
-        );
+      let guard = 0;
+
+      while (state.phase !== "finished" && guard < 200) {
+        guard += 1;
+        const seat = state.currentSeat;
+        const tank = state.tanks.find((entry) => entry.seat === seat)!;
+
+        if (tank.canBuild && tank.fortify < 30 && (game + guard) % 5 === 0) {
+          const built = buildArtillery(state, seat);
+          if (!built.ok) throw new Error(built.error.code);
+          state = built.value.state;
+          continue;
+        }
+
+        const ammo =
+          tank.ammo.heavy > 0
+            ? "heavy"
+            : tank.ammo.digger > 0
+              ? "digger"
+              : "standard";
+        const angle = 30 + ((game * 7 + guard * 13) % 121);
+        const power = 10 + ((game * 11 + guard * 17) % 91);
+        const result = fireArtillery(state, seat, angle, power, ammo);
         if (!result.ok) throw new Error(result.error.code);
         state = result.value.state;
       }
+
       expect(state.phase).toBe("finished");
+      expect(guard).toBeLessThan(200);
       expect(() => JSON.stringify(state)).not.toThrow();
     }
   });

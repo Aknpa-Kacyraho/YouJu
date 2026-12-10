@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { PlayerRef } from "../../contract";
 import {
+  ARTILLERY_DIGGER_AMMO,
+  ARTILLERY_HEAVY_AMMO,
+  ARTILLERY_MAX_FORTIFY,
   ARTILLERY_MAX_HP,
   ARTILLERY_MAX_PLAYERS,
   ARTILLERY_MAX_SHOTS_PER_PLAYER,
@@ -16,7 +19,7 @@ const pointSchema = z.object({
 });
 
 const stateSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   seed: z.string().min(1),
   seatOrder: z
     .array(z.number().int().min(0).max(5))
@@ -32,6 +35,12 @@ const stateSchema = z.object({
         x: z.number().int().min(0).max(100),
         y: z.number().int().min(0).max(60),
         hp: z.number().int().min(0).max(ARTILLERY_MAX_HP),
+        fortify: z.number().int().min(0).max(ARTILLERY_MAX_FORTIFY),
+        ammo: z.object({
+          heavy: z.number().int().min(0).max(ARTILLERY_HEAVY_AMMO),
+          digger: z.number().int().min(0).max(ARTILLERY_DIGGER_AMMO),
+        }),
+        canBuild: z.boolean(),
       }),
     )
     .min(ARTILLERY_MIN_PLAYERS)
@@ -51,6 +60,7 @@ const stateSchema = z.object({
       seat: z.number().int().min(0).max(5),
       angle: z.number().int().min(0).max(180),
       power: z.number().int().min(10).max(100),
+      ammo: z.enum(["standard", "heavy", "digger"]),
       path: z.array(pointSchema).max(240),
       explosion: pointSchema,
       damages: z
@@ -58,6 +68,7 @@ const stateSchema = z.object({
           z.object({
             seat: z.number().int().min(0).max(5),
             amount: z.number().int().min(0),
+            fortify: z.number().int().min(0),
           }),
         )
         .max(ARTILLERY_MAX_PLAYERS),
@@ -124,11 +135,17 @@ export function createArtilleryState(
       x,
       y: terrain[x]!,
       hp: ARTILLERY_MAX_HP,
+      fortify: ARTILLERY_MAX_FORTIFY,
+      ammo: {
+        heavy: ARTILLERY_HEAVY_AMMO,
+        digger: ARTILLERY_DIGGER_AMMO,
+      },
+      canBuild: true,
     }),
   );
 
   return {
-    version: 1,
+    version: 2,
     seed,
     seatOrder,
     terrain,
@@ -144,6 +161,56 @@ export function createArtilleryState(
 
 export function parseArtilleryState(input: unknown): ArtilleryState {
   return stateSchema.parse(input);
+}
+
+/**
+ * v1 没有工事、特殊弹药和 build 行动。迁移时工事给 0（不白送优势），
+ * 特殊弹药给 0（旧局不补发），但允许每名玩家修筑一次工事。
+ */
+export function migrateArtilleryState(input: unknown): ArtilleryState {
+  const raw = input as Record<string, unknown>;
+  if (raw.version !== 1) {
+    throw new Error(
+      `unsupported artillery state version ${String(raw.version)}`,
+    );
+  }
+
+  const tanks = Array.isArray(raw.tanks)
+    ? raw.tanks.map((entry) => {
+        const tank = entry as Record<string, unknown>;
+        return {
+          ...tank,
+          fortify: 0,
+          ammo: { heavy: 0, digger: 0 },
+          canBuild: true,
+        };
+      })
+    : [];
+
+  const lastShot =
+    raw.lastShot && typeof raw.lastShot === "object"
+      ? {
+          ...(raw.lastShot as Record<string, unknown>),
+          ammo: "standard",
+          damages: Array.isArray(
+            (raw.lastShot as Record<string, unknown>).damages,
+          )
+            ? (
+                (raw.lastShot as Record<string, unknown>).damages as unknown[]
+              ).map((entry) => ({
+                ...(entry as Record<string, unknown>),
+                fortify: 0,
+              }))
+            : [],
+        }
+      : null;
+
+  return parseArtilleryState({
+    ...raw,
+    version: 2,
+    tanks,
+    lastShot,
+  });
 }
 
 export function runtimeArtilleryStatus(state: ArtilleryState) {

@@ -50,12 +50,18 @@ function request(
 
 interface ArtilleryView {
   seatOrder: number[];
-  tanks: Array<{ seat: number; hp: number }>;
+  tanks: Array<{
+    seat: number;
+    hp: number;
+    fortify: number;
+    ammo: { heavy: number; digger: number };
+    canBuild: boolean;
+  }>;
   currentSeat: number;
   shotCount: number;
   maxShots: number;
   phase: string;
-  lastShot: unknown;
+  lastShot: { ammo: string; damages: Array<{ amount: number; fortify: number }> } | null;
 }
 
 interface GameDto {
@@ -158,5 +164,92 @@ describe("artillery engine wiring", () => {
     expect(nextView.view.lastShot).not.toBeNull();
     expect(nextView.view.phase).toBe("playing");
     expect(nextView.view.currentSeat).not.toBe(firstView.view.currentSeat);
+  });
+
+  it("enforces fortify build and special ammo over the API", async () => {
+    const { host, guest, gameId } = await createAndStartArtillery();
+    const firstView = await getGame(host.headers, gameId);
+    const hostSeat = firstView.selfSeat;
+    const firstIsHost = firstView.view.currentSeat === hostSeat;
+    const firstHeaders = firstIsHost ? host.headers : guest.headers;
+
+    // 工事满时不能修筑。
+    const fullBuild = await gameActionRoute(
+      request(`/api/games/${gameId}/actions`, {
+        method: "POST",
+        headers: firstHeaders,
+        body: {
+          actionId: crypto.randomUUID(),
+          type: "build",
+          payload: {},
+        },
+      }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    expect(fullBuild.status).toBe(422);
+
+    // 重弹发射后库存扣减。
+    const heavyShot = await gameActionRoute(
+      request(`/api/games/${gameId}/actions`, {
+        method: "POST",
+        headers: firstHeaders,
+        body: {
+          actionId: crypto.randomUUID(),
+          type: "fire",
+          payload: { angle: 45, power: 55, ammo: "heavy" },
+        },
+      }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    expect(heavyShot.status).toBe(200);
+
+    const afterHeavy = await getGame(host.headers, gameId);
+    const shooterSeat = firstView.view.currentSeat;
+    const shooter = afterHeavy.view.tanks.find(
+      (tank) => tank.seat === shooterSeat,
+    )!;
+    expect(shooter.ammo.heavy).toBe(0);
+    expect(afterHeavy.view.lastShot?.ammo).toBe("heavy");
+    expect(afterHeavy.view.shotCount).toBe(1);
+
+    // 对手开一炮，把回合交回先手。
+    const secondSeat = afterHeavy.view.currentSeat;
+    const secondHeaders =
+      secondSeat === hostSeat ? host.headers : guest.headers;
+    const secondShot = await gameActionRoute(
+      request(`/api/games/${gameId}/actions`, {
+        method: "POST",
+        headers: secondHeaders,
+        body: {
+          actionId: crypto.randomUUID(),
+          type: "fire",
+          payload: { angle: 45, power: 55, ammo: "standard" },
+        },
+      }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    expect(secondShot.status).toBe(200);
+
+    const beforeBuild = await getGame(host.headers, gameId);
+    const buildSeat = beforeBuild.view.currentSeat;
+    const buildHeaders =
+      buildSeat === hostSeat ? host.headers : guest.headers;
+
+    // 重弹用完后再提交重弹会被拒绝（先手回合）。
+    const noAmmo = await gameActionRoute(
+      request(`/api/games/${gameId}/actions`, {
+        method: "POST",
+        headers: buildHeaders,
+        body: {
+          actionId: crypto.randomUUID(),
+          type: "fire",
+          payload: { angle: 45, power: 55, ammo: "heavy" },
+        },
+      }),
+      { params: Promise.resolve({ gameId }) },
+    );
+    // 如果先手的重弹已用完，这里必须是 422；若回合属于对手则 422 也可能是
+    // NOT_YOUR_TURN，所以只断言非 200。
+    expect(noAmmo.status).toBe(422);
   });
 });

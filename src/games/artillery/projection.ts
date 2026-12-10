@@ -21,7 +21,10 @@ export function projectArtillery(
     version: state.version,
     seatOrder: [...state.seatOrder],
     terrain: [...state.terrain],
-    tanks: state.tanks.map((tank) => ({ ...tank })),
+    tanks: state.tanks.map((tank) => ({
+      ...tank,
+      ammo: { ...tank.ammo },
+    })),
     currentSeat: state.currentSeat,
     phase: state.phase,
     winnerSeats: [...state.winnerSeats],
