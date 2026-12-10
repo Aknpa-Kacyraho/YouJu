@@ -10,10 +10,8 @@ export const ROOM_RETENTION = {
   finishedDays: 30,
   /** CLOSED 且无 Game、无聊天记录的房间超过该天数后可物理删除。 */
   closedDays: 30,
-  /** 空 LOBBY（没有成员）超过该小时数后转 CLOSED。 */
+  /** 快速局 LOBBY 创建超过该小时数后转 CLOSED；房间码是一次性的。 */
   lobbyIdleHours: 24,
-  /** 有成员的 LOBBY 超过该天数后也转 CLOSED，避免永久占位。 */
-  lobbyMaxDays: 7,
   batchSize: 100,
 } as const;
 
@@ -105,26 +103,20 @@ export async function closeStaleFinishedRooms(
 }
 
 /**
- * 列出应关闭的 LOBBY：
- * - 没有成员且创建超过 24 小时；
- * - 有成员但创建超过 7 天。
- * 只关状态，不物理删除，聊天与成员记录保留给后续保留期处理。
+ * 列出应关闭的 LOBBY：创建超过 24 小时即关闭，不管有没有成员。
+ * 快速局房间码是一次性的，长期不开始的房间没有保留价值。
  */
 export async function listStaleLobbyRooms(
   now = Date.now(),
   limit = ROOM_RETENTION.batchSize,
 ): Promise<RetentionCandidate[]> {
-  const idleCutoff = new Date(
+  const cutoff = new Date(
     now - ROOM_RETENTION.lobbyIdleHours * 60 * 60_000,
   );
-  const maxCutoff = new Date(now - ROOM_RETENTION.lobbyMaxDays * DAY_MS);
   const rooms = await prisma.room.findMany({
     where: {
       status: ROOM_STATUS.LOBBY,
-      OR: [
-        { createdAt: { lt: maxCutoff } },
-        { createdAt: { lt: idleCutoff }, members: { none: {} } },
-      ],
+      createdAt: { lt: cutoff },
     },
     select: {
       id: true,

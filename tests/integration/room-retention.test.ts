@@ -149,20 +149,20 @@ describe("room retention", () => {
     expect(await closeStaleLobbyRooms(now)).toBe(0);
   });
 
-  it("keeps a LOBBY with members inside seven days", async () => {
+  it("keeps a LOBBY with members inside 24 hours", async () => {
     const { room } = await createHostedRoom();
     await prisma.room.update({
       where: { id: room.id },
-      data: { createdAt: new Date(now - 2 * DAY_MS) },
+      data: { createdAt: new Date(now - 2 * 60 * 60_000) },
     });
     expect(await closeStaleLobbyRooms(now)).toBe(0);
   });
 
-  it("closes a LOBBY with members after seven days", async () => {
+  it("closes a LOBBY with members after 24 hours", async () => {
     const { room } = await createHostedRoom();
     await prisma.room.update({
       where: { id: room.id },
-      data: { createdAt: new Date(now - 8 * DAY_MS) },
+      data: { createdAt: new Date(now - 25 * 60 * 60_000) },
     });
     expect(await closeStaleLobbyRooms(now)).toBe(1);
   });
