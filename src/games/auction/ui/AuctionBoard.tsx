@@ -233,6 +233,7 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
       ) : null}
 
       <section className="grid gap-4 sm:grid-cols-2">
+        {view.lot ? (
         <article className="overflow-hidden rounded-2xl border border-line bg-surface p-4">
           <h2 className="text-xl font-medium text-ink">本轮拍品</h2>
           {view.lot ? (
@@ -276,10 +277,9 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
                 你的情报：{view.lot.info}
               </p>
             </>
-          ) : (
-            <p className="mt-2 text-[15px] text-ink-muted">没有拍品</p>
-          )}
+          ) : null}
         </article>
+        ) : null}
 
         <article className="rounded-2xl border border-line bg-surface p-4">
           <h2 className="text-xl font-medium text-ink">你的状态</h2>

@@ -67,6 +67,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
   const [power, setPower] = useState<number | null>(null);
   const [ammo, setAmmo] = useState<ArtilleryAmmoType>("standard");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [building, setBuilding] = useState(false);
 
@@ -178,6 +179,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
       } else {
         setAngle(null);
         setPower(null);
+        setNotice("");
         if (ammo !== "standard") setAmmo("standard");
         await refresh();
       }
@@ -208,6 +210,7 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
       if (!response.ok) {
         setError(await readError(response));
       } else {
+        setNotice("工事已修复。");
         await refresh();
       }
     } catch {
@@ -604,9 +607,11 @@ export function ArtilleryBoard({ gameId }: { gameId: string }) {
             </button>
           ) : null}
           <p className="text-[13px] text-ink-muted">
-            {view.lastShot
-              ? `爆炸结果：${damageText}`
-              : "0° 向右，90° 向上，180° 向左；允许自伤。"}
+            {notice
+              ? notice
+              : view.lastShot
+                ? `爆炸结果：${damageText}`
+                : "0° 向右，90° 向上，180° 向左；允许自伤。"}
           </p>
         </div>
 
