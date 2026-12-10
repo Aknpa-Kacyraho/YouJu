@@ -19,7 +19,7 @@ export const demoQuick = defineGame<DemoQuickState, DemoQuickView>({
     modes: ["quick"],
     players: { min: 4, max: 6 },
     estimatedMinutes: 3,
-    tags: ["demo", "quick", "cards"],
+    tags: ["demo", "quick", "cards", "archived"],
   },
   stateVersion: 1,
   configSchema: z.object({}),

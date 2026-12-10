@@ -154,11 +154,9 @@ describe("game HTTP routes", () => {
       data: { games: Array<{ id: string; players: { min: number } }> };
     };
     const ids = payload.data.games.map((game) => game.id);
-    expect(ids).toContain("demo-quick");
+    expect(ids).not.toContain("demo-quick");
     expect(ids).not.toContain("engine-fixture");
-    expect(
-      payload.data.games.find((game) => game.id === "demo-quick")?.players.min,
-    ).toBe(4);
+    expect(ids).toContain("connect-four");
   });
 
   it("enforces host-only start and returns the same game idempotently", async () => {

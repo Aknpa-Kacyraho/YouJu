@@ -64,7 +64,7 @@ npm.cmd run dev
 - P2-A 决策：`docs/decisions/p2-room-game-lifecycle.md`
 - P2-A 验收：`docs/verification/p2a-acceptance.md`（65 项 Vitest、64 项 HTTP 验收，`npm run verify` 通过）
 - P2-B 验收：`docs/verification/p2b-acceptance.md`（74 项 Vitest、73 项 HTTP 验收、桌面/窄屏 UI 验收，`npm run verify` 通过）
-- 示例游戏规则：`docs/rules/demo-quick.md`（暗牌竞速，4～6 人）
+- 归档示例游戏：`docs/rules/demo-quick.md`（暗牌竞速，4～6 人；代码保留，不再从 `/api/games` 暴露）
 - 已接入 2p 游戏规则：`docs/rules/coop.md`（共谋，2 人合作解谜）
 - P3 设计提案：`docs/decisions/p3-persistent-game-design.md`（长期游戏状态机、结算恢复与截止时间设计；待审查，未实现）
 - P3-1 计划：`docs/decisions/p3-1-implementation-plan.md`（仅 Schema、契约与纯测试；待审查，未实现）
