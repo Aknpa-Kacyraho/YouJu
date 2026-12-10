@@ -170,6 +170,53 @@ describe("night rampart simulation", () => {
     expect(result.leaked).toBeGreaterThan(0);
   });
 
+  it("cannon splash clears a cluster in fewer ticks than single-target", () => {
+    const enemies = [4.9, 5, 5.1].map((progress, index) => ({
+      id: 900 + index,
+      hp: 12,
+      maxHp: 12,
+      progress,
+      speed: 0,
+      boss: false,
+      reward: 0,
+    }));
+    const cannon = simulateWave(
+      [{ slot: 3, ownerSeat: 0, type: "cannon", level: 1 }],
+      1,
+      enemies,
+    );
+    const arrow = simulateWave(
+      [{ slot: 3, ownerSeat: 0, type: "arrow", level: 1 }],
+      1,
+      enemies,
+    );
+    expect(cannon.kills).toBe(3);
+    expect(arrow.kills).toBe(3);
+    expect(cannon.ticks).toBeLessThan(arrow.ticks);
+  });
+
+  it("frost lengthens a tanky enemy's run", () => {
+    const enemies = [
+      {
+        id: 901,
+        hp: 1000,
+        maxHp: 1000,
+        progress: 0,
+        speed: 1,
+        boss: false,
+        reward: 0,
+      },
+    ];
+    const none = simulateWave([], 1, enemies);
+    const frost = simulateWave(
+      [{ slot: 1, ownerSeat: 0, type: "frost", level: 1 }],
+      1,
+      enemies,
+    );
+    expect(none.ticks).toBe(20);
+    expect(frost.ticks).toBeGreaterThan(none.ticks);
+  });
+
   it("wins eight waves with a simple build-and-upgrade plan", () => {
     let state = base(4, "night-sim");
     for (let wave = 1; wave <= 8 && state.phase === "playing"; wave += 1) {

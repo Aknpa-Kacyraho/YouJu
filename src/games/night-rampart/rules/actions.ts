@@ -30,6 +30,7 @@ interface SimulatedWave {
   baseDamage: number;
   goldEarned: number;
   towerDamage: number;
+  ticks: number;
   remaining: NightRampartEnemy[];
   log: string[];
 }
@@ -112,8 +113,11 @@ function damageEnemy(
 export function simulateWave(
   towers: readonly NightRampartTower[],
   wave: number,
+  enemiesOverride?: readonly NightRampartEnemy[],
 ): SimulatedWave {
-  const enemies = spawnWave(wave);
+  const enemies: EnemyInSim[] = (
+    enemiesOverride ?? spawnWave(wave)
+  ).map((enemy) => ({ ...enemy, slowed: false }));
   const result = {
     kills: 0,
     leaked: 0,
@@ -192,6 +196,7 @@ export function simulateWave(
 
   return {
     ...result,
+    ticks,
     remaining,
     log,
   };
