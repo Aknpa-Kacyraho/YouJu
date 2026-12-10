@@ -35,7 +35,7 @@ async function signUp(email: string, password: string) {
 }
 
 describe("Better Auth integration", () => {
-  it("persists a 7-day session and default role/status", async () => {
+  it("persists a 30-day session and default role/status", async () => {
     const email = `auth-${crypto.randomUUID()}@example.test`;
     const password = "CorrectHorseBattery9!";
     const { response } = await signUp(email, password);
@@ -58,8 +58,8 @@ describe("Better Auth integration", () => {
       where: { userId: user.id },
     });
     const days = (session.expiresAt.getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(6.9);
-    expect(days).toBeLessThan(7.1);
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
   });
 
   it("enforces user, registered, and admin guards from server-side data", async () => {

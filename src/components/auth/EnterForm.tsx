@@ -17,6 +17,7 @@ export function EnterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(true);
   const [twoFactor, setTwoFactor] = useState(false);
   const [trustDevice, setTrustDevice] = useState(true);
   const [useBackupCode, setUseBackupCode] = useState(false);
@@ -93,7 +94,8 @@ export function EnterForm() {
 
       const endpoint =
         mode === "guest" ? "/api/auth/guest" : "/api/auth/sign-in/email";
-      const body = mode === "guest" ? { name } : { email, password };
+      const body =
+        mode === "guest" ? { name } : { email, password, rememberMe };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -269,6 +271,14 @@ export function EnterForm() {
                 className="mt-2 min-h-11 w-full rounded-xl border border-line bg-canvas px-3 text-ink focus:border-brand"
                 placeholder="至少 10 位"
               />
+            </label>
+            <label className="flex items-center gap-2 text-[14px] text-ink-muted">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+              />
+              在此设备上记住登录 30 天
             </label>
           </>
         )}

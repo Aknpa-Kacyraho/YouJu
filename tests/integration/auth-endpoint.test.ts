@@ -112,6 +112,9 @@ describe("P1-AUTH direct Better Auth sign-up", () => {
     expect(login.status).toBe(200);
     const cookies = login.headers.getSetCookie();
     expect(cookies.length).toBeGreaterThan(0);
+    expect(
+      cookies.some((cookie) => /Max-Age=2592000/i.test(cookie)),
+    ).toBe(true);
     const headers = new Headers({
       cookie: cookies
         .map((cookie) => cookie.split(";")[0])

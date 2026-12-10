@@ -31,7 +31,8 @@ export const auth = betterAuth({
     autoSignIn: true,
   },
   session: {
-    expiresIn: 60 * 60 * 24 * 7,
+    // 登录后保持 30 天；活跃用户每天刷新一次，避免每次打开都要重新登录。
+    expiresIn: 60 * 60 * 24 * 30,
     updateAge: 60 * 60 * 24,
   },
   user: {
