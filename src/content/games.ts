@@ -46,6 +46,82 @@ export function hasGameRatings(ratings: GameRatings): boolean {
 // 评分由站点所有者填写；未填写时前台显示「待评分」。
 export const gameEntries: GameEntry[] = [
   {
+    slug: "drunken-goddess-reflux",
+    title: "酒鬼女神的酒诡",
+    originalTitle: "Drunken Goddess Reflux",
+    platform: "PC（Steam）",
+    year: "2026",
+    developer: "Alliance Arts / WHO YOU",
+    cover: "/hub/games/drunken-goddess-reflux/cover.webp",
+    hero: "/hub/games/drunken-goddess-reflux/hero.webp",
+    screenshots: [
+      "/hub/games/drunken-goddess-reflux/screen-1.webp",
+      "/hub/games/drunken-goddess-reflux/screen-2.webp",
+    ],
+    review:
+      "和一位爱你爱到想杀了你的酒魔，在玻璃小酒杯的俄罗斯轮盘里拼酒。喝得越醉越能打破规则，用醉汉专属的把戏把对方灌到吐魂；七个以上的毁灭结局、霓虹色的地狱酒吧和一首很洗脑的主题曲，让这一晚短促又疯癫。含成人向内容。",
+    ratings: { ...emptyRatings },
+    externalUrl: "https://store.steampowered.com/app/4150720/",
+    sourceNote: "封面与截图来自 Steam 商店页。",
+  },
+  {
+    slug: "crimson-desert",
+    title: "红色沙漠",
+    originalTitle: "Crimson Desert",
+    platform: "PC / PS5 / Xbox Series X|S / Mac",
+    year: "2026",
+    developer: "Pearl Abyss",
+    cover: "/hub/games/crimson-desert/cover.webp",
+    hero: "/hub/games/crimson-desert/hero.webp",
+    screenshots: [
+      "/hub/games/crimson-desert/screen-1.webp",
+      "/hub/games/crimson-desert/screen-2.webp",
+    ],
+    review:
+      "Pearl Abyss 的开放世界动作冒险。帕卫尔大陆有平原、沙漠、遗迹和天空领域，攀爬、滑翔、骑龙与多套武器的连招都塞进同一张地图；主线之外还能经营营地、钓鱼、狩猎和染色。体量巨大，适合想在一张地图里长期探索和打架的人。",
+    ratings: { ...emptyRatings },
+    externalUrl: "https://store.steampowered.com/app/3321460/",
+    sourceNote: "封面与截图来自 Steam 商店页（增强版）。",
+  },
+  {
+    slug: "schrodingers-call",
+    title: "薛定谔的电话",
+    originalTitle: "Schrödinger's Call",
+    platform: "PC / Switch / Switch 2",
+    year: "2026",
+    developer: "Acrobatic Chirimenjako",
+    cover: "/hub/games/schrodingers-call/cover.webp",
+    hero: "/hub/games/schrodingers-call/hero.webp",
+    screenshots: [
+      "/hub/games/schrodingers-call/screen-1.webp",
+      "/hub/games/schrodingers-call/screen-2.webp",
+    ],
+    review:
+      "月球坠落，世界只剩最后 21 纳秒。失忆的少女玛丽守在一部电话前，倾听那些无法接受死亡的灵魂留下最后的话。绘本般的画面、音乐和文字贴得很紧，把“倾听”本身做成了玩法；不靠复杂分支，靠一个个遗憾慢慢压到心里。",
+    ratings: { ...emptyRatings },
+    externalUrl: "https://store.steampowered.com/app/2090390/",
+    sourceNote: "封面与截图来自 Steam 商店页。",
+  },
+  {
+    slug: "seven-days-locked-room",
+    title: "SEVEN DAYS 未知的密室生活",
+    originalTitle: "SEVEN DAYS: Secrets of Living in the Locked Room",
+    platform: "PC（Steam）",
+    year: "2026",
+    developer: "ぽめ屋",
+    cover: "/hub/games/seven-days-locked-room/cover.webp",
+    hero: "/hub/games/seven-days-locked-room/hero.webp",
+    screenshots: [
+      "/hub/games/seven-days-locked-room/screen-1.webp",
+      "/hub/games/seven-days-locked-room/screen-2.webp",
+    ],
+    review:
+      "记者与制药千金一觉醒来被关进同一间密室，自称绑架犯的少女露娜通过屏幕下达七天指令。第一人称探索、双人合作解谜和每晚的梦境交替推进，黑白美术把压迫感拉得很紧；包含真相结局与两个 Bad Ending，题材涉及监禁、绑架与自杀暗示。含成人向内容。",
+    ratings: { ...emptyRatings },
+    externalUrl: "https://store.steampowered.com/app/4996610/",
+    sourceNote: "封面与截图来自 Steam 商店页。",
+  },
+  {
     slug: "raging-loop",
     title: "人狼村之谜",
     originalTitle: "レイジングループ / Raging Loop",
