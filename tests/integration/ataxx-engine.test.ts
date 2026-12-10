@@ -118,14 +118,16 @@ async function getGame(
 }
 
 describe("ataxx engine wiring", () => {
-  it("lists the game and accepts a legal move", async () => {
+  it("keeps the archived game out of the lobby and accepts a legal move", async () => {
     const listResponse = await listGamesRoute(
       request("/api/games", { headers: (await signInGuest()).headers }),
     );
     const listPayload = (await listResponse.json()) as {
       data: { games: Array<{ id: string }> };
     };
-    expect(listPayload.data.games.map((game) => game.id)).toContain("ataxx");
+    expect(listPayload.data.games.map((game) => game.id)).not.toContain(
+      "ataxx",
+    );
 
     const { host, guest, gameId } = await createAndStartAtaxx();
     const firstView = await getGame(host.headers, gameId);

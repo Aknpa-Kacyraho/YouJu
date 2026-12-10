@@ -118,14 +118,14 @@ async function getGame(headers: Headers, gameId: string): Promise<GameView["game
 }
 
 describe("connect-four engine wiring", () => {
-  it("lists the game and lets the current player drop a disc", async () => {
+  it("keeps the archived game out of the lobby and lets the current player drop a disc", async () => {
     const listResponse = await listGamesRoute(
       request("/api/games", { headers: (await signInGuest()).headers }),
     );
     const listPayload = (await listResponse.json()) as {
       data: { games: Array<{ id: string }> };
     };
-    expect(listPayload.data.games.map((game) => game.id)).toContain(
+    expect(listPayload.data.games.map((game) => game.id)).not.toContain(
       "connect-four",
     );
 

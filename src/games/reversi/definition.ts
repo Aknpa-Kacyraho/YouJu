@@ -20,7 +20,7 @@ export const reversi = defineGame<ReversiState, ReversiView>({
     departurePolicy: "forfeit-opponent",
     players: { min: 2, max: 2 },
     estimatedMinutes: 10,
-    tags: ["classic", "board", "versus", "ranked", "quick"],
+    tags: ["classic", "board", "versus", "ranked", "quick", "archived"],
   },
   stateVersion: 1,
   configSchema: z.object({}),

@@ -403,8 +403,9 @@ describe("game lifecycle", () => {
     const ids = payload.data.games.map((game) => game.id);
     expect(ids).not.toContain("coop-station");
     expect(ids).not.toContain("cat-mouse");
+    expect(ids).not.toContain("sync");
     expect(ids).toContain("auction");
-    expect(ids).toContain("sync");
+    expect(ids).toContain("artillery");
   });
 
   it("allows a 2p auction to start and submit one round", async () => {

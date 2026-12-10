@@ -124,14 +124,16 @@ async function getGame(
 }
 
 describe("reversi engine wiring", () => {
-  it("lists the game and accepts a legal opening move", async () => {
+  it("keeps the archived game out of the lobby and accepts a legal opening move", async () => {
     const listResponse = await listGamesRoute(
       request("/api/games", { headers: (await signInGuest()).headers }),
     );
     const listPayload = (await listResponse.json()) as {
       data: { games: Array<{ id: string }> };
     };
-    expect(listPayload.data.games.map((game) => game.id)).toContain("reversi");
+    expect(listPayload.data.games.map((game) => game.id)).not.toContain(
+      "reversi",
+    );
 
     const { host, guest, gameId } = await createAndStartReversi();
     const firstView = await getGame(host.headers, gameId);

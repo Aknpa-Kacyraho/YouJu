@@ -19,7 +19,7 @@ export const sync = defineGame<SyncState, SyncView>({
     turnMode: "simultaneous",
     players: { min: 3, max: 4 },
     estimatedMinutes: 10,
-    tags: ["versus", "simultaneous", "strategy", "ranked", "quick"],
+    tags: ["versus", "simultaneous", "strategy", "ranked", "quick", "archived"],
   },
   stateVersion: 1,
   configSchema: z.object({}),

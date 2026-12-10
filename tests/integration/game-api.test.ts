@@ -156,7 +156,8 @@ describe("game HTTP routes", () => {
     const ids = payload.data.games.map((game) => game.id);
     expect(ids).not.toContain("demo-quick");
     expect(ids).not.toContain("engine-fixture");
-    expect(ids).toContain("connect-four");
+    expect(ids).not.toContain("connect-four");
+    expect(ids).toContain("artillery");
   });
 
   it("enforces host-only start and returns the same game idempotently", async () => {
