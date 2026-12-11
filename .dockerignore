@@ -9,6 +9,7 @@ data
 backups
 docs
 tests
+apps
 deploy
 .env
 .env.*

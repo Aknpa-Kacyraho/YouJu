@@ -5,7 +5,7 @@
 
 ## 0. 当前硬边界
 
-- `play.kacyraho.site` 已于 2026-12-05 公开开放，Caddy 反代 `app:3000`；公网 `/api/health` 404 是刻意设计，不要为监控改成公开。生产镜像 `youju:0.9.16`，回滚 `youju:0.9.15` / `youju:0.9.14` / `youju:0.9.13` / `youju:0.9.12` / `youju:0.9.11` / `youju:0.9.10` / `youju:0.9.9` / `youju:0.9.8` / `youju:0.9.7` / `youju:0.9.6` / `youju:0.9.4` / `youju:0.9.3` / `youju:0.9.2` / `youju:0.9.1` / `youju:0.9.0` / `youju:0.8.1`。ICP 与公安备案已通过。禁止用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，均需逐项授权。
+- `play.kacyraho.site` 已于 2026-12-05 公开开放，Caddy 反代 `app:3000`；公网 `/api/health` 404 是刻意设计，不要为监控改成公开。生产镜像 `youju:0.9.17`，回滚 `youju:0.9.16` / `youju:0.9.15` / `youju:0.9.14` / `youju:0.9.13` / `youju:0.9.12` / `youju:0.9.11` / `youju:0.9.10` / `youju:0.9.9` / `youju:0.9.8` / `youju:0.9.7` / `youju:0.9.6` / `youju:0.9.4` / `youju:0.9.3` / `youju:0.9.2` / `youju:0.9.1` / `youju:0.9.0` / `youju:0.8.1`。ICP 与公安备案已通过。禁止用隧道/镜像/临时 DNS 绕过备案；连接/修改 VPS、部署、停服、回滚、改 Caddy/DNS、生产 migration、删除数据或备份，均需逐项授权。
 - 已验收的 P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏：`artillery`《炮术》2–4p、`auction`《落槌》2–6p、`reverse-tavern`《逆页酒馆》2–4p 6 章 daily 剧情。`demo-quick`《暗牌竞速》、`connect-four`《四子棋》、`reversi`《黑白棋》、`ataxx`《翻色棋》、`sync`《同步》、`coop-station`《共谋》、`cat-mouse`《猫鼠》、`hinoti-tavern`《日之地酒馆》已归档，保留代码但不再从 `/api/games` 暴露。长期游戏只有 internal `persistent-fixture`；生产创建页“没有可创建的长期游戏”是预期，不要把 fixture 开到生产。当前主推《落槌》《逆页酒馆》，炮术要塞化 v2 待真实试玩；处于维护期：新游戏/新玩法先提案、外部评审并经用户确认，不擅自扩张。
 - 总排行榜从已结束且带 `ranked` 标签的快速游戏实时聚合，只统计注册玩家；游客、机器人、练习局、取消局不计入。不要为了排行榜改各游戏的结束路径。
@@ -27,6 +27,16 @@
 - Studio 备份/恢复：`npm.cmd run studio:backup`、`studio:restore -- --snapshot <archive> --target <dir>`、`studio:validate`；逻辑在 `src/lib/studio-backup.ts` + `scripts/studio-*.ts`，默认读 `data/studio`、写 `backups/studio`。生产由 `youju-tools` 容器 + `/opt/youju/studio-tools` 只读挂载运行，**不是 app 容器**；改脚本后同步 VPS 源文件，不要因此重建 app 镜像。`STUDIO_DATA_DIR`/`STUDIO_BACKUP_DIR` 可覆盖，`BACKUP_AGE_RECIPIENT` 控制 age 加密；生产 age identity 不在 VPS，完整恢复需离线演练。
 - 改中文文件用 `edit`/`write` 工具；不要用 PowerShell `Get-Content -Raw`/`Set-Content` 写回，本机控制台编码会把 UTF-8 中文变成乱码。
 - 依赖固定版本，不要 `npm install <pkg>@latest`（Prisma latest 可能指向 8 RC），也不要 `npm audit fix --force`（会降级 Prisma）；认证固定 `better-auth@1.7.27`。升级 Next/React/Prisma/Tailwind/Better Auth 需单独立项并跑通完整验证。
+
+## 1.1 本机 AI 创作工具（美术/配音）
+
+- `D:\Ai Talk` 是本机已授权的游戏美化工具目录，可直接用于游局的美术、配音与剧情辅助，不需要逐次申请：
+  - `WanGP2` / ComfyUI：角色立绘、表情/服装差分、场景、CG、图标、动画素材；
+  - `TTSsoft/AivisSpeech`：角色语音（日语 TTS，配中文字幕）；
+  - `SillyTavern`、`LMstudio`：剧情/角色对话草稿与文案辅助。
+- 工具可以读取其模型与配置，但不要修改 `D:\Ai Talk` 内的工具安装、模型和配置；生成产物只作为候选素材，最终采用的素材复制到仓库内（`public/`、`data/` 或 `docs/`），不把仓库文件写进 `D:\Ai Talk`。
+- 生成素材必须人工筛选、去重、检查版权与一致性；不得使用现有作品角色、真实人物肖像或未经授权的声音克隆。
+- 新增运行时素材要控制体积与格式，并同步备份/构建/部署说明；大文件不入库前先确认。
 
 ## 2. 入口与依赖方向
 
