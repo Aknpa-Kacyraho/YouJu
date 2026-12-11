@@ -46,6 +46,26 @@ export function hasGameRatings(ratings: GameRatings): boolean {
 // 评分由站点所有者填写；未填写时前台显示「待评分」。
 export const gameEntries: GameEntry[] = [
   {
+    slug: "doki-doki-literature-club",
+    title: "心跳文学部！",
+    originalTitle: "Doki Doki Literature Club!",
+    platform: "PC / Mac / Linux（免费）",
+    year: "2017",
+    developer: "Team Salvato",
+    cover: "/hub/games/doki-doki-literature-club/cover.webp",
+    hero: "/hub/games/doki-doki-literature-club/hero.webp",
+    screenshots: [
+      "/hub/games/doki-doki-literature-club/screen-1.webp",
+      "/hub/games/doki-doki-literature-club/screen-2.webp",
+    ],
+    review:
+      "四个女生、一个文学部和写诗的日常，看起来是再普通不过的校园恋爱喜剧——直到它不再打算继续假装。DDLC 把视觉小说的形式本身当成叙事机关，很多设计只有在第一次毫无防备时才会生效；不剧透，越少预习越好。含心理恐怖、自伤与自杀描写。",
+    ratings: { ...emptyRatings },
+    externalUrl:
+      "https://store.steampowered.com/app/698780/Doki_Doki_Literature_Club/",
+    sourceNote: "封面与截图来自 Steam 商店页。",
+  },
+  {
     slug: "drunken-goddess-reflux",
     title: "酒鬼女神的酒诡",
     originalTitle: "Drunken Goddess Reflux",
