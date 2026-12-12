@@ -193,6 +193,23 @@ sudo chown -R ubuntu:ubuntu /opt/starfall/dist
 - 容器 `youju-app-1` healthy；`https://play.kacyraho.site/` 200；首页 HTML 包含 `https://starfall.kacyraho.site`；卡片图 `https://play.kacyraho.site/starfall-guild/lysia-card.webp` 200。
 - 根 ESLint 不再扫描独立 Vite 应用 `apps/starfall-guild/**` 与 Node 服务 `apps/starfall-server/**`，避免把独立构建产物的规则误报成主站错误；两个子项目分别用自身 `npm run build` / `npm run test` 验证。
 
+## 5.10 最终验收与版本
+
+- `npm.cmd run verify`：lint 0 errors / 10 warnings、typecheck、560 tests、production build 全部通过。
+- `apps/starfall-guild`：`npm.cmd run build` + `npm.cmd run test` 通过（42 tests）。
+- 线上：
+  - `https://starfall.kacyraho.site/` 200，`/api/health` 200；
+  - 排行榜空榜；
+  - 375px 无横向滚动，console 无错误；
+  - 本地存档恢复为莉西亚上阵、1335 金币、15 契约、1 份自动备份。
+- 游局：
+  - `youju:0.9.18` 已加载并运行，`youju-app-1` healthy；
+  - `https://play.kacyraho.site/` 200；
+  - 首页卡片链接为 `https://starfall.kacyraho.site/`，卡片图 200；
+  - 浏览器 console 无错误，桌面/移动布局无横向溢出。
+- Git：提交 `89b3e62 feat(starfall): ship standalone guild game and homepage link`；标签 `youju-0.9.18` 已推送到远端。
+- 说明：真实 iPhone/Safari 和星织最终音色属于需要真实设备/主观试听的事项，本次未盲改；账号云存档仍是方案稿，未在本次部署中改动认证/数据库。
+
 ## 6. 回滚
 
 - 静态：`/opt/starfall/dist.bak-before-bg`（背景版）或 `/opt/starfall/dist.bak-before-redo`（首版）覆盖回 `dist` 内容。
