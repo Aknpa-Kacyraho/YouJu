@@ -151,7 +151,9 @@
 
 ## 5. 存档与迁移
 
-当前 `stateVersion = 2`。限定池上线时升到 3，新增：
+当前 `stateVersion = 2`。云存档与导出码使用同一份 `SaveState`，版本升级时两者都必须保持向后兼容；云存档的同步码、冲突与历史规则见 `starfall-cloud-save.md`。
+
+限定池上线时升到 3，新增：
 
 ```ts
 interface BannerPity {

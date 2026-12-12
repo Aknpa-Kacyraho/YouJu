@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "review_run_id": "ARL-6bd1eb67-99f1-43e6-aa66-8aa1e8cfc27a",
+  "candidate_sha": "abd2d42b6c2252e96a74d8d803e45895a5602a69",
+  "decision": "APPROVE",
+  "findings": [],
+  "test_assessment": {
+    "passed": [
+      "F-001 的核心断电窗口已从代码顺序上关闭：consumeInitMarker() 先 unlink 初始化标记，再调用 syncDirectory(true)，只有严格同步成功后才返回。",
+      "POSIX 上 EINVAL/ENOTSUP 在 strict 模式下会抛出 IO；consumeInitMarker() 将其转换为 IO 错误，atomicPersist() 因此不会继续执行文件备份和 rename。",
+      "标记 unlink 失败时会抛出 IO，写入中止；本轮提供的测试验证了阻塞目录场景下主文件不会被创建。",
+      "Windows 分支保留了对平台不支持目录 fsync 错误的兼容处理；生产 Linux/VPS 使用严格 POSIX 分支。",
+      "据本轮提供的结果，node cloud-save.test.mjs、node cloud-save.api.test.mjs 均通过。",
+      "据本轮提供的结果，星渡 build 通过，47 tests passed。",
+      "据本轮提供的生产 smoke 结果，register、upload、delete 流程通过，索引为空且没有 allow-init 标记。"
+    ],
+    "failed": [],
+    "not_run": [
+      "真实断电或文件系统故障注入。",
+      "POSIX EINVAL/ENOTSUP 目录 fsync 错误注入，验证严格模式确实阻止后续 rename。",
+      "真实 iPhone/Safari 验证。",
+      "高并发压力测试。"
+    ],
+    "insufficient_evidence": [
+      "未提供本轮完整 diff 和测试源码，测试结果按用户提供的信息采信，未独立执行。",
+      "未提供生产文件系统上的真实断电恢复演练；本次批准依据是所给代码顺序及错误处理逻辑，而非实测断电保证。"
+    ]
+  },
+  "architecture_assessment": {
+    "contract_consistency": "pass",
+    "lifecycle_correctness": "pass",
+    "compatibility": "pass",
+    "regression_risk": "low"
+  },
+  "final_rationale": "本轮首次初始化标记消费已改为严格目录同步，POSIX 不支持或无法完成目录同步时会在数据文件 rename 前失败，上一轮 F-001 指出的断电窗口已从代码路径上修复。"
+}

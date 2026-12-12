@@ -7,7 +7,7 @@ const BACKUP_KEY = "starfall-guild.save.v2.backups";
 const EXPORT_PREFIX = "SG2.";
 const LEGACY_EXPORT_PREFIX = "SG1.";
 
-function isSaveState(value: unknown): value is SaveState {
+export function isSaveState(value: unknown): value is SaveState {
   if (!value || typeof value !== "object") return false;
   const save = value as Partial<SaveState>;
   return (
@@ -81,11 +81,14 @@ export function loadSave(): SaveState {
   }
 }
 
-export function persistSave(save: SaveState): void {
+export function persistSave(save: SaveState): boolean {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    const serialized = JSON.stringify(save);
+    localStorage.setItem(SAVE_KEY, serialized);
+    return localStorage.getItem(SAVE_KEY) === serialized;
   } catch {
-    // 隐私模式/存储满时静默失败，游戏仍可继续
+    // 隐私模式/存储满时失败，调用方决定是否继续
+    return false;
   }
 }
 
@@ -102,7 +105,8 @@ export type SaveBackupReason =
   | "autosave"
   | "import"
   | "reset"
-  | "before-restore";
+  | "before-restore"
+  | "cloud";
 
 export interface SaveBackup {
   at: number;
@@ -133,18 +137,23 @@ function readBackups(): SaveBackup[] {
 export function backupSave(
   save: SaveState,
   reason: SaveBackupReason,
-): void {
+): boolean {
   try {
     const current = readBackups();
     const serialized = JSON.stringify(save);
-    if (current[0] && JSON.stringify(current[0].data) === serialized) return;
+    if (current[0] && JSON.stringify(current[0].data) === serialized) {
+      return true;
+    }
     const next: SaveBackup[] = [
       { at: Date.now(), reason, data: save },
       ...current,
     ].slice(0, 3);
-    localStorage.setItem(BACKUP_KEY, JSON.stringify(next));
+    const payload = JSON.stringify(next);
+    localStorage.setItem(BACKUP_KEY, payload);
+    return localStorage.getItem(BACKUP_KEY) === payload;
   } catch {
-    // 隐私模式/存储满时静默失败
+    // 隐私模式/存储满时失败，破坏性操作必须中止
+    return false;
   }
 }
 

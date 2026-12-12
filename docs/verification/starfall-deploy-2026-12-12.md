@@ -210,6 +210,85 @@ sudo chown -R ubuntu:ubuntu /opt/starfall/dist
 - Git：提交 `89b3e62 feat(starfall): ship standalone guild game and homepage link`；标签 `youju-0.9.18` 已推送到远端。
 - 说明：真实 iPhone/Safari 和星织最终音色属于需要真实设备/主观试听的事项，本次未盲改；账号云存档仍是方案稿，未在本次部署中改动认证/数据库。
 
+## 5.11 云存档 v1 上线
+
+- 方案：独立 256-bit 同步码，不接游局账号；服务端只存 SHA-256，Bearer token 认证。
+- 服务端新增 `apps/starfall-server/cloud-save.mjs` 与 `/api/cloud/v1/{register,save,history,restore,rotate}`；存档上限 256 KiB，最近 5 份历史，乐观锁冲突 409。
+- 前端新增 `CloudSavePanel`：创建同步码（只显示一次 + 复制/下载 + 确认）、使用已有同步码、上传/下载、版本冲突二选一、历史恢复、换码、忘记设备；下载前自动生成本地备份（reason `cloud`）。
+- 备份脚本同时备份 `cloud-saves.json`（保留 30 天）。
+- 测试：
+  - `node cloud-save.test.mjs` 通过；
+  - `node cloud-save.api.test.mjs` 通过（真实 HTTP、401/409/413、换码失效）；
+  - 星渡 `npm.cmd run build` + `42 tests passed`。
+- 线上手工 QA：
+  - 创建云存档 → 上传 v1；
+  - 再上传 v2 → 历史出现 v1；
+  - 用同同步码把云端推到 v3，再上传本地 v2 触发冲突，界面显示本地 1335 / 云端 1336；
+  - 下载云端 v3，本地变为 1336，生成 `cloud` 本地备份；
+  - 从本地备份恢复 1335；清理测试云存档和同步码，生产 `cloud-saves.json` 为空。
+- 生产 `starfall-api` 已重启加载新路由；`/api/cloud/v1/save` 无效 key 返回 401。
+- 未接游局账号；`syncKeyHash` 后续可绑定 `youjuUserId`。
+
+## 5.12 云存档 v1.1 可靠性补丁
+
+按外部评审意见补齐“失败安全”闭环，不改变同步码方案，不接游局账号。
+
+- 服务端：
+  - 增加 `SaveState` 结构校验（版本、必需字段、角色/道具/卡池/统计/远征等上限），非法存档 400。
+  - 原子写入升级：临时文件 `fsync`、当前文件先转 `.bak`、目录 `fsync`；主文件损坏时从 `.bak` 恢复并保留 `cloud-saves.json.corrupt-*`；主备都损坏时 503 停止写入，不再以空数据覆盖。
+  - 写入前后校验 checksum；账户增加稳定 `id`；账户总数上限 5000。
+  - 换码改为两阶段：`rotate/prepare` 生成新码、旧码继续有效；`rotate/confirm` 原子启用；确认幂等；旧前端 `/rotate` 保留兼容。
+  - 新增 `DELETE /api/cloud/v1/save`；删除时清除 `.bak`，避免被删账户留在上一版文件。
+  - 限流 IP 只取 Caddy 写入的 `X-Forwarded-For` 最后一跳，忽略可伪造的 `CF-Connecting-IP` / `X-Real-IP`。
+  - 所有云存档路由统一异常映射：`STORAGE_FULL` / `STORAGE_UNAVAILABLE` / `INTERNAL_ERROR`。
+- 前端：
+  - 下载前校验 `SaveState` 版本与 SHA-256 checksum；不兼容/校验失败禁止下载。
+  - 本地备份失败或写入本地存档失败时中止下载，当前进度不变；导入/恢复/重置同样 fail closed。
+  - 请求超时（读取 12s、上传 25s、恢复/换码 20-25s），超时后恢复按钮并提示重试。
+  - 上传响应丢失时重新拉取云端，checksum 一致则视为成功，避免假冲突。
+  - 两阶段换码：关闭面板旧码仍有效；确认后旧码失效；确认响应丢失时用新码对账。
+  - 新增删除云端、查看/复制当前同步码、焦点陷阱、Esc 保护、移动端 ≥44px 控件。
+  - 生产构建不再依赖 `VITE_STARFALL_API`；默认同源 `/api/cloud`，开发环境回退 `127.0.0.1:8787`。
+- 测试：
+  - `node cloud-save.test.mjs` 通过：两阶段换码、幂等确认、删除并清除 `.bak`、并发写入、主备损坏停止写入、真实存档 schema、IP 头解析。
+  - `node cloud-save.api.test.mjs` 通过：真实 HTTP、并发同 revision 只成功一个、400/401/404/409/413、两阶段换码、旧前端换码兼容、删除幂等。
+  - 星渡 `npm.cmd run build` 通过，`47 tests passed`。
+- 本地 QA：
+  - 创建 → 上传 → 关闭重开自动连接；
+  - 构造云端 v4 冲突 → 显示本地 1300 / 云端 1502；
+  - 下载云端 → 本地变 1502，生成 `cloud` 备份；
+  - 在主世界注入 `localStorage.setItem` 异常 → 下载被中止，本地仍为 1700，显示“本地备份失败”；
+  - 两阶段换码中途关闭 → 旧码仍可连接 v7；
+  - 再次 prepare + confirm → 旧码 401、新码 200、v7；
+  - 删除云端 → 本地 key 清除、云端账户 401；
+  - 创建后未保存关闭 → 空账户被清理。
+- 生产部署：
+  - 服务端文件更新至 `/opt/starfall/server`，`starfall-api` 已重启；旧版本备份 `server.mjs.bak-202612121248`、`cloud-save.mjs.bak-202612121248`；删除补丁前版本 `cloud-save.mjs.bak-202612121250`。
+  - 静态站已更新，资源 `index-BJK6Zptc.js`；线上 bundle 包含两阶段换码、删除、备份失败提示。
+  - 生产 API smoke：创建/上传/读取/换码 prepare+confirm/删除全部通过；旧码确认后 401、新码 200；非法存档 400、超大 413、错误 key 401；删除后 `.bak` 不存在。
+  - 备份脚本实测同时生成 `cloud-saves-*.json` 与 `cloud-saves-*.bak.json`；测试后已清理测试账户、测试备份和空的 `cloud-saves.json`，生产云存档数据为空。
+- 已知限制：
+  - 服务端每日备份最多保留 30 天，删除不会立即清除历史每日备份；删除提示已明确告知。
+  - 同机备份，VPS 整盘故障会同时丢失主文件和每日备份；按项目既有约束不做异地副本。
+  - 真实 iPhone/Safari、高并发压测未验证。
+
+### 5.12.1 第二轮外部评审修复
+
+第二轮独立评审结论为 `CHANGES_REQUESTED`，指出 2 个 P1 和 3 个 P2。已全部处理：
+
+- P1：主文件和 `.bak` 同时缺失时不再自动初始化为空库。首次初始化必须放置 `/opt/starfall/data/cloud-saves.allow-init`；没有标记且没有任何文件时返回 503 `STORAGE_UNAVAILABLE`。标记只允许一次空初始化；写入提交前先删除标记并立即对目录做严格 `fsync`，删除或严格同步失败（含 POSIX 文件系统不支持目录 fsync）会中止写入并返回 503，之后文件丢失/卷未挂载不会再被当成空库。
+- P1：删除账户不再 unlink 整个全局 `.bak`（会破坏其他账户恢复副本，且 unlink 失败时账户可能复活）。改为原子重写不含被删账户的 `.bak` 和正式文件；任一失败返回 503，不报告删除成功。
+- P2：目录 `fsync` 的真实 I/O 失败不再静默成功；仅对 `EINVAL/ENOTSUP/EISDIR/EPERM/EBADF`（文件系统不支持）忽略。
+- P2：历史恢复成功但后续 GET 失败时，前端进入“待刷新”状态，禁用上传/下载并提供重新读取；不再用旧 meta 继续操作。
+- P2：删除返回 401 不再当作删除成功；清除失效凭证并提示用最新同步码重新检查，只有明确删除成功或 `deleted:false` 才显示删除结果。
+- 新增测试：未初始化目录拒绝建库；删除后 `.bak` 不含被删账户且保留其他账户；主文件损坏后从重写后的 `.bak` 恢复。
+- 重跑：`node cloud-save.test.mjs` / `node cloud-save.api.test.mjs` 通过；星渡 build 通过，47 tests passed。
+- 生产：放置 `cloud-saves.allow-init` 后部署 `cloud-save.mjs` + `server.mjs`，`starfall-api` 已重启；第一次 register 成功写入后标记自动删除；静态站更新为 `index-xwun-mCW.js`。
+- 生产双账户 smoke：A/B 注册并上传 → 删除 A → `.bak` 与正式文件都不含 A、都含 B → 删除 B → 两者账户索引为空；测试后生产云存档为空，无 `allow-init` 标记（已有空索引文件）。
+- 运维注意：恢复云存档备份时，如果主文件和 `.bak` 都不存在，需要先创建 `cloud-saves.allow-init` 空标记，否则 API 会返回 503；已有任一文件时不需要标记。这是防止误把未挂载目录当新库的刻意行为。
+- 最终外部复核：`APPROVE`（`review_run_id` = `ARL-6bd1eb67-99f1-43e6-aa66-8aa1e8cfc27a`，候选 `abd2d42b6c2252e96a74d8d803e45895a5602a69`），无 P0/P1 finding。复核确认首次初始化标记消费已改为严格目录同步，POSIX 不支持目录 fsync 时会在数据 rename 前失败。
+- 复核明确的未验证项：真实断电/文件系统故障注入、POSIX EINVAL/ENOTSUP 故障注入、真实 iPhone/Safari、高并发压测。本次批准依据是代码顺序与错误处理逻辑，不是实际断电演练。
+
 ## 6. 回滚
 
 - 静态：`/opt/starfall/dist.bak-before-bg`（背景版）或 `/opt/starfall/dist.bak-before-redo`（首版）覆盖回 `dist` 内容。

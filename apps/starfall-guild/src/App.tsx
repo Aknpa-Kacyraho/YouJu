@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CharacterCard } from "./components/CharacterCard";
+import { CloudSavePanel } from "./components/CloudSavePanel";
 import { DailyTasksPanel } from "./components/DailyTasksPanel";
 import { ExpeditionPanel } from "./components/ExpeditionPanel";
 import { GachaPanel } from "./components/GachaPanel";
@@ -84,7 +85,6 @@ import {
 } from "./game/economy";
 import {
   backupSave,
-  clearSave,
   exportSaveCode,
   importSaveCode,
   listSaveBackups,
@@ -94,6 +94,7 @@ import {
   persistSave,
 } from "./game/save";
 import { sfx } from "./game/sound";
+import type { CloudSaveData } from "./game/cloud-save";
 import {
   getPlayerId,
   getPlayerName,
@@ -173,6 +174,7 @@ const BACKUP_REASON_LABEL: Record<string, string> = {
   import: "导入前",
   reset: "重置前",
   "before-restore": "恢复前",
+  cloud: "云端下载前",
 };
 
 
@@ -450,6 +452,7 @@ export default function App() {
   const [showSave, setShowSave] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showReview, setShowReview] = useState(false);
+  const [showCloud, setShowCloud] = useState(false);
   const [expeditionReport, setExpeditionReport] =
     useState<ExpeditionReport | null>(null);
   const [importText, setImportText] = useState("");
@@ -672,6 +675,13 @@ export default function App() {
     saveRef.current = next;
     setSave(next);
     persistSave(next);
+  };
+
+  const commitSave = (next: SaveState): boolean => {
+    if (!persistSave(next)) return false;
+    saveRef.current = next;
+    setSave(next);
+    return true;
   };
 
   const notify = (message: string) => {
@@ -988,20 +998,64 @@ export default function App() {
     ) {
       return;
     }
-    backupSave(current(), "import");
+    if (!backupSave(current(), "import")) {
+      notify("导入前的本地备份失败，已取消导入");
+      return;
+    }
     const { save: settled } = settleOffline(
       ensureExpeditionSave(ensureBannerSave(imported)),
       Date.now(),
     );
     const profileId = settled.profileId ?? getPlayerId();
     const withProfile = settled.profileId ? settled : { ...settled, profileId };
+    if (!commitSave(withProfile)) {
+      notify("写入本地存档失败，已取消导入");
+      return;
+    }
     setPlayerId(profileId);
-    apply(withProfile);
     setImportText("");
     setShowSave(false);
     setOfflineReport(null);
     setPullResults(null);
     notify("存档已导入");
+  }
+
+  function handleApplyCloudSave(
+    cloud: SaveState,
+    meta: CloudSaveData,
+  ): { ok: true } | { ok: false; error: string } {
+    const local = current();
+    if (!backupSave(local, "cloud")) {
+      return {
+        ok: false,
+        error:
+          "本地备份失败（可能是存储空间不足或浏览器限制），已取消下载；当前进度未被覆盖。请先导出存档码或清理浏览器空间后重试。",
+      };
+    }
+    const profileId = cloud.profileId ?? local.profileId ?? getPlayerId();
+    const restored = ensureExpeditionSave(
+      ensureBannerSave({ ...cloud, profileId }),
+    );
+    const next = {
+      ...restored,
+      profileId,
+      lastTickAt: Date.now(),
+      lastDailyAt: Math.max(restored.lastDailyAt ?? 0, local.lastDailyAt ?? 0),
+    };
+    if (!commitSave(next)) {
+      return {
+        ok: false,
+        error:
+          "写入本地存档失败，已取消下载；当前进度未被覆盖。请清理浏览器空间后重试。",
+      };
+    }
+    setPlayerId(profileId);
+    setShowCloud(false);
+    setShowSave(false);
+    setOfflineReport(null);
+    setPullResults(null);
+    notify(`已下载云端存档 v${meta.revision}`);
+    return { ok: true };
   }
 
   function handleRestoreBackup(index: number) {
@@ -1017,14 +1071,20 @@ export default function App() {
     ) {
       return;
     }
-    backupSave(current(), "before-restore");
+    if (!backupSave(current(), "before-restore")) {
+      notify("恢复前的本地备份失败，已取消恢复");
+      return;
+    }
     const restored = ensureExpeditionSave(ensureBannerSave(backup));
     const profileId = restored.profileId ?? getPlayerId();
     const withProfile = restored.profileId
       ? restored
       : { ...restored, profileId };
+    if (!commitSave(withProfile)) {
+      notify("写入本地存档失败，已取消恢复");
+      return;
+    }
     setPlayerId(profileId);
-    apply(withProfile);
     setShowSave(false);
     setOfflineReport(null);
     setPullResults(null);
@@ -1039,11 +1099,16 @@ export default function App() {
     ) {
       return;
     }
-    backupSave(current(), "reset");
-    clearSave();
+    if (!backupSave(current(), "reset")) {
+      notify("重置前的本地备份失败，已取消重置");
+      return;
+    }
     const fresh = createNewSave();
+    if (!commitSave(fresh)) {
+      notify("写入新存档失败，已取消重置");
+      return;
+    }
     setPlayerId(fresh.profileId ?? getPlayerId());
-    apply(fresh);
     setTab("guild");
     setShowSave(false);
     setOfflineReport(null);
@@ -2613,6 +2678,14 @@ export default function App() {
         </div>
       )}
 
+      {showCloud && (
+        <CloudSavePanel
+          save={save}
+          onApplyCloud={handleApplyCloudSave}
+          onClose={() => setShowCloud(false)}
+        />
+      )}
+
       {showReview && (
         <GuildReview save={save} onClose={() => setShowReview(false)} />
       )}
@@ -2642,6 +2715,13 @@ export default function App() {
               档案 ID：{save.profileId?.slice(0, 8) ?? "—"} ·
               排行榜身份跟随当前存档；导入另一份存档会切换身份。
             </p>
+            <button
+              type="button"
+              onClick={() => setShowCloud(true)}
+              className="mt-3 min-h-10 w-full rounded-xl border border-violet-300/25 bg-violet-300/8 text-xs text-violet-100/80 transition hover:bg-violet-300/15"
+            >
+              云存档 · 跨设备同步 →
+            </button>
 
             <label className="mt-4 block text-[10px] tracking-widest text-gold/55">
               导出存档码
