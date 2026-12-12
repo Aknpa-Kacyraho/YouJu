@@ -1,0 +1,25 @@
+# 星渡公会 - Caddy 站点配置（独立子域）
+# 追加到 /etc/caddy/Caddyfile，或放入现有的 conf.d 目录。
+# 需要 DNS：starfall.kacyraho.site A 106.55.31.152
+
+starfall.kacyraho.site {
+	encode gzip
+
+	# 排行榜 API -> 本机 Node 服务
+	@api path /api/*
+	handle @api {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	# 静态站点 + SPA 回退
+	handle {
+		root * /opt/starfall/dist
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}

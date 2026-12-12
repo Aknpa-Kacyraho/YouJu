@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Gamepad2, Waves } from "lucide-react";
+import { ArrowRight, Gamepad2, Waves } from "lucide-react";
+import { starfallGuild } from "@/content/starfall-guild";
 import { icp, police } from "@/content/legal";
 import { siteConfig } from "@/content/site";
 
@@ -79,6 +81,72 @@ export default function Home() {
             <p className="mt-8 text-xs text-ink-muted">开发中，暂未开放</p>
           </div>
         </article>
+      </section>
+
+      <section className="mt-6">
+        {starfallGuild.url ? (
+          <a
+            href={starfallGuild.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group relative block overflow-hidden rounded-2xl border border-brand/25 bg-surface transition-colors hover:border-brand/45"
+          >
+            <div className="grid md:grid-cols-[1.15fr_0.85fr]">
+              <div className="relative z-10 p-6 sm:p-8">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-xs text-brand">
+                    独立游戏推荐
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    常驻养成 · 独立存档
+                  </span>
+                </div>
+                <h2 className="mt-4 font-display text-2xl text-ink sm:text-3xl">
+                  {starfallGuild.name}
+                </h2>
+                <p className="mt-1 text-sm tracking-[0.2em] text-brand/80">
+                  {starfallGuild.subtitle}
+                </p>
+                <p className="mt-4 max-w-lg text-[15px] leading-6 text-ink-muted">
+                  {starfallGuild.description}
+                </p>
+                <span className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-5 text-sm text-brand transition-colors group-hover:bg-brand/15">
+                  去公会看看
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="relative min-h-[240px] md:min-h-[280px]">
+                <Image
+                  src={starfallGuild.image}
+                  alt="星渡公会看板娘莉西亚"
+                  fill
+                  unoptimized
+                  sizes="(max-width: 768px) 100vw, 420px"
+                  className="object-cover object-[50%_10%]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-surface/80 via-transparent to-transparent" />
+              </div>
+            </div>
+          </a>
+        ) : (
+          <div className="relative overflow-hidden rounded-2xl border border-line bg-surface p-6 sm:p-8">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border border-brand/30 bg-brand/10 px-2.5 py-1 text-xs text-brand">
+                独立游戏推荐
+              </span>
+              <span className="text-xs text-ink-muted">即将开放</span>
+            </div>
+            <h2 className="mt-4 font-display text-2xl text-ink sm:text-3xl">
+              {starfallGuild.name}
+            </h2>
+            <p className="mt-1 text-sm tracking-[0.2em] text-brand/80">
+              {starfallGuild.subtitle}
+            </p>
+            <p className="mt-4 max-w-xl text-[15px] leading-6 text-ink-muted">
+              {starfallGuild.description}
+            </p>
+          </div>
+        )}
       </section>
 
       <footer className="mt-auto flex flex-col gap-3 border-t border-line/80 pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">

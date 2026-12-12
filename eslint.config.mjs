@@ -77,6 +77,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "src/generated/**",
     "coverage/**",
+    "apps/starfall-guild/**",
+    "apps/starfall-server/**",
+    "deploy/starfall/package/dist/**",
   ]),
 ]);
 
