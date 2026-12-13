@@ -3,7 +3,8 @@
 > 日期：2026-12-11
 > 状态：**初稿，待用户确认外观细节；未开始批量生成**
 > 关联：`docs/decisions/idle-game-2026-12-11.md`、`docs/design/idle-economy.md`
-> 工具：ComfyUI（`D:\Ai Talk\WanGP2\ComfyUI`）、AivisSpeech（`D:\Ai Talk\TTSsoft\AivisSpeech`）
+> 工具：NovelAI（角色最终出图）、ComfyUI（`D:\Ai Talk\WanGP2\ComfyUI`，仅魔兽/背景/道具）、AivisSpeech（`D:\Ai Talk\TTSsoft\AivisSpeech`）
+> 2026-12-12 更新：角色立绘改用 NovelAI；本文件保留角色设定、提示词与验收标准，ComfyUI/Animagine 参数仅作历史参考。
 
 ## 1. 角色定位
 
@@ -58,15 +59,16 @@
 - 半身立绘：对话用，双手可见或一手托腮；不要持武器。
 - 表情差分优先用同姿势局部重绘（inpainting），保持服装、光影、构图一致。
 
-## 4. ComfyUI 生产管线
+## 4. 本地 ComfyUI 生产管线（魔兽/背景/道具）
 
-### 4.1 可用模型（2026-12-11 检查）
+> 角色最终出图改用 NovelAI（Character Reference）；以下本地流程主要用于魔兽、背景、道具，角色提示词仍可复用到 NovelAI。
+
+### 4.1 可用模型（2026-12-12）
 
 | 模型 | 路径 | 用途 |
 |---|---|---|
-| Animagine XL 4.0 | `models/checkpoints/animagine-xl-4.0.safetensors` | 主力：SDXL 动漫模型，Danbooru 标签友好 |
-| z-anime-distill-8step-aio-fp8 | `models/checkpoints/z-anime-distill-8step-aio-fp8.safetensors` | 备用/快速草稿，质量待验证 |
-| LoRA | `models/loras/` 当前为空 | 出现身份漂移后再训练 |
+| Illustrious XL v2.0 | `models/checkpoints/Illustrious-XL-v2.0.safetensors` | 本地：魔兽、背景、道具 |
+| LoRA | `models/loras/` 当前为空 | 角色一致性改用 NovelAI Character Reference |
 
 ### 4.2 工作流
 
@@ -83,7 +85,7 @@
 
 不要一口气生成几百张再筛选；每个角色先锁定母版，再做差分。
 
-### 4.3 Prompt 模板（Animagine XL 4.0，Danbooru 标签）
+### 4.3 Prompt 模板（NovelAI / Illustrious 通用，Danbooru 标签）
 
 **正向（全身母版）**：
 
@@ -112,7 +114,7 @@ lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, crop
 **参数建议**：
 
 - 分辨率：832×1216 或 1024×1024；全身用竖图。
-- Steps：Animagine XL 4.0 建议 28-32；CFG 5-7。
+- Steps：NovelAI 按站内模型设置；本地 Illustrious 建议 28-32，CFG 5.5-6.5。
 - Seed：母版确定后固定 seed 做差分；换姿势时不要死守 seed。
 - 采样器：Euler a / DPM++ 2M Karras（以实际工作流为准）。
 
@@ -192,7 +194,7 @@ lowres, bad anatomy, bad hands, missing fingers, extra digit, fewer digits, crop
 | 徽章文字乱码 | 徽章用图形；negative 加 `text, logo` |
 | 背景与角色光影不融合 | 立绘透明背景，背景单独生成；统一光源方向 |
 | 角色年龄观感不稳定 | 明确成年设定；negative 加 `child, loli`；人工审核 |
-| 生成速度慢/显存不足 | 先用 832×1216；必要时用 8-step 蒸馏模型出草稿 |
+| 生成速度慢/显存不足 | 本地先用 832×1216；复杂角色改用 NovelAI |
 
 ## 7.5 诺艾尔与菲娜
 
