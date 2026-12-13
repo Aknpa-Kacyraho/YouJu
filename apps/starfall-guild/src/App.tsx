@@ -22,6 +22,11 @@ import { CharacterCard } from "./components/CharacterCard";
 import { DailyTasksPanel } from "./components/DailyTasksPanel";
 import { ExpeditionPanel } from "./components/ExpeditionPanel";
 import { GachaPanel } from "./components/GachaPanel";
+import {
+  CommandDock,
+  type FeaturePanel,
+} from "./components/CommandDock";
+import { FeaturePanelHost } from "./components/FeaturePanelHost";
 import { InventoryPanel } from "./components/InventoryPanel";
 import { LeaderboardPanel } from "./components/LeaderboardPanel";
 import { MonsterCard } from "./components/MonsterCard";
@@ -125,7 +130,7 @@ import { clearCloudSyncKey } from "./game/cloud-save";
 import { getPlayerId, setPlayerId } from "./game/leaderboard";
 import type { ItemType, OfflineReport, PullResult, SaveState } from "./game/types";
 
-type Tab = "guild" | "gacha" | "characters" | "expedition" | "inventory";
+type Tab = "guild" | "gacha" | "characters" | "expedition";
 type Filter = "all" | ItemType;
 
 interface ExpeditionReport {
@@ -457,6 +462,7 @@ export default function App() {
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("guild");
+  const [activeFeature, setActiveFeature] = useState<FeaturePanel | null>(null);
   const [bannerId, setBannerId] = useState<BannerId>("standard");
   const [leaderboardVersion, setLeaderboardVersion] = useState(0);
   const [characterFilter, setCharacterFilter] = useState<
@@ -1540,6 +1546,10 @@ export default function App() {
   function handleStageNavigate(nextTab: Tab, label: string) {
     setTab(nextTab);
     if (label.includes("图鉴")) setCharacterFilter("monsters");
+    if (label.includes("每日")) {
+      setActiveFeature("daily");
+      return;
+    }
     const anchor = label.includes("新手")
       ? "onboarding-panel"
       : label.includes("每日")
@@ -1559,6 +1569,10 @@ export default function App() {
   }
 
   function onboardingAction(label: string) {
+    if (label.includes("每日")) {
+      setActiveFeature("daily");
+      return;
+    }
     if (label.includes("整理")) {
       if (!clickReady) {
         notify("整理委托还在冷却，稍等一下");
@@ -1614,11 +1628,12 @@ export default function App() {
   }
 
   function handleDailyTaskAction(id: string) {
+    if (id === "click" && !clickReady) {
+      notify("整理委托还在冷却，稍等一下");
+      return;
+    }
+    setActiveFeature(null);
     if (id === "click") {
-      if (!clickReady) {
-        notify("整理委托还在冷却，稍等一下");
-        return;
-      }
       handleClick();
       return;
     }
@@ -1630,10 +1645,12 @@ export default function App() {
       setTab("characters");
       return;
     }
-    document.getElementById("facilities-panel")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
+    window.setTimeout(() => {
+      document.getElementById("facilities-panel")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
   }
 
   async function handleClaimDailyTask(id: string) {
@@ -2156,6 +2173,7 @@ export default function App() {
                 onClick: handleClick,
               }}
             />
+            <CommandDock onOpen={setActiveFeature} active={activeFeature} />
           </div>
 
           <section className="gold-frame panel-grain rounded-3xl bg-panel/70 p-4 sm:p-5">
@@ -2167,7 +2185,6 @@ export default function App() {
                     ["gacha", "招募"],
                     ["characters", "角色"],
                     ["expedition", "远征"],
-                    ["inventory", "背包"],
                   ] as Array<[Tab, string]>
                 ).map(([id, label]) => (
                   <button
@@ -2184,6 +2201,15 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              {tab !== "guild" && (
+                <div className="mt-2 w-full lg:hidden">
+                  <CommandDock
+                    compact
+                    onOpen={setActiveFeature}
+                    active={activeFeature}
+                  />
+                </div>
+              )}
               {tab === "guild" && (
                 <div className="flex flex-wrap gap-1.5">
                   {FILTERS.map((entry) => (
@@ -2299,11 +2325,6 @@ export default function App() {
                   onContribute={handleBuildContribute}
                   onClaim={handleBuildClaim}
                 />
-                <DailyTasksPanel
-                  save={save}
-                  onClaim={handleClaimDailyTask}
-                  onAction={handleDailyTaskAction}
-                />
                 <div
                   id="facilities-panel"
                   className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
@@ -2383,18 +2404,7 @@ export default function App() {
                   onPaidClaim={handlePaidClaim}
                   onPaidExchange={handlePaidExchange}
                 />
-                <LeaderboardPanel
-                  save={save}
-                  refreshKey={leaderboardVersion}
-                  accountLoggedIn={accountLoggedIn}
-                  onClaimWeekly={handleClaimWeeklyGoal}
-                  onRename={handleRenamePlayer}
-                />
               </>
-            )}
-
-            {tab === "inventory" && (
-              <InventoryPanel save={save} now={now} />
             )}
 
             {tab === "characters" && (
@@ -2534,6 +2544,31 @@ export default function App() {
           {activeCharacter ? ` · 当前岗位：${activeCharacter.name}` : ""}
         </footer>
       </main>
+
+      <FeaturePanelHost
+        feature={activeFeature}
+        onClose={() => setActiveFeature(null)}
+      >
+        {activeFeature === "inventory" && (
+          <InventoryPanel save={save} now={now} />
+        )}
+        {activeFeature === "daily" && (
+          <DailyTasksPanel
+            save={save}
+            onClaim={handleClaimDailyTask}
+            onAction={handleDailyTaskAction}
+          />
+        )}
+        {activeFeature === "leaderboard" && (
+          <LeaderboardPanel
+            save={save}
+            refreshKey={leaderboardVersion}
+            accountLoggedIn={accountLoggedIn}
+            onClaimWeekly={handleClaimWeeklyGoal}
+            onRename={handleRenamePlayer}
+          />
+        )}
+      </FeaturePanelHost>
 
       {summoning && (
         <div
