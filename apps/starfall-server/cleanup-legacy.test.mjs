@@ -8,11 +8,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 const dir = join(tmpdir(), `starfall-cleanup-${randomUUID()}`);
 mkdirSync(dir, { recursive: true });
 const cloudFile = join(dir, "cloud-saves.json");
+const authFile = join(dir, "auth.json");
+const baselineFile = join(dir, "legacy-cleanup-baseline.json");
 writeFileSync(
   cloudFile,
   JSON.stringify({
@@ -24,6 +26,22 @@ writeFileSync(
   `${cloudFile}.bak`,
   JSON.stringify({ schemaVersion: 1, accounts: { a: { revision: 0 } } }),
 );
+writeFileSync(authFile, JSON.stringify({ accounts: {}, sessions: {} }));
+
+function writeBaseline() {
+  const hash = (file) =>
+    createHash("sha256").update(readFileSync(file)).digest("hex");
+  writeFileSync(
+    baselineFile,
+    JSON.stringify({
+      holdUntil: "2026-12-27",
+      cloudSaves: { sha256: hash(cloudFile) },
+      auth: { sha256: hash(authFile) },
+    }),
+  );
+}
+
+writeBaseline();
 
 function run(apply = false) {
   return spawnSync(
@@ -67,6 +85,7 @@ const backup = JSON.parse(readFileSync(`${cloudFile}.bak`, "utf8"));
 if (Object.keys(backup.accounts).length !== 0) throw new Error("backup not empty");
 if (!existsSync(report.archiveDir)) throw new Error("archive missing");
 
+writeBaseline();
 const second = run(true);
 if (second.status !== 0) throw new Error("second run failed");
 if (JSON.parse(second.stdout).removed !== 0) throw new Error("not idempotent");

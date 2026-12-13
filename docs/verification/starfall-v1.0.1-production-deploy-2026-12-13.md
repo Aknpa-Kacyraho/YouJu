@@ -54,6 +54,14 @@
 - 基线：`/opt/starfall/legacy-cleanup-baseline.json`（cloud-saves/auth 哈希、大小、mtime、holdUntil）。
 - 本次未删除任何旧数据。
 
+### 自检补充（Round 7）
+
+- `cleanup-legacy` 现在在 apply 前强制比对基线的 `cloud-saves.json` 与 `auth.json` SHA-256；缺失/变化/格式错误都拒绝删除。生产验证：不带确认参数的 apply 返回 `CONFIRM_REQUIRED`。
+- `cleanup-operations` 输出增加 `receiptsBefore/After`，每天可观察 receipts 增长。
+- 备份恢复确认：把 `pre-v1.0.1` 的 SQLite 复制到临时路径，`integrity_check=ok`、`foreign_key_check=0`、`players=2`。
+- 无 P0；两个验收缺口是 viewedStories 真实 UI 和全新 OAuth/第二设备。
+- GitHub 连接仍失败；v1.0.1 commit/tag 和本轮文档尚未 push。
+
 ## 4. 待完成
 
 - 全新游局 OAuth 登录、第二台设备验证（用户操作）。

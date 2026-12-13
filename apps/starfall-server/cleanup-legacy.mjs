@@ -18,17 +18,26 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
 const DATA_DIR = process.env.STARFALL_DATA_DIR ?? join(process.cwd(), "data");
 const CLOUD_FILE = join(DATA_DIR, "cloud-saves.json");
 const BACKUP_FILE = `${CLOUD_FILE}.bak`;
+const AUTH_FILE = join(DATA_DIR, "auth.json");
+const BASELINE_FILE =
+  process.env.STARFALL_LEGACY_CLEANUP_BASELINE ??
+  join(DATA_DIR, "legacy-cleanup-baseline.json");
 const APPLY = process.argv.includes("--apply");
 const CONFIRM = process.argv.includes("--confirm-delete-legacy-data");
 const HOLD_UNTIL =
   process.env.STARFALL_LEGACY_CLEANUP_HOLD_UNTIL ?? "2026-12-27";
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const archiveDir = join(DATA_DIR, `migration-archive-cleanup-${stamp}`);
+
+function sha256(file) {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
 
 if (APPLY) {
   if (!CONFIRM) {
@@ -50,6 +59,35 @@ if (APPLY) {
       }),
     );
     process.exit(1);
+  }
+  if (!existsSync(BASELINE_FILE)) {
+    console.error(JSON.stringify({ ok: false, error: "BASELINE_MISSING" }));
+    process.exit(1);
+  }
+  let baseline;
+  try {
+    baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8"));
+  } catch {
+    console.error(JSON.stringify({ ok: false, error: "BASELINE_CORRUPT" }));
+    process.exit(1);
+  }
+  for (const [key, file] of [
+    ["cloudSaves", CLOUD_FILE],
+    ["auth", AUTH_FILE],
+  ]) {
+    const expected = baseline?.[key]?.sha256;
+    if (typeof expected !== "string" || !existsSync(file)) {
+      console.error(
+        JSON.stringify({ ok: false, error: "BASELINE_TARGET_MISSING", key }),
+      );
+      process.exit(1);
+    }
+    if (sha256(file) !== expected) {
+      console.error(
+        JSON.stringify({ ok: false, error: "BASELINE_MISMATCH", key }),
+      );
+      process.exit(1);
+    }
   }
 }
 

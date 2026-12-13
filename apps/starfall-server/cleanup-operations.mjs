@@ -32,6 +32,9 @@ export function cleanupOperations({
   try {
     db.exec("PRAGMA foreign_keys = ON;");
     const before = db.prepare("SELECT COUNT(*) AS c FROM operations").get().c;
+    const receiptsBefore = db
+      .prepare("SELECT COUNT(*) AS c FROM action_receipts")
+      .get().c;
     const oldRows = db
       .prepare(
         "SELECT rowid FROM operations WHERE created_at < ? AND created_at < ? ORDER BY created_at ASC",
@@ -45,6 +48,7 @@ export function cleanupOperations({
       days,
       limit,
       keepDays: KEEP_DAYS,
+      receiptsBefore,
     };
 
     if (!apply) {
@@ -78,6 +82,9 @@ export function cleanupOperations({
     }
 
     const after = db.prepare("SELECT COUNT(*) AS c FROM operations").get().c;
+    const receiptsAfter = db
+      .prepare("SELECT COUNT(*) AS c FROM action_receipts")
+      .get().c;
     const integrity = Object.values(db.prepare("PRAGMA integrity_check").get())[0];
     return {
       ok: integrity === "ok",
@@ -85,6 +92,7 @@ export function cleanupOperations({
       ...plan,
       after,
       deleted: plan.before - after,
+      receiptsAfter,
       integrity,
     };
   } finally {
