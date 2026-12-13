@@ -1,6 +1,9 @@
 import type {
+  ActionContext,
+  GameAction,
   GameContext,
   GameResult,
+  GameRuleError,
   RoundAction,
   StateChange,
 } from "../../contract";
@@ -85,6 +88,48 @@ function finish(
     outcome: { winnerSeats: [winnerSeat], reason },
     log: [...state.log, `对局结束：${reason}`],
   };
+}
+
+/** 提交前校验：逃跑者/追捕者的单行动非法条件直接拒绝。 */
+export function validateCatMouseAction(
+  state: CatMouseState,
+  action: GameAction,
+  ctx: ActionContext,
+): GameRuleError | null {
+  if (state.phase === "finished") {
+    return { code: "FINISHED", message: "对局已结束" };
+  }
+  if (ctx.actor.seat === state.mouseSeat) {
+    if (action.type !== "mouse-move") {
+      return { code: "INVALID_ACTION_TYPE", message: "逃跑者只能选择移动" };
+    }
+    if (!isDirection(action.payload.dir)) {
+      return { code: "INVALID_PAYLOAD", message: "逃跑者移动方向不合法" };
+    }
+    if (action.payload.fake === true && state.mouse.fakes <= 0) {
+      return { code: "NO_FAKES", message: "没有假痕迹次数" };
+    }
+    return null;
+  }
+  if (ctx.actor.seat !== state.catSeat) {
+    return { code: "INVALID_SEAT", message: "座位不存在" };
+  }
+  if (action.type === "cat-move") {
+    if (!isDirection(action.payload.dir)) {
+      return { code: "INVALID_PAYLOAD", message: "追捕者移动方向不合法" };
+    }
+    return null;
+  }
+  if (action.type === "cat-search") {
+    if (!isCell(action.payload.target)) {
+      return { code: "INVALID_PAYLOAD", message: "搜查目标不合法" };
+    }
+    if (state.cat.searches <= 0) {
+      return { code: "NO_SEARCHES", message: "没有搜查次数" };
+    }
+    return null;
+  }
+  return { code: "INVALID_ACTION_TYPE", message: "追捕者只能移动或搜查" };
 }
 
 export function resolveCatMouseRound(

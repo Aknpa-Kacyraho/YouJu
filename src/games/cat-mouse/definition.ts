@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineGame } from "../contract";
 import { projectCatMouse } from "./projection";
-import { resolveCatMouseRound } from "./rules/actions";
+import { resolveCatMouseRound, validateCatMouseAction } from "./rules/actions";
 import {
   createCatMouseState,
   parseCatMouseState,
@@ -26,6 +26,7 @@ export const catMouse = defineGame<CatMouseState, CatMouseView>({
   configSchema: z.object({}),
   parseState: parseCatMouseState,
   create: (input) => createCatMouseState(input.players, input.seed),
+  validateAction: validateCatMouseAction,
   resolveRound: resolveCatMouseRound,
   project: projectCatMouse,
   runtimeStatus: runtimeCatMouseStatus,

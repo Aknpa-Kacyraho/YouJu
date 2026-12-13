@@ -76,14 +76,18 @@ export async function applySimultaneousAction(
           });
           if (!current) throw new AppError("NOT_FOUND", 404, "对局不存在");
           const seats = await pendingSeats(tx, gameId, current.revision);
+          const humanCount = game.players.filter(
+            (player) => !isPracticeBot(player.userId),
+          ).length;
           return {
+            kind: "ok" as const,
             gameId,
             revision: current.revision,
             status: current.status,
             finished: current.status === "FINISHED",
             idempotent: true,
-            // 重复提交只可能发生在结算之前：仍要等未提交的座位。
-            pending: seats.length < game.players.length,
+            // 重复提交只可能发生在结算之前：仍要等未提交的真人座位。
+            pending: seats.length < humanCount,
             submittedSeats: seats,
             roomEvent: null,
           };
@@ -110,6 +114,7 @@ export async function applySimultaneousAction(
           });
           if (!current) throw new AppError("NOT_FOUND", 404, "对局不存在");
           return {
+            kind: "ok" as const,
             gameId,
             revision: current.revision,
             status: current.status,
@@ -190,6 +195,7 @@ export async function applySimultaneousAction(
           (botSeats.length !== missing.length || !botAction)
         ) {
           return {
+            kind: "ok" as const,
             gameId,
             revision: game.revision,
             status: game.status,
@@ -238,17 +244,15 @@ export async function applySimultaneousAction(
         );
 
         if (!actionResult.ok) {
-          throw new AppError(
-            "INVALID_ACTION",
-            422,
-            actionResult.error.message,
-            {
-              ruleCode: actionResult.error.code,
-              ...(actionResult.error.details === undefined
-                ? {}
-                : { details: actionResult.error.details }),
-            },
-          );
+          // 结算失败时清空本轮提交：否则非法行动会永久占住
+          // (gameId, round, seat)，玩家无法用新 actionId 覆盖。
+          await tx.gameActionSubmission.deleteMany({
+            where: { gameId, round },
+          });
+          return {
+            kind: "rule-error" as const,
+            error: actionResult.error,
+          };
         }
 
         const change = actionResult.value;
@@ -353,6 +357,7 @@ export async function applySimultaneousAction(
         }
 
         return {
+          kind: "ok" as const,
           gameId,
           revision: nextRevision,
           status: finished ? ("FINISHED" as const) : ("ACTIVE" as const),
@@ -363,6 +368,21 @@ export async function applySimultaneousAction(
           roomEvent,
         };
       });
+
+      if (result.kind === "rule-error") {
+        throw new AppError(
+          "INVALID_ACTION",
+          422,
+          result.error.message,
+          {
+            ruleCode: result.error.code,
+            ...(result.error.details === undefined
+              ? {}
+              : { details: result.error.details }),
+            resetRound: true,
+          },
+        );
+      }
 
       if (!result.idempotent) {
         gameHub.publish(gameId, {
@@ -399,7 +419,27 @@ export async function applySimultaneousAction(
 
       if ((error as { code?: string }).code === "P2002") {
         // 可能是结算写审计时撞到历史 actionId，也可能是并发重复提交。
-        // 已完成结算的同一行动按幂等返回，避免玩家永久卡在冲突上。
+        // 两种都把同一行动按幂等返回，避免玩家永久卡在冲突上。
+        const game = await prisma.game.findUnique({
+          where: { id: gameId },
+          select: {
+            revision: true,
+            status: true,
+            players: { select: { userId: true } },
+          },
+        });
+        if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
+        const submittedSeats = (
+          await prisma.gameActionSubmission.findMany({
+            where: { gameId, round: game.revision },
+            select: { seat: true },
+            orderBy: { seat: "asc" },
+          })
+        ).map((row) => row.seat);
+        const humanCount = game.players.filter(
+          (player) => !isPracticeBot(player.userId),
+        ).length;
+
         const archived = await prisma.gameAction.findUnique({
           where: { gameId_actionId: { gameId, actionId: input.actionId } },
           select: { actorId: true, type: true },
@@ -409,11 +449,6 @@ export async function applySimultaneousAction(
           archived.actorId === input.actorId &&
           archived.type === input.type
         ) {
-          const game = await prisma.game.findUnique({
-            where: { id: gameId },
-            select: { revision: true, status: true },
-          });
-          if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
           return {
             gameId,
             revision: game.revision,
@@ -421,7 +456,27 @@ export async function applySimultaneousAction(
             finished: game.status === "FINISHED",
             idempotent: true,
             pending: false,
-            submittedSeats: [],
+            submittedSeats,
+          };
+        }
+
+        const submission = await prisma.gameActionSubmission.findUnique({
+          where: { gameId_actionId: { gameId, actionId: input.actionId } },
+          select: { actorId: true, type: true },
+        });
+        if (
+          submission &&
+          submission.actorId === input.actorId &&
+          submission.type === input.type
+        ) {
+          return {
+            gameId,
+            revision: game.revision,
+            status: game.status,
+            finished: game.status === "FINISHED",
+            idempotent: true,
+            pending: submittedSeats.length < humanCount,
+            submittedSeats,
           };
         }
         throw new AppError("CONFLICT", 409, "行动冲突，请重试");

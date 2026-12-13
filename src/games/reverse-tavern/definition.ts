@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineGame } from "../contract";
 import { projectReverseTavern } from "./projection";
-import { resolveReverseChapter } from "./rules/actions";
+import { resolveReverseChapter, validateReverseAction } from "./rules/actions";
 import {
   createReverseState,
   migrateReverseState,
@@ -28,6 +28,7 @@ export const reverseTavern = defineGame<ReverseState, ReverseView>({
   parseState: parseReverseState,
   migrateState: migrateReverseState,
   create: (input) => createReverseState(input.players, input.seed),
+  validateAction: validateReverseAction,
   resolveRound: resolveReverseChapter,
   project: projectReverseTavern,
   runtimeStatus: runtimeReverseStatus,

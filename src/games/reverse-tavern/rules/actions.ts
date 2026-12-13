@@ -1,6 +1,9 @@
 import type {
+  ActionContext,
+  GameAction,
   GameContext,
   GameResult,
+  GameRuleError,
   RoundAction,
   StateChange,
 } from "../../contract";
@@ -67,6 +70,27 @@ const FINAL_EPILOGUES: Record<string, string[]> = {
     "愿意记住的人，仍然能找到那扇门。",
   ],
 };
+
+/** 提交前校验：单行动即可判定的非法内容不进入提交表。 */
+export function validateReverseAction(
+  state: ReverseState,
+  action: GameAction,
+  ctx: ActionContext,
+): GameRuleError | null {
+  if (state.phase === "finished") {
+    return { code: "FINISHED", message: "故事已经结束" };
+  }
+  if (action.type !== "chapter") {
+    return { code: "INVALID_ACTION_TYPE", message: "只接受章节行动" };
+  }
+  if (!state.players.some((player) => player.seat === ctx.actor.seat)) {
+    return { code: "INVALID_SEAT", message: "座位不存在" };
+  }
+  if (!parseAction(action.payload)) {
+    return { code: "INVALID_PAYLOAD", message: "行动内容不完整" };
+  }
+  return null;
+}
 
 function biggerVote(
   votes: PublicChoiceId[],

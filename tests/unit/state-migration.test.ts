@@ -60,4 +60,14 @@ describe("parseGameState version fallback", () => {
     ) as TestState;
     expect(state.note).toBe("migrated-from-1");
   });
+
+  it("is repeatable because migrations are pure functions", () => {
+    const first = parseGameState(
+      definition,
+      { note: "legacy" },
+      1,
+    ) as TestState;
+    const second = parseGameState(definition, first, 1) as TestState;
+    expect(second).toEqual(first);
+  });
 });
