@@ -2975,7 +2975,9 @@ function facilityRatePerHour(itemId, level) {
 }
 function activeCharacterDef(save) {
   if (!save.activeCharacter) return null;
-  return CHARACTER_BY_ID.get(save.activeCharacter) ?? null;
+  const def = CHARACTER_BY_ID.get(save.activeCharacter) ?? null;
+  if (!def || !save.characters[def.id]?.owned) return null;
+  return def;
 }
 function globalBonusRate(save) {
   let bonus = 0;
@@ -3387,17 +3389,19 @@ function ensureBannerSave(save) {
   return { ...next, starlightContracts: STARLIGHT_GIFT };
 }
 function eventStoryViewedChapters(save, storyId) {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return [];
   const story = EVENT_STORIES[storyId];
   if (!story) return [];
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed) ? save.eventStoriesViewed : [];
   return story.chapters.map((chapter) => chapter.id).filter((chapterId) => viewed.includes(chapterId));
 }
 function completeEventStoryChapter(save, storyId, chapterId) {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return save;
   const story = EVENT_STORIES[storyId];
   if (!story) return save;
   const index = story.chapters.findIndex((chapter) => chapter.id === chapterId);
   if (index < 0) return save;
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed) ? save.eventStoriesViewed : [];
   if (viewed.includes(chapterId)) return save;
   if (index > 0 && !viewed.includes(story.chapters[index - 1].id)) return save;
   return {
@@ -3406,13 +3410,14 @@ function completeEventStoryChapter(save, storyId, chapterId) {
   };
 }
 function claimEventStoryReward(save, storyId) {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return save;
   const story = EVENT_STORIES[storyId];
   if (!story) return save;
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed) ? save.eventStoriesViewed : [];
   if (!story.chapters.every((chapter) => viewed.includes(chapter.id))) {
     return save;
   }
-  const claimed = save.eventStoryRewardsClaimed ?? [];
+  const claimed = Array.isArray(save.eventStoryRewardsClaimed) ? save.eventStoryRewardsClaimed : [];
   if (claimed.includes(storyId)) return save;
   return {
     ...save,
@@ -3769,6 +3774,9 @@ function startExpedition(save, locationId, characterId, monsterIds, now = Date.n
   if (state.expedition?.active) {
     return { ok: false, error: "\u5DF2\u6709\u4E00\u652F\u961F\u4F0D\u5728\u8FDC\u5F81\u4E2D" };
   }
+  if (!Array.isArray(monsterIds)) {
+    return { ok: false, error: "\u961F\u4F0D\u914D\u7F6E\u65E0\u6548" };
+  }
   const location = EXPEDITION_LOCATIONS.find(
     (entry) => entry.id === locationId
   );
@@ -3879,6 +3887,9 @@ function claimExpedition(save, now = Date.now()) {
 function exchangeExpedition(save, kind, now = Date.now()) {
   const state = ensureExpeditionSave(save, now);
   const expedition = state.expedition;
+  if (kind !== "contract" && kind !== "starlight") {
+    return { ok: false, error: "\u5151\u6362\u7C7B\u578B\u65E0\u6548" };
+  }
   const isContract = kind === "contract";
   const cost = isContract ? EXPEDITION.exchangeContractCost : EXPEDITION.exchangeStarlightCost;
   const amount = isContract ? EXPEDITION.exchangeContractAmount : EXPEDITION.exchangeStarlightAmount;
@@ -4039,6 +4050,9 @@ var EXPEDITION_SHOP = {
 function exchangeExpeditionShop(save, kind, now = Date.now()) {
   const state = ensureExpeditionSave(save, now);
   const expedition = state.expedition;
+  if (!Object.hasOwn(EXPEDITION_SHOP, kind)) {
+    return { ok: false, error: "\u5151\u6362\u7C7B\u578B\u65E0\u6548" };
+  }
   const def = EXPEDITION_SHOP[kind];
   const material = expedition.materials[def.materialId] ?? 0;
   if (material < def.materialAmount) {

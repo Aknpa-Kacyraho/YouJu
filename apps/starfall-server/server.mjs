@@ -514,6 +514,10 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/cloud/v1/restore") {
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
       const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
@@ -702,6 +706,7 @@ async function handleCloudApi(req, res, url) {
 }
 
 const server = createServer(async (req, res) => {
+  try {
   if (req.method === "OPTIONS") {
     json(res, 204, {});
     return;
@@ -711,7 +716,9 @@ const server = createServer(async (req, res) => {
     return;
   }
 
-  const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+  // 不把 Host 头拼进 URL：非法 Host（端口越界、空格等）会让 new URL 抛错，
+  // 在顶层是未捕获异常，可被单个请求打崩进程。路由只用到 pathname/query。
+  const url = new URL(req.url ?? "/", "http://localhost");
   if (req.method === "GET" && url.pathname === "/api/health") {
     json(res, 200, { ok: true, service: "starfall-leaderboard" });
     return;
@@ -758,6 +765,25 @@ const server = createServer(async (req, res) => {
   }
 
   json(res, 404, { ok: false, error: "not found" });
+  } catch (error) {
+    console.error("starfall request failed", error);
+    if (!res.headersSent) {
+      try {
+        json(res, 500, {
+          ok: false,
+          error: { code: "INTERNAL", message: "服务器错误" },
+        });
+      } catch {
+        // 响应已不可写，保持进程存活。
+      }
+    } else if (!res.writableEnded) {
+      try {
+        res.end();
+      } catch {
+        // 同上。
+      }
+    }
+  }
 });
 
 server.listen(PORT, () => {

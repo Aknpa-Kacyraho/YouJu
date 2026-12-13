@@ -104,7 +104,9 @@ export function facilityRatePerHour(
 
 export function activeCharacterDef(save: SaveState) {
   if (!save.activeCharacter) return null;
-  return CHARACTER_BY_ID.get(save.activeCharacter) ?? null;
+  const def = CHARACTER_BY_ID.get(save.activeCharacter) ?? null;
+  if (!def || !save.characters[def.id]?.owned) return null;
+  return def;
 }
 
 export function globalBonusRate(save: SaveState): number {
@@ -651,9 +653,12 @@ export function eventStoryViewedChapters(
   save: SaveState,
   storyId: string,
 ): string[] {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return [];
   const story = EVENT_STORIES[storyId];
   if (!story) return [];
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed)
+    ? save.eventStoriesViewed
+    : [];
   return story.chapters
     .map((chapter) => chapter.id)
     .filter((chapterId) => viewed.includes(chapterId));
@@ -664,11 +669,14 @@ export function completeEventStoryChapter(
   storyId: string,
   chapterId: string,
 ): SaveState {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return save;
   const story = EVENT_STORIES[storyId];
   if (!story) return save;
   const index = story.chapters.findIndex((chapter) => chapter.id === chapterId);
   if (index < 0) return save;
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed)
+    ? save.eventStoriesViewed
+    : [];
   if (viewed.includes(chapterId)) return save;
   if (index > 0 && !viewed.includes(story.chapters[index - 1].id)) return save;
   return {
@@ -681,13 +689,18 @@ export function claimEventStoryReward(
   save: SaveState,
   storyId: string,
 ): SaveState {
+  if (!Object.hasOwn(EVENT_STORIES, storyId)) return save;
   const story = EVENT_STORIES[storyId];
   if (!story) return save;
-  const viewed = save.eventStoriesViewed ?? [];
+  const viewed = Array.isArray(save.eventStoriesViewed)
+    ? save.eventStoriesViewed
+    : [];
   if (!story.chapters.every((chapter) => viewed.includes(chapter.id))) {
     return save;
   }
-  const claimed = save.eventStoryRewardsClaimed ?? [];
+  const claimed = Array.isArray(save.eventStoryRewardsClaimed)
+    ? save.eventStoryRewardsClaimed
+    : [];
   if (claimed.includes(storyId)) return save;
   return {
     ...save,
@@ -1201,6 +1214,9 @@ export function startExpedition(
   if (state.expedition?.active) {
     return { ok: false, error: "已有一支队伍在远征中" };
   }
+  if (!Array.isArray(monsterIds)) {
+    return { ok: false, error: "队伍配置无效" };
+  }
   const location = EXPEDITION_LOCATIONS.find(
     (entry) => entry.id === locationId,
   );
@@ -1339,6 +1355,9 @@ export function exchangeExpedition(
 ): { ok: true; save: SaveState } | { ok: false; error: string } {
   const state = ensureExpeditionSave(save, now);
   const expedition = state.expedition!;
+  if (kind !== "contract" && kind !== "starlight") {
+    return { ok: false, error: "兑换类型无效" };
+  }
   const isContract = kind === "contract";
   const cost = isContract
     ? EXPEDITION.exchangeContractCost
@@ -1560,6 +1579,9 @@ export function exchangeExpeditionShop(
 ): { ok: true; save: SaveState } | { ok: false; error: string } {
   const state = ensureExpeditionSave(save, now);
   const expedition = state.expedition!;
+  if (!Object.hasOwn(EXPEDITION_SHOP, kind)) {
+    return { ok: false, error: "兑换类型无效" };
+  }
   const def = EXPEDITION_SHOP[kind];
   const material = expedition.materials[def.materialId] ?? 0;
   if (material < def.materialAmount) {

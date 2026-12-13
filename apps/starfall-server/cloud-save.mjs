@@ -258,7 +258,7 @@ function validateSaveShape(save) {
     return "存档道具格式无效";
   }
   for (const amount of Object.values(save.items)) {
-    if (!inRange(amount, 0, 1e12)) return "存档道具数量无效";
+    if (!inRange(amount, 0, 1000)) return "存档道具数量无效";
   }
 
   if (
@@ -413,6 +413,36 @@ function validateSaveShape(save) {
       200,
     );
   if (arrayError) return arrayError;
+  if (
+    save.eventStoriesViewed !== undefined &&
+    (!Array.isArray(save.eventStoriesViewed) ||
+      save.eventStoriesViewed.length > 500 ||
+      !save.eventStoriesViewed.every((id) => isShortString(id, 120)))
+  ) {
+    return "活动剧情条目无效";
+  }
+  if (save.characterStories !== undefined) {
+    if (
+      !isPlainObject(save.characterStories) ||
+      Object.keys(save.characterStories).length > 200
+    ) {
+      return "角色剧情格式无效";
+    }
+    for (const [id, progress] of Object.entries(save.characterStories)) {
+      if (!isShortString(id, 80)) return "角色剧情 ID 无效";
+      if (!isPlainObject(progress)) return "角色剧情条目无效";
+      for (const key of ["completedActs", "viewedActs", "claimedActs"]) {
+        const acts = progress[key];
+        if (
+          !Array.isArray(acts) ||
+          acts.length > 50 ||
+          !acts.every((actId) => isShortString(actId, 80))
+        ) {
+          return "角色剧情进度无效";
+        }
+      }
+    }
+  }
   if (
     save.viewedStories !== undefined &&
     !save.viewedStories.every((id) => isShortString(id, 120))
