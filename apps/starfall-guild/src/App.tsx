@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AccountPanel } from "./components/AccountPanel";
-import { BuildPanel } from "./components/BuildPanel";
 import { fetchAccount, type AccountInfo } from "./game/account";
 import {
   BuildApiError,
@@ -22,10 +21,8 @@ import { CharacterCard } from "./components/CharacterCard";
 import { DailyTasksPanel } from "./components/DailyTasksPanel";
 import { ExpeditionPanel } from "./components/ExpeditionPanel";
 import { GachaPanel } from "./components/GachaPanel";
-import {
-  CommandDock,
-  type FeaturePanel,
-} from "./components/CommandDock";
+import { CommandDock, type FeaturePanel } from "./components/CommandDock";
+import { EventCenterPanel } from "./components/EventCenterPanel";
 import { FeaturePanelHost } from "./components/FeaturePanelHost";
 import { InventoryPanel } from "./components/InventoryPanel";
 import { LeaderboardPanel } from "./components/LeaderboardPanel";
@@ -128,6 +125,12 @@ import {
 } from "./game/save";
 import { sfx } from "./game/sound";
 import { clearCloudSyncKey } from "./game/cloud-save";
+import {
+  deriveEventCards,
+  hasClaimableEventReward,
+  type EventAction,
+  type EventCategory,
+} from "./game/events";
 import { getPlayerId, setPlayerId } from "./game/leaderboard";
 import type { ItemType, OfflineReport, PullResult, SaveState } from "./game/types";
 
@@ -466,6 +469,8 @@ export default function App() {
   const [activeFeature, setActiveFeature] = useState<FeaturePanel | null>(null);
   const [pendingFacilityScroll, setPendingFacilityScroll] = useState(false);
   const [bannerId, setBannerId] = useState<BannerId>("standard");
+  const [eventSection, setEventSection] =
+    useState<EventCategory>("limited");
   const [leaderboardVersion, setLeaderboardVersion] = useState(0);
   const [characterFilter, setCharacterFilter] = useState<
     "girls" | "monsters" | "all"
@@ -1496,6 +1501,19 @@ export default function App() {
   ];
   const onboardingDone = onboardingTasks.every((task) => task.done);
   const onboardingCount = onboardingTasks.filter((task) => task.done).length;
+  const eventCards = deriveEventCards({
+    now,
+    save,
+    buildState,
+    buildError,
+    onboarding: {
+      done: onboardingDone,
+      rewarded: save.onboardingRewarded ?? false,
+      count: onboardingCount,
+      total: onboardingTasks.length,
+    },
+  });
+  const eventClaimable = hasClaimableEventReward(eventCards);
   const pullHasUR =
     pullResults?.some(
       (result) => result.kind === "character" && result.rarity === "UR",
@@ -1539,7 +1557,6 @@ export default function App() {
     ) ?? 0;
   const pullPity = bannerPity(save, bannerId);
   const storyArcForBanner = CHARACTER_STORY_ARCS.hoshiori ?? null;
-  const limitedUrBanner = BANNER_BY_ID.get("limited-ur") ?? null;
   const pullUntilSSR = Math.max(0, GACHA.ssrHardPity - pullPity.ssrPity);
   const pullUntilUR = Math.max(0, GACHA.urHardPity - pullPity.urPity);
   const resultBanner = BANNER_BY_ID.get(bannerId) ?? BANNERS[0];
@@ -1593,28 +1610,56 @@ export default function App() {
             ? { label: "领取图鉴奖励", tab: "characters" }
             : null;
 
+  function openFeature(feature: FeaturePanel) {
+    if (feature === "events") {
+      const hasLimited = eventCards.some(
+        (card) =>
+          card.definition.category === "limited" && card.status !== "ended",
+      );
+      setEventSection(hasLimited ? "limited" : "permanent");
+    }
+    setActiveFeature(feature);
+  }
+
+  function closeFeatureThen(run: () => void) {
+    setActiveFeature(null);
+    window.setTimeout(run, 120);
+  }
+
   function handleStageNavigate(nextTab: Tab, label: string) {
+    if (label.includes("新手")) {
+      setEventSection("permanent");
+      setActiveFeature("events");
+      return;
+    }
     setTab(nextTab);
     if (label.includes("图鉴")) setCharacterFilter("monsters");
     if (label.includes("每日")) {
       setActiveFeature("daily");
       return;
     }
-    const anchor = label.includes("新手")
-      ? "onboarding-panel"
-      : label.includes("每日")
-        ? "daily-tasks-panel"
-        : label.includes("图鉴")
-          ? "monster-milestones"
-          : label.includes("远征")
-            ? "expedition-active"
-            : null;
+    const anchor = label.includes("图鉴")
+      ? "monster-milestones"
+      : label.includes("远征")
+        ? "expedition-active"
+        : null;
     if (!anchor) return;
     window.setTimeout(() => {
       document.getElementById(anchor)?.scrollIntoView({
         behavior: "smooth",
         block: "start",
       });
+    }, 120);
+  }
+
+  function handleEventNavigate(
+    action: Extract<EventAction, { kind: "navigate" }>,
+  ) {
+    setActiveFeature(null);
+    window.setTimeout(() => {
+      setTab(action.tab);
+      if (action.bannerId) setBannerId(action.bannerId);
+      if (action.characterFilter === "monsters") setCharacterFilter("monsters");
     }, 120);
   }
 
@@ -1632,16 +1677,21 @@ export default function App() {
       return;
     }
     if (label.includes("招募")) {
-      setTab("gacha");
+      closeFeatureThen(() => setTab("gacha"));
       return;
     }
     if (label.includes("远征")) {
-      setTab("expedition");
+      closeFeatureThen(() => setTab("expedition"));
       return;
     }
-    document.getElementById("facilities-panel")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    closeFeatureThen(() => {
+      setTab("guild");
+      window.setTimeout(() => {
+        document.getElementById("facilities-panel")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 120);
     });
   }
 
@@ -2240,7 +2290,11 @@ export default function App() {
                 onClick: handleClick,
               }}
             />
-            <CommandDock onOpen={setActiveFeature} active={activeFeature} />
+            <CommandDock
+              onOpen={openFeature}
+              active={activeFeature}
+              dots={{ events: eventClaimable }}
+            />
           </div>
 
           <section className="gold-frame panel-grain rounded-3xl bg-panel/70 p-4 sm:p-5">
@@ -2272,8 +2326,9 @@ export default function App() {
                 <div className="mt-2 w-full lg:hidden">
                   <CommandDock
                     compact
-                    onOpen={setActiveFeature}
+                    onOpen={openFeature}
                     active={activeFeature}
+                    dots={{ events: eventClaimable }}
                   />
                 </div>
               )}
@@ -2299,99 +2354,6 @@ export default function App() {
 
             {tab === "guild" && (
               <>
-                {limitedUrBanner && !bannerIsEnded(limitedUrBanner, now) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBannerId("limited-ur");
-                      setTab("gacha");
-                    }}
-                    className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-fuchsia-300/25 bg-gradient-to-r from-fuchsia-300/10 via-ink/40 to-transparent px-4 py-2.5 text-left transition hover:border-fuchsia-300/45"
-                  >
-                    <span>
-                      <span className="text-[10px] tracking-[0.25em] text-fuchsia-100/70">
-                        限定活动 · 星海邂逅
-                      </span>
-                      <span className="mt-0.5 block font-display text-base text-parchment">
-                        星织 · 首位限定 UR 登场
-                      </span>
-                      <span className="mt-0.5 block text-[10px] text-parchment/45">
-                        专属招募演出 · 五幕专属剧情 · 抽到后永久重看
-                      </span>
-                    </span>
-                    <span className="shrink-0 rounded-full border border-gold/25 bg-ink/50 px-2.5 py-1 text-[10px] text-gold">
-                      查看活动 →
-                    </span>
-                  </button>
-                )}
-                {!save.onboardingRewarded && (
-                  <div
-                    id="onboarding-panel"
-                    className="mt-4 rounded-2xl border border-gold/15 bg-ink/40 p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="text-[11px] tracking-[0.2em] text-gold/60">
-                        新人手册
-                      </p>
-                      <p className="text-[10px] text-parchment/35">
-                        {onboardingCount}/{onboardingTasks.length}
-                      </p>
-                    </div>
-                    <p className="mt-1 text-[10px] leading-5 text-parchment/40">
-                      先完成这 5 件事，把「经营 → 招募 → 远征」的循环跑起来。
-                    </p>
-                    <div className="mt-2 space-y-1.5">
-                      {onboardingTasks.map((task) => (
-                        <div
-                          key={task.label}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
-                            task.done
-                              ? "border-moss/20 bg-moss/5"
-                              : "border-gold/10 bg-ink/30"
-                          }`}
-                        >
-                          <p
-                            className={`min-w-0 flex-1 text-[10px] ${
-                              task.done ? "text-moss/70" : "text-parchment/60"
-                            }`}
-                          >
-                            {task.done ? "✓" : "○"} {task.label}
-                          </p>
-                          {task.done ? (
-                            <span className="text-[9px] text-moss/50">完成</span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => onboardingAction(task.label)}
-                              className="min-h-8 rounded-lg border border-gold/20 px-2.5 text-[9px] text-gold/80"
-                            >
-                              去完成 →
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    {onboardingDone && (
-                      <button
-                        type="button"
-                        onClick={handleClaimOnboarding}
-                        className="mt-3 min-h-10 w-full rounded-xl border border-gold/30 bg-gold/10 px-4 text-xs text-gold"
-                      >
-                        领取新手奖励 +20 契约 +500 金币
-                      </button>
-                    )}
-                  </div>
-                )}
-                <BuildPanel
-                  state={buildState}
-                  error={buildError}
-                  loggedIn={accountLoggedIn}
-                  gold={save.gold}
-                  busy={buildBusy}
-                  onLogin={() => setShowSave(true)}
-                  onContribute={handleBuildContribute}
-                  onClaim={handleBuildClaim}
-                />
                 <div
                   id="facilities-panel"
                   tabIndex={-1}
@@ -2634,6 +2596,33 @@ export default function App() {
             accountLoggedIn={accountLoggedIn}
             onClaimWeekly={handleClaimWeeklyGoal}
             onRename={handleRenamePlayer}
+          />
+        )}
+        {activeFeature === "events" && (
+          <EventCenterPanel
+            cards={eventCards}
+            section={eventSection}
+            onSectionChange={setEventSection}
+            gold={save.gold}
+            loggedIn={accountLoggedIn}
+            buildState={buildState}
+            buildError={buildError}
+            buildBusy={buildBusy}
+            onboarding={{
+              tasks: onboardingTasks,
+              done: onboardingDone,
+              count: onboardingCount,
+              rewarded: save.onboardingRewarded ?? false,
+            }}
+            onOnboardingAction={onboardingAction}
+            onClaimOnboarding={handleClaimOnboarding}
+            onBuildContribute={handleBuildContribute}
+            onBuildClaim={handleBuildClaim}
+            onNavigate={handleEventNavigate}
+            onLogin={() => {
+              setActiveFeature(null);
+              setShowSave(true);
+            }}
           />
         )}
       </FeaturePanelHost>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type FeaturePanel = "inventory" | "daily" | "leaderboard";
+export type FeaturePanel = "inventory" | "daily" | "leaderboard" | "events";
 
 const ICONS: Record<FeaturePanel, ReactNode> = {
   inventory: (
@@ -42,24 +42,46 @@ const ICONS: Record<FeaturePanel, ReactNode> = {
       strokeLinejoin="round"
     />
   ),
+  events: (
+    <>
+      <path
+        d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M3 7h18v3H3V7Zm9 3v11m0-11c-1.6-3.2-5.5-3-5.5-.9 0 1.6 2.1 2 5.5 2m0-1c1.6-3.2 5.5-3 5.5-.9 0 1.6-2.1 2-5.5 2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
 };
 
 const LABELS: Record<FeaturePanel, string> = {
   inventory: "背包",
   daily: "每日委托",
   leaderboard: "排行榜",
+  events: "活动",
 };
 
 export function CommandDock({
   onOpen,
   active,
   compact = false,
+  dots,
 }: {
   onOpen: (feature: FeaturePanel) => void;
   active?: FeaturePanel | null;
   compact?: boolean;
+  dots?: Partial<Record<FeaturePanel, boolean>>;
 }) {
-  const features: FeaturePanel[] = ["inventory", "daily", "leaderboard"];
+  const features: FeaturePanel[] = ["inventory", "daily", "leaderboard", "events"];
   return (
     <section
       aria-label="快捷功能"
@@ -76,7 +98,7 @@ export function CommandDock({
       )}
       <div
         className={
-          compact ? "flex flex-1 items-stretch gap-1.5" : "grid grid-cols-3 gap-2"
+          compact ? "flex flex-1 items-stretch gap-1.5" : "grid grid-cols-4 gap-2"
         }
       >
         {features.map((feature) => (
@@ -87,12 +109,21 @@ export function CommandDock({
             aria-haspopup="dialog"
             aria-expanded={active === feature}
             aria-controls={`feature-panel-${feature}`}
-            className={`group flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[10px] transition ${
+            aria-label={
+              dots?.[feature] ? `${LABELS[feature]}（有可领取奖励）` : undefined
+            }
+            className={`group relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[10px] transition ${
               active === feature
                 ? "border-gold/35 bg-gold/10 text-gold"
                 : "border-white/8 bg-ink/35 text-parchment/55 hover:border-gold/25 hover:text-gold/85"
             }`}
           >
+            {dots?.[feature] && (
+              <span
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-gold"
+              />
+            )}
             <svg
               viewBox="0 0 24 24"
               className="size-5"

@@ -7,6 +7,7 @@ const TITLES: Record<FeaturePanel, string> = {
   inventory: "背包",
   daily: "每日委托",
   leaderboard: "全服探索榜",
+  events: "活动中心",
 };
 
 const FOCUSABLE =
