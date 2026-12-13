@@ -4,6 +4,9 @@
  * 前端只提交意图；服务端执行规则、写事务。
  * 路由：
  *   GET  /api/game/v1/state
+ *   GET  /api/game/v1/build
+ *   POST /api/game/v1/build/contribute
+ *   POST /api/game/v1/build/claim
  *   POST /api/game/v1/session.enter
  *   POST /api/game/v1/action
  *   POST /api/game/v1/import
@@ -16,6 +19,7 @@ import {
   GameStoreError,
   SEASON_ID,
 } from "./game-store.mjs";
+import { getClientIp } from "./client-ip.mjs";
 import { RULES_VERSION, migrateSave, ratePerSecond, weekKey } from "./game-core.mjs";
 
 const MAX_ACTION_BODY = 32 * 1024;
@@ -69,6 +73,22 @@ function storeFailure(res, json, error) {
     }
     if (error.code === "INVALID_ACTION") {
       gameError(res, json, 400, "INVALID_ACTION", error.message);
+      return;
+    }
+    if (
+      [
+        "PROJECT_CLOSED",
+        "PROJECT_COMPLETE",
+        "PHASE_COMPLETE",
+        "PLAYER_LIMIT",
+        "GOLD_NOT_ENOUGH",
+        "INVALID_POINTS",
+        "REWARD_NOT_FOUND",
+        "REWARD_NOT_ELIGIBLE",
+        "REWARD_CLAIMED",
+      ].includes(error.code)
+    ) {
+      gameError(res, json, 422, error.code, error.message);
       return;
     }
     if (error.code === "UNKNOWN_ACTION") {
@@ -142,6 +162,23 @@ export async function handleGameApi(req, res, url, deps) {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/game/v1/build") {
+    const ip = getClientIp(req);
+    if (windowLimited(`build-public:${ip}`, 60, 60_000)) {
+      gameError(res, json, 429, "RATE_LIMITED", "读取建造进度过于频繁");
+      return;
+    }
+    try {
+      json(res, 200, {
+        ok: true,
+        data: store.getBuildState(session?.userId ?? null),
+      });
+    } catch (error) {
+      storeFailure(res, json, error);
+    }
+    return;
+  }
+
   if (!session) {
     gameError(res, json, 401, "UNAUTHORIZED", "请先登录游局账号");
     return;
@@ -157,6 +194,79 @@ export async function handleGameApi(req, res, url, deps) {
   }
 
   const userId = session.userId;
+
+  if (
+    req.method === "POST" &&
+    (url.pathname === "/api/game/v1/build/contribute" ||
+      url.pathname === "/api/game/v1/build/claim")
+  ) {
+    let body;
+    try {
+      body = JSON.parse(await readBody(req, MAX_ACTION_BODY));
+    } catch (error) {
+      if (error?.code === "BODY_TOO_LARGE") {
+        gameError(res, json, 413, "BODY_TOO_LARGE", "请求内容过大");
+        return;
+      }
+      gameError(res, json, 400, "INVALID_JSON", "请求格式无效");
+      return;
+    }
+    const operationId = body?.operationId;
+    if (
+      typeof operationId !== "string" ||
+      !/^[A-Za-z0-9_-]{8,80}$/.test(operationId)
+    ) {
+      gameError(res, json, 400, "INVALID_OPERATION_ID", "操作 ID 无效");
+      return;
+    }
+    const isContribute = url.pathname.endsWith("/contribute");
+    const limitKey = isContribute
+      ? `build-contribute:${userId}`
+      : `build-claim:${userId}`;
+    if (windowLimited(limitKey, isContribute ? 30 : 20, 60_000)) {
+      gameError(res, json, 429, "RATE_LIMITED", "建造操作过于频繁");
+      return;
+    }
+    try {
+      if (isContribute) {
+        const points = Number(body.points);
+        if (!Number.isInteger(points) || points < 1 || points > 5) {
+          gameError(res, json, 400, "INVALID_POINTS", "捐献点数无效");
+          return;
+        }
+        const result = store.contributeToBuild({
+          userId,
+          operationId,
+          points,
+          requestHash: sha256(
+            JSON.stringify({ type: "build.contribute", points }),
+          ),
+          now: store.now(),
+        });
+        json(res, 200, { ok: true, data: result });
+        return;
+      }
+      const tierId = typeof body.tierId === "string" ? body.tierId : "";
+      if (!tierId || tierId.length > 32) {
+        gameError(res, json, 400, "INVALID_ACTION", "纪念 ID 无效");
+        return;
+      }
+      const result = store.claimBuildReward({
+        userId,
+        operationId,
+        tierId,
+        requestHash: sha256(
+          JSON.stringify({ type: "build.claim", tierId }),
+        ),
+        now: store.now(),
+      });
+      json(res, 200, { ok: true, data: result });
+      return;
+    } catch (error) {
+      storeFailure(res, json, error);
+      return;
+    }
+  }
 
   if (req.method === "GET" && url.pathname === "/api/game/v1/state") {
     if (windowLimited(`state:${userId}`, 120, 60_000)) {

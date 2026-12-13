@@ -186,6 +186,30 @@ function validateExpedition(expedition) {
   return null;
 }
 
+function validatePaidExpedition(paid) {
+  if (paid === undefined) return null;
+  if (!isPlainObject(paid)) return "星海委托存档格式无效";
+  if (paid.active !== null) {
+    if (!isPlainObject(paid.active)) return "星海委托任务格式无效";
+    if (
+      !inRange(paid.active.startedAt, 0, 1e15) ||
+      !inRange(paid.active.endsAt, 0, 1e15) ||
+      paid.active.endsAt <= paid.active.startedAt
+    ) {
+      return "星海委托时间无效";
+    }
+  }
+  if (!inRange(paid.tokens, 0, 1e9)) return "星海徽记无效";
+  if (!Array.isArray(paid.collectibles) || paid.collectibles.length > 100) {
+    return "星海收藏格式无效";
+  }
+  if (!paid.collectibles.every((id) => isShortString(id, 80))) {
+    return "星海收藏条目无效";
+  }
+  if (!inRange(paid.totalRuns, 0, 1e9)) return "星海委托次数无效";
+  return null;
+}
+
 function validateSaveShape(save) {
   if (!isPlainObject(save)) return "存档格式无效";
   if (!SUPPORTED_SAVE_VERSIONS.has(save.version)) return "存档版本不兼容";
@@ -355,6 +379,10 @@ function validateSaveShape(save) {
 
   if (save.expedition !== undefined) {
     const error = validateExpedition(save.expedition);
+    if (error) return error;
+  }
+  if (save.paidExpedition !== undefined) {
+    const error = validatePaidExpedition(save.paidExpedition);
     if (error) return error;
   }
 

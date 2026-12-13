@@ -6,6 +6,8 @@ import {
   EXPEDITION_LOCATIONS,
   FAMILY_LABEL,
   MONSTER_FAMILY,
+  PAID_COLLECTIBLES,
+  PAID_EXPEDITION,
 } from "../game/content";
 import {
   bestExpeditionTeam,
@@ -25,6 +27,9 @@ export function ExpeditionPanel({
   onExchange,
   onShopExchange,
   onGoGacha,
+  onPaidStart,
+  onPaidClaim,
+  onPaidExchange,
 }: {
   save: SaveState;
   now: number;
@@ -37,6 +42,9 @@ export function ExpeditionPanel({
   onExchange: (kind: "contract" | "starlight") => void;
   onShopExchange: (kind: "gold" | "contract" | "starlight") => void;
   onGoGacha: () => void;
+  onPaidStart: () => void;
+  onPaidClaim: () => void;
+  onPaidExchange: () => void;
 }) {
   const girls = CHARACTERS.filter(
     (character) =>
@@ -93,6 +101,17 @@ export function ExpeditionPanel({
         now,
       )
     : null;
+
+  const paid = save.paidExpedition;
+  const paidActive = paid?.active ?? null;
+  const paidRemaining = paidActive ? Math.max(0, paidActive.endsAt - now) : 0;
+  const paidCanClaim = Boolean(paidActive && now >= paidActive.endsAt);
+  const paidTokens = paid?.tokens ?? 0;
+  const paidCollectibles = paid?.collectibles ?? [];
+  const nextCollectible = PAID_COLLECTIBLES.find(
+    (collectible) => !paidCollectibles.includes(collectible.id),
+  );
+  const paidRuns = paid?.totalRuns ?? 0;
 
   const gradeColor: Record<string, string> = {
     S: "text-gold",
@@ -373,6 +392,103 @@ export function ExpeditionPanel({
           )}
         </div>
       )}
+
+      <div className="rounded-2xl border border-violet-300/20 bg-ink/40 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] tracking-[0.2em] text-violet-200/70">
+              星海委托 · 付费远征
+            </p>
+            <p className="mt-1 max-w-xl text-[10px] leading-4 text-parchment/40">
+              金币开启，{PAID_EXPEDITION.durationHours} 小时后带回{" "}
+              {PAID_EXPEDITION.tokensPerRun} 枚星海徽记；{" "}
+              {PAID_EXPEDITION.exchangeCost} 枚兑换本期收藏品。收藏品无属性，只做纪念。
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-[10px] text-parchment/35">星海徽记</p>
+            <p className="font-display text-2xl text-violet-200">{paidTokens}</p>
+          </div>
+        </div>
+
+        {paidActive ? (
+          <div className="mt-3 rounded-xl border border-violet-300/15 bg-ink/50 px-3 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-parchment/55">
+                {paidCanClaim
+                  ? "委托已完成，可以领取星海徽记。"
+                  : `距离归来 ${formatDuration(Math.ceil(paidRemaining / 1000))}`}
+              </p>
+              <button
+                type="button"
+                disabled={!paidCanClaim}
+                onClick={onPaidClaim}
+                className="min-h-10 rounded-xl border border-violet-300/30 bg-violet-300/10 px-4 text-xs text-violet-100 transition enabled:hover:bg-violet-300/20 disabled:opacity-35"
+              >
+                {paidCanClaim
+                  ? `领取 ${PAID_EXPEDITION.tokensPerRun} 枚星海徽记`
+                  : "委托中"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300/15 bg-ink/50 px-3 py-3">
+            <p className="text-[11px] text-parchment/55">
+              支付 {formatNumber(PAID_EXPEDITION.costGold)} 金币 ·{" "}
+              {PAID_EXPEDITION.durationHours} 小时 · +
+              {PAID_EXPEDITION.tokensPerRun} 徽记
+            </p>
+            <button
+              type="button"
+              disabled={save.gold < PAID_EXPEDITION.costGold}
+              onClick={onPaidStart}
+              className="min-h-10 rounded-xl border border-violet-300/30 bg-violet-300/10 px-4 text-xs text-violet-100 transition enabled:hover:bg-violet-300/20 disabled:opacity-35"
+            >
+              开启星海委托
+            </button>
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[10px] text-parchment/35">
+            已收集 {paidCollectibles.length}/{PAID_COLLECTIBLES.length} · 完成{" "}
+            {paidRuns} 次
+          </p>
+          <button
+            type="button"
+            disabled={
+              paidTokens < PAID_EXPEDITION.exchangeCost || !nextCollectible
+            }
+            onClick={onPaidExchange}
+            className="min-h-10 rounded-xl border border-violet-300/25 bg-violet-300/5 px-4 text-xs text-violet-100/80 transition enabled:hover:bg-violet-300/15 disabled:opacity-35"
+          >
+            {nextCollectible
+              ? `兑换 ${nextCollectible.name} · ${PAID_EXPEDITION.exchangeCost} 徽记`
+              : "本期已收集"}
+          </button>
+        </div>
+
+        {nextCollectible && (
+          <p className="mt-2 text-[9px] leading-4 text-parchment/30">
+            本期收藏品：{nextCollectible.name} —— {nextCollectible.description}
+          </p>
+        )}
+
+        {paidCollectibles.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {PAID_COLLECTIBLES.filter((collectible) =>
+              paidCollectibles.includes(collectible.id),
+            ).map((collectible) => (
+              <span
+                key={collectible.id}
+                className="rounded-full border border-violet-300/20 px-2.5 py-1 text-[10px] text-violet-100/70"
+              >
+                {collectible.name}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="rounded-2xl border border-gold/15 bg-ink/40 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

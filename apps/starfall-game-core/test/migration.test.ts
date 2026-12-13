@@ -22,9 +22,11 @@ describe("存档迁移 v2 → v3", () => {
     expect("lastTickAt" in migrated).toBe(false);
   });
 
-  it("v3 原样返回", () => {
+  it("v3 补全默认远征字段并保持原内容", () => {
     const save = createNewSave(now);
-    expect(migrateSave(save, now)).toBe(save);
+    const migrated = migrateSave(save, now);
+    expect(migrated).toMatchObject(save);
+    expect(migrated.paidExpedition).toBeTruthy();
   });
 
   it("旧 starlight 限定池保底并入常驻", () => {

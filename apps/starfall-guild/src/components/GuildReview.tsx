@@ -1,4 +1,4 @@
-import { CHARACTERS, CHARACTER_STORIES } from "../game/content";
+import { CHARACTERS, CHARACTER_STORIES, CHARACTER_STORY_ARCS } from "../game/content";
 import { formatNumber } from "../game/economy";
 import type { SaveState } from "../game/types";
 
@@ -21,9 +21,14 @@ export function GuildReview({
     (sum, character) => sum + (save.characters[character.id]?.affection ?? 0),
     0,
   );
-  const viewedStories = girls.filter((character) =>
-    save.viewedStories?.includes(character.id),
-  ).length;
+  const viewedStories = girls.filter((character) => {
+    if (CHARACTER_STORY_ARCS[character.id]) {
+      return (
+        (save.characterStories?.[character.id]?.completedActs.length ?? 0) > 0
+      );
+    }
+    return save.viewedStories?.includes(character.id);
+  }).length;
 
   return (
     <div
@@ -64,7 +69,7 @@ export function GuildReview({
             <p className="mt-0.5 text-gold">{ownedMonsters}/21</p>
           </div>
           <div className="rounded-xl border border-gold/10 bg-ink/40 px-3 py-2">
-            <p className="text-parchment/35">好感事件</p>
+            <p className="text-parchment/35">角色剧情</p>
             <p className="mt-0.5 text-fuchsia-200">
               {viewedStories}/{girls.length}
             </p>
@@ -133,17 +138,28 @@ export function GuildReview({
                       ? `好感 ${data?.affection ?? 0}/100 · ${"★".repeat(data?.stars ?? 0)}${"☆".repeat(3 - (data?.stars ?? 0))}`
                       : "尚未招募"}
                   </p>
-                  {owned && CHARACTER_STORIES[character.id] && (
-                    <p
-                      className={`mt-0.5 text-[9px] ${
-                        storyRead ? "text-moss/60" : "text-parchment/25"
-                      }`}
-                    >
-                      {storyRead
-                        ? `已读「${CHARACTER_STORIES[character.id].title}」`
-                        : `好感 60 解锁「${CHARACTER_STORIES[character.id].title}」`}
+                  {owned && CHARACTER_STORY_ARCS[character.id] && (
+                    <p className="mt-0.5 text-[9px] text-fuchsia-200/55">
+                      专属剧情{" "}
+                      {save.characterStories?.[character.id]?.completedActs
+                        .length ?? 0}
+                      /{CHARACTER_STORY_ARCS[character.id].acts.length} 幕 ·
+                      永久开放
                     </p>
                   )}
+                  {owned &&
+                    !CHARACTER_STORY_ARCS[character.id] &&
+                    CHARACTER_STORIES[character.id] && (
+                      <p
+                        className={`mt-0.5 text-[9px] ${
+                          storyRead ? "text-moss/60" : "text-parchment/25"
+                        }`}
+                      >
+                        {storyRead
+                          ? `已读「${CHARACTER_STORIES[character.id].title}」`
+                          : `好感 60 解锁「${CHARACTER_STORIES[character.id].title}」`}
+                      </p>
+                    )}
                 </div>
               </div>
             );

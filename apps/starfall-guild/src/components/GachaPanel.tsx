@@ -3,9 +3,13 @@ import {
   GACHA,
   bannerIsEnded,
   type BannerDef,
-  type EventStory,
+  type CharacterStoryArc,
 } from "../game/content";
-import { bannerCurrency, bannerPity } from "../game/economy";
+import {
+  bannerCurrency,
+  bannerPity,
+  characterStoryProgress,
+} from "../game/economy";
 import type { SaveState } from "../game/types";
 
 export function GachaPanel({
@@ -15,10 +19,8 @@ export function GachaPanel({
   now,
   onPull,
   onOpenReview,
-  eventStory,
-  eventStoryViewed = [],
-  eventStoryRewardClaimed = false,
-  onOpenEventStory,
+  storyArc,
+  onOpenStoryArc,
 }: {
   save: SaveState;
   banner: BannerDef;
@@ -26,10 +28,8 @@ export function GachaPanel({
   now: number;
   onPull: (count: 1 | 10) => void;
   onOpenReview: () => void;
-  eventStory?: EventStory | null;
-  eventStoryViewed?: string[];
-  eventStoryRewardClaimed?: boolean;
-  onOpenEventStory?: () => void;
+  storyArc?: CharacterStoryArc | null;
+  onOpenStoryArc?: (preview: boolean) => void;
 }) {
   const pity = bannerPity(save, banner.id);
   const wallet = bannerCurrency(save, banner);
@@ -51,6 +51,12 @@ export function GachaPanel({
     CHARACTER_BY_ID.get(
       banner.featuredCharacterId ?? upId ?? (banner.id === "standard" ? "fina" : "evelyn"),
     ) ?? null;
+  const storyOwned = storyArc
+    ? Boolean(save.characters[storyArc.characterId]?.owned)
+    : false;
+  const storyCompleted = storyArc
+    ? characterStoryProgress(save, storyArc.characterId).completedActs.length
+    : 0;
 
   return (
     <div className="space-y-4">
@@ -109,27 +115,24 @@ export function GachaPanel({
         )}
       </div>
 
-      {eventStory && eventStory.bannerId === banner.id && onOpenEventStory && (
+      {storyArc && banner.id === "limited-ur" && onOpenStoryArc && !ended && (
         <button
           type="button"
-          onClick={onOpenEventStory}
+          onClick={() => onOpenStoryArc(!storyOwned)}
           className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-fuchsia-300/25 bg-fuchsia-300/10 px-4 py-3 text-left transition hover:border-fuchsia-300/45"
         >
           <span>
             <span className="text-[10px] tracking-[0.2em] text-fuchsia-100/70">
-              {eventStory.subtitle}
+              {storyArc.subtitle} · 永久开放
             </span>
             <span className="mt-0.5 block font-display text-lg text-parchment">
-              {eventStory.title}
+              {storyArc.title}
             </span>
           </span>
           <span className="shrink-0 rounded-full border border-white/10 bg-ink/40 px-2.5 py-1 text-[10px] text-parchment/55">
-            已读{" "}
-            {eventStory.chapters.filter((chapter) =>
-              eventStoryViewed.includes(chapter.id),
-            ).length}
-            /{eventStory.chapters.length}
-            {eventStoryRewardClaimed ? " · 已领取" : ""}
+            {storyOwned
+              ? `已完成 ${storyCompleted}/${storyArc.acts.length} 幕`
+              : "试读第一幕"}
           </span>
         </button>
       )}

@@ -6,8 +6,10 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/starfall/server
 ExecStart=/usr/bin/node server.mjs
+Environment=NODE_ENV=production
 Environment=PORT=8787
 Environment=STARFALL_DATA_DIR=/opt/starfall/data
+EnvironmentFile=-/opt/starfall/starfall.env
 Restart=always
 RestartSec=3
 User=ubuntu

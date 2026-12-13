@@ -15,11 +15,45 @@ import {
   RULES_VERSION,
   applyAction,
   createNewSave,
+  ensureBannerSave,
+  offlineEfficiency,
   ratePerSecond,
+  settleOffline,
   weekKey,
 } from "./game-core.mjs";
 
 export const SEASON_ID = "S1";
+
+/** 首期版本建造项目：星桥修复。固定阶段、不按人数缩放。 */
+export const BUILD_PROJECT = {
+  id: "star-bridge",
+  title: "星桥修复",
+  subtitle: "把断裂的星桥重新接上，让它通向边境的另一端。",
+  durationMs: 42 * 24 * 60 * 60 * 1000,
+  pointGold: 10_000,
+  maxPointsPerContribution: 5,
+  maxPointsPerProject: 20,
+  phases: [
+    {
+      id: "foundation",
+      label: "地基",
+      target: 30,
+      description: "清理断桥两侧的碎石，重新立起承重的星石基座。",
+    },
+    {
+      id: "deck",
+      label: "桥面",
+      target: 50,
+      description: "铺设桥面与护栏，让商队和远征队可以通行。",
+    },
+    {
+      id: "lamps",
+      label: "星灯",
+      target: 40,
+      description: "点亮桥上的星灯，为夜里归来的人照路。",
+    },
+  ],
+};
 
 export class GameStoreError extends Error {
   constructor(code, message, extra = {}) {
@@ -40,6 +74,81 @@ function parseState(row) {
   } catch {
     throw new GameStoreError("CORRUPT", "权威存档 JSON 损坏");
   }
+}
+
+function parseBuildProject(row) {
+  let phases = [];
+  let progress = [];
+  try {
+    phases = JSON.parse(row.phases_json);
+    progress = JSON.parse(row.progress_json);
+  } catch {
+    throw new GameStoreError("CORRUPT", "建造项目配置损坏");
+  }
+  return {
+    id: row.project_id,
+    title: row.title,
+    subtitle: row.subtitle,
+    status: row.status,
+    startedAt: row.started_at,
+    endsAt: row.ends_at,
+    phases,
+    progress,
+    currentPhase: row.current_phase,
+    settledAt: row.settled_at,
+  };
+}
+
+function buildPhaseViews(project) {
+  return project.phases.map((phase, index) => {
+    const current = project.progress[index] ?? 0;
+    return {
+      id: phase.id,
+      label: phase.label,
+      description: phase.description,
+      target: phase.target,
+      progress: Math.min(current, phase.target),
+      complete: current >= phase.target,
+      current: index === project.currentPhase && project.status === "ACTIVE",
+    };
+  });
+}
+
+function buildRewardDefs(project, myPoints, claimed) {
+  const allComplete = project.phases.every(
+    (phase, index) => (project.progress[index] ?? 0) >= phase.target,
+  );
+  const defs = [
+    {
+      id: "first",
+      label: "参与纪念",
+      description: "第一次为星桥捐出一份力。",
+      eligible: myPoints > 0,
+    },
+    {
+      id: "personal-10",
+      label: "十点建设者",
+      description: "本期累计捐献 10 点建设物资。",
+      eligible: myPoints >= 10,
+    },
+    {
+      id: "personal-20",
+      label: "二十点建设者",
+      description: "本期累计捐献 20 点建设物资。",
+      eligible: myPoints >= 20,
+    },
+    {
+      id: "complete",
+      label: "星桥落成纪念",
+      description: "星桥全部阶段完成，所有参与者共享的纪念。",
+      eligible:
+        project.status === "SETTLED" && allComplete && myPoints > 0,
+    },
+  ];
+  return defs.map((def) => ({
+    ...def,
+    claimed: claimed.includes(def.id),
+  }));
 }
 
 const SCHEMA = `
@@ -140,6 +249,43 @@ CREATE TABLE IF NOT EXISTS leaderboard_archive (
   overall_rank INTEGER,
   archived_at INTEGER NOT NULL,
   PRIMARY KEY (season_id, player_id, week)
+);
+
+CREATE TABLE IF NOT EXISTS build_projects (
+  project_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  subtitle TEXT NOT NULL,
+  status TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  phases_json TEXT NOT NULL,
+  progress_json TEXT NOT NULL,
+  current_phase INTEGER NOT NULL DEFAULT 0,
+  settled_at INTEGER,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS build_contributions (
+  player_id TEXT NOT NULL,
+  operation_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  phase INTEGER NOT NULL,
+  points INTEGER NOT NULL,
+  gold_spent INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (player_id, operation_id)
+);
+CREATE INDEX IF NOT EXISTS idx_build_contributions_project
+  ON build_contributions(project_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_build_contributions_player
+  ON build_contributions(project_id, player_id);
+
+CREATE TABLE IF NOT EXISTS build_rewards (
+  project_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  tier_id TEXT NOT NULL,
+  claimed_at INTEGER NOT NULL,
+  PRIMARY KEY (project_id, player_id, tier_id)
 );
 `;
 
@@ -501,6 +647,347 @@ export class GameStore {
   }
 
   /**
+   * 建造项目：首期只有「星桥修复」一个项目。
+   * 项目到期后惰性结算；历史项目保留，不覆盖。
+   */
+  ensureBuildProject(now = this.now()) {
+    const active = this.db
+      .prepare(
+        "SELECT * FROM build_projects WHERE status='ACTIVE' ORDER BY started_at DESC LIMIT 1",
+      )
+      .get();
+    if (active) return parseBuildProject(active);
+    const existing = this.db
+      .prepare("SELECT * FROM build_projects WHERE project_id=?")
+      .get(BUILD_PROJECT.id);
+    if (existing) return parseBuildProject(existing);
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO build_projects
+         (project_id, title, subtitle, status, started_at, ends_at,
+          phases_json, progress_json, current_phase, settled_at, created_at)
+         VALUES (?, ?, ?, 'ACTIVE', ?, ?, ?, ?, 0, NULL, ?)`,
+      )
+      .run(
+        BUILD_PROJECT.id,
+        BUILD_PROJECT.title,
+        BUILD_PROJECT.subtitle,
+        now,
+        now + BUILD_PROJECT.durationMs,
+        JSON.stringify(BUILD_PROJECT.phases),
+        JSON.stringify(BUILD_PROJECT.phases.map(() => 0)),
+        now,
+      );
+    return parseBuildProject(
+      this.db
+        .prepare("SELECT * FROM build_projects WHERE project_id=?")
+        .get(BUILD_PROJECT.id),
+    );
+  }
+
+  settleBuildProject(project, now = this.now()) {
+    const allComplete = project.phases.every(
+      (phase, index) => (project.progress[index] ?? 0) >= phase.target,
+    );
+    if (project.status !== "ACTIVE") return project;
+    if (now < project.endsAt && !allComplete) return project;
+    this.db
+      .prepare(
+        "UPDATE build_projects SET status='SETTLED', settled_at=? WHERE project_id=? AND status='ACTIVE'",
+      )
+      .run(now, project.id);
+    return { ...project, status: "SETTLED", settledAt: now };
+  }
+
+  getBuildState(userId, now = this.now()) {
+    const project = this.settleBuildProject(this.ensureBuildProject(now), now);
+    const phases = buildPhaseViews(project);
+    const totalProgress = phases.reduce((sum, phase) => sum + phase.progress, 0);
+    const totalTarget = phases.reduce((sum, phase) => sum + phase.target, 0);
+    const participants =
+      this.db
+        .prepare(
+          "SELECT COUNT(DISTINCT player_id) AS count FROM build_contributions WHERE project_id=?",
+        )
+        .get(project.id)?.count ?? 0;
+    const recent = this.db
+      .prepare(
+        `SELECT c.points, c.phase, c.created_at, i.display_name
+         FROM build_contributions c
+         JOIN player_identities i ON i.player_id = c.player_id
+         WHERE c.project_id=?
+         ORDER BY c.created_at DESC LIMIT 8`,
+      )
+      .all(project.id)
+      .map((row) => ({
+        name: row.display_name,
+        points: row.points,
+        phase: project.phases[row.phase]?.label ?? "",
+        at: row.created_at,
+      }));
+
+    let me = null;
+    if (userId) {
+      const player = this.getPlayer(userId);
+      if (player) {
+        const mine = this.db
+          .prepare(
+            `SELECT COALESCE(SUM(points),0) AS points,
+                    COALESCE(SUM(gold_spent),0) AS gold
+             FROM build_contributions WHERE project_id=? AND player_id=?`,
+          )
+          .get(project.id, player.playerId);
+        const claimed = this.db
+          .prepare(
+            "SELECT tier_id FROM build_rewards WHERE project_id=? AND player_id=?",
+          )
+          .all(project.id, player.playerId)
+          .map((row) => row.tier_id);
+        me = {
+          points: mine.points,
+          gold: mine.gold,
+          maxPoints: BUILD_PROJECT.maxPointsPerProject,
+          rewards: buildRewardDefs(project, mine.points, claimed),
+        };
+      }
+    }
+
+    return {
+      project: {
+        id: project.id,
+        title: project.title,
+        subtitle: project.subtitle,
+        status: project.status,
+        startedAt: project.startedAt,
+        endsAt: project.endsAt,
+        settledAt: project.settledAt,
+      },
+      phases,
+      totalProgress,
+      totalTarget,
+      participants,
+      recent,
+      me,
+      pointGold: BUILD_PROJECT.pointGold,
+      maxPointsPerContribution: BUILD_PROJECT.maxPointsPerContribution,
+      serverNow: now,
+    };
+  }
+
+  /**
+   * 全服建造捐献：扣个人金币、加公共进度、写贡献流水与幂等收据。
+   * 只在单个 SQLite 写事务内完成；不信任客户端上报的金币。
+   */
+  contributeToBuild({ userId, operationId, points, requestHash, now = this.now() }) {
+    if (
+      !Number.isInteger(points) ||
+      points < 1 ||
+      points > BUILD_PROJECT.maxPointsPerContribution
+    ) {
+      throw new GameStoreError("INVALID_POINTS", "捐献点数无效");
+    }
+    return this.transaction(() => {
+      const existing = this.db
+        .prepare(
+          "SELECT request_hash, result_json FROM action_receipts WHERE user_id=? AND operation_id=?",
+        )
+        .get(userId, operationId);
+      if (existing) {
+        if (existing.request_hash !== requestHash) {
+          throw new GameStoreError("OPERATION_CONFLICT", "同一操作 ID 对应不同请求");
+        }
+        return { replay: true, result: JSON.parse(existing.result_json) };
+      }
+
+      const row = this.db
+        .prepare("SELECT * FROM players WHERE user_id=?")
+        .get(userId);
+      if (!row) throw new GameStoreError("PLAYER_NOT_FOUND", "玩家存档不存在");
+
+      let state = ensureBannerSave(parseState(row));
+      const elapsed = Math.max(0, now - state.lastSettledAt);
+      const efficiency = elapsed <= 180_000 ? 1 : offlineEfficiency(state);
+      state = settleOffline(state, now, efficiency).save;
+
+      const project = this.settleBuildProject(
+        this.ensureBuildProject(now),
+        now,
+      );
+      if (project.status !== "ACTIVE" || now >= project.endsAt) {
+        throw new GameStoreError("PROJECT_CLOSED", "本期建造已经结束");
+      }
+      const phaseIndex = project.currentPhase;
+      const phase = project.phases[phaseIndex];
+      if (!phase) {
+        throw new GameStoreError("PROJECT_COMPLETE", "本期建设已经完成");
+      }
+
+      const mine = this.db
+        .prepare(
+          `SELECT COALESCE(SUM(points),0) AS points
+           FROM build_contributions WHERE project_id=? AND player_id=?`,
+        )
+        .get(project.id, row.player_id);
+      const personalRemaining =
+        BUILD_PROJECT.maxPointsPerProject - mine.points;
+      if (personalRemaining < 1) {
+        throw new GameStoreError(
+          "PLAYER_LIMIT",
+          `本期个人捐献上限为 ${BUILD_PROJECT.maxPointsPerProject} 点`,
+        );
+      }
+
+      const current = project.progress[phaseIndex] ?? 0;
+      const remaining = Math.max(0, phase.target - current);
+      const accepted = Math.min(points, personalRemaining, remaining);
+      if (accepted < 1) {
+        throw new GameStoreError("PHASE_COMPLETE", "当前阶段已经完成");
+      }
+      const goldSpent = accepted * BUILD_PROJECT.pointGold;
+      if (state.gold < goldSpent) {
+        throw new GameStoreError("GOLD_NOT_ENOUGH", "金币不足");
+      }
+
+      state = { ...state, gold: state.gold - goldSpent };
+      const progress = [...project.progress];
+      progress[phaseIndex] = current + accepted;
+      let currentPhase = project.currentPhase;
+      if (progress[phaseIndex] >= phase.target) currentPhase += 1;
+
+      const nextRevision = row.revision + 1;
+      const updated = this.db
+        .prepare(
+          `UPDATE players SET save_json=?, revision=?, updated_at=?,
+           last_settled_at=? WHERE user_id=? AND revision=?`,
+        )
+        .run(
+          JSON.stringify(state),
+          nextRevision,
+          now,
+          state.lastSettledAt ?? now,
+          userId,
+          row.revision,
+        );
+      if (updated.changes !== 1) {
+        throw new GameStoreError("STATE_CONFLICT", "存档版本冲突");
+      }
+
+      this.db
+        .prepare(
+          `UPDATE build_projects
+           SET progress_json=?, current_phase=? WHERE project_id=?`,
+        )
+        .run(JSON.stringify(progress), currentPhase, project.id);
+
+      this.db
+        .prepare(
+          `INSERT INTO build_contributions
+           (player_id, operation_id, project_id, phase, points, gold_spent, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          row.player_id,
+          operationId,
+          project.id,
+          phaseIndex,
+          accepted,
+          goldSpent,
+          now,
+        );
+
+      const result = {
+        acceptedPoints: accepted,
+        requestedPoints: points,
+        goldSpent,
+        phase: phase.id,
+        phaseProgress: progress[phaseIndex],
+        phaseTarget: phase.target,
+        projectComplete: currentPhase >= project.phases.length,
+      };
+      this.db
+        .prepare(
+          `INSERT INTO action_receipts
+           (user_id, operation_id, request_hash, result_json, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(userId, operationId, requestHash, JSON.stringify(result), now);
+
+      return {
+        replay: false,
+        state,
+        revision: nextRevision,
+        result,
+        settledAt: state.lastSettledAt ?? now,
+      };
+    });
+  }
+
+  claimBuildReward({ userId, operationId, tierId, requestHash, now = this.now() }) {
+    return this.transaction(() => {
+      const existing = this.db
+        .prepare(
+          "SELECT request_hash, result_json FROM action_receipts WHERE user_id=? AND operation_id=?",
+        )
+        .get(userId, operationId);
+      if (existing) {
+        if (existing.request_hash !== requestHash) {
+          throw new GameStoreError("OPERATION_CONFLICT", "同一操作 ID 对应不同请求");
+        }
+        return { replay: true, result: JSON.parse(existing.result_json) };
+      }
+
+      const player = this.getPlayer(userId);
+      if (!player) throw new GameStoreError("PLAYER_NOT_FOUND", "玩家存档不存在");
+      const project = this.settleBuildProject(
+        this.ensureBuildProject(now),
+        now,
+      );
+      const mine = this.db
+        .prepare(
+          `SELECT COALESCE(SUM(points),0) AS points
+           FROM build_contributions WHERE project_id=? AND player_id=?`,
+        )
+        .get(project.id, player.playerId);
+      const claimed = this.db
+        .prepare(
+          "SELECT tier_id FROM build_rewards WHERE project_id=? AND player_id=?",
+        )
+        .all(project.id, player.playerId)
+        .map((entry) => entry.tier_id);
+      const reward = buildRewardDefs(project, mine.points, claimed).find(
+        (entry) => entry.id === tierId,
+      );
+      if (!reward) throw new GameStoreError("REWARD_NOT_FOUND", "纪念不存在");
+      if (!reward.eligible) {
+        throw new GameStoreError("REWARD_NOT_ELIGIBLE", "条件尚未达成");
+      }
+      if (reward.claimed) {
+        throw new GameStoreError("REWARD_CLAIMED", "纪念已经领取");
+      }
+
+      const inserted = this.db
+        .prepare(
+          `INSERT OR IGNORE INTO build_rewards
+           (project_id, player_id, tier_id, claimed_at) VALUES (?, ?, ?, ?)`,
+        )
+        .run(project.id, player.playerId, tierId, now);
+      if (inserted.changes !== 1) {
+        throw new GameStoreError("REWARD_CLAIMED", "纪念已经领取");
+      }
+
+      const result = { tierId, claimedAt: now };
+      this.db
+        .prepare(
+          `INSERT INTO action_receipts
+           (user_id, operation_id, request_hash, result_json, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(userId, operationId, requestHash, JSON.stringify(result), now);
+      return { replay: false, result };
+    });
+  }
+
+  /**
    * 执行一次权威动作。
    * handler 返回 { nextState, result, leaderboard? }；leaderboard 在同一事务内写入。
    */
@@ -512,6 +999,7 @@ export class GameStore {
     action,
     weeklyProgress,
     expectedRevision,
+    random = serverRandom,
   }) {
     const now = this.now();
     return this.transaction(() => {
@@ -538,7 +1026,7 @@ export class GameStore {
         .get(userId);
       if (!row) throw new GameStoreError("PLAYER_NOT_FOUND", "玩家存档不存在");
 
-      const state = parseState(row);
+      const state = ensureBannerSave(parseState(row));
       if (
         expectedRevision !== undefined &&
         expectedRevision !== null &&
@@ -550,7 +1038,7 @@ export class GameStore {
       }
       const outcome = applyAction(state, action, {
         now,
-        random: serverRandom,
+        random,
         weeklyProgress,
         rulesVersion: RULES_VERSION,
       });

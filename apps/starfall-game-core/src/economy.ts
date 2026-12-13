@@ -2,6 +2,7 @@ import {
   BANNER_BY_ID,
   CHARACTERS,
   CHARACTER_BY_ID,
+  CHARACTER_STORY_ARC_BY_CHARACTER,
   DAILY_TASKS,
   EXPEDITION,
   EXPEDITION_CHARACTER_BONUS,
@@ -11,18 +12,23 @@ import {
   ITEMS,
   MONSTER_FAMILY,
   MONSTER_EVOLUTION,
+  PAID_COLLECTIBLES,
+  PAID_EXPEDITION,
   bannerCharacters,
   bannerIsEnded,
   type BannerDef,
   type BannerId,
   type Rarity,
+  type StoryAct,
   type WeeklyGoalTier,
 } from "./content";
 import type {
   ActiveExpedition,
   BannerPity,
+  CharacterStoryProgress,
   ExpeditionState,
   OfflineReport,
+  PaidExpeditionState,
   PullFailure,
   PullOutcome,
   PullResult,
@@ -67,6 +73,7 @@ export function createNewSave(now = Date.now()): SaveState {
     lastDailyAt: 0,
     createdAt: now,
     expedition: defaultExpedition(todayKey(now), weekKey(now)),
+    paidExpedition: defaultPaidExpedition(),
     stats: {
       totalEarned: 0,
       totalClicks: 0,
@@ -617,7 +624,7 @@ export function bannerCurrency(
 }
 
 export function ensureBannerSave(save: SaveState): SaveState {
-  let next = save;
+  let next = ensurePaidExpedition(save);
   const legacy = next.banners?.starlight;
   if (legacy) {
     const banners = { ...(next.banners ?? {}) };
@@ -912,9 +919,148 @@ export function ensureExpeditionSave(
   };
 }
 
-export type ExpeditionGrade = "C" | "B" | "A" | "S";
+export function defaultPaidExpedition(): PaidExpeditionState {
+  return { active: null, tokens: 0, collectibles: [], totalRuns: 0 };
+}
 
-export interface ExpeditionFit {
+export function ensurePaidExpedition(save: SaveState): SaveState {
+  const current = save.paidExpedition;
+  if (!current) {
+    return { ...save, paidExpedition: defaultPaidExpedition() };
+  }
+  const active =
+    current.active &&
+    Number.isFinite(current.active.startedAt) &&
+    Number.isFinite(current.active.endsAt) &&
+    current.active.endsAt > current.active.startedAt
+      ? current.active
+      : null;
+  const tokens = Number.isFinite(current.tokens)
+    ? Math.max(0, Math.floor(current.tokens))
+    : 0;
+  const collectibles = Array.isArray(current.collectibles)
+    ? current.collectibles.filter((id) => typeof id === "string")
+    : [];
+  const totalRuns = Number.isFinite(current.totalRuns)
+    ? Math.max(0, Math.floor(current.totalRuns))
+    : 0;
+  return {
+    ...save,
+    paidExpedition: { active, tokens, collectibles, totalRuns },
+  };
+}
+
+export type PaidExpeditionStartResult =
+  | { ok: true; save: SaveState }
+  | { ok: false; error: string };
+
+export function startPaidExpedition(
+  save: SaveState,
+  now = Date.now(),
+): PaidExpeditionStartResult {
+  const current = ensurePaidExpedition(save);
+  const state = current.paidExpedition!;
+  if (state.active) {
+    return { ok: false, error: "星海委托正在进行中" };
+  }
+  if (current.gold < PAID_EXPEDITION.costGold) {
+    return { ok: false, error: "金币不足，无法支付委托费" };
+  }
+  return {
+    ok: true,
+    save: {
+      ...current,
+      gold: current.gold - PAID_EXPEDITION.costGold,
+      paidExpedition: {
+        ...state,
+        active: {
+          startedAt: now,
+          endsAt: now + PAID_EXPEDITION.durationHours * 60 * 60 * 1000,
+        },
+      },
+    },
+  };
+}
+
+export type PaidExpeditionClaimResult =
+  | {
+      ok: true;
+      save: SaveState;
+      tokens: number;
+      earlyCollectibleId?: string;
+    }
+  | { ok: false; error: string };
+
+export function claimPaidExpedition(
+  save: SaveState,
+  now = Date.now(),
+  random: () => number = Math.random,
+): PaidExpeditionClaimResult {
+  const current = ensurePaidExpedition(save);
+  const state = current.paidExpedition!;
+  if (!state.active) {
+    return { ok: false, error: "没有进行中的星海委托" };
+  }
+  if (now < state.active.endsAt) {
+    return { ok: false, error: "星海委托尚未归来" };
+  }
+  const target = PAID_COLLECTIBLES.find(
+    (collectible) => !state.collectibles.includes(collectible.id),
+  );
+  // 1% 彩蛋只提前带回收藏品，不替代 12 徽记保底。
+  const early = target && random() < 0.01 ? target : null;
+  return {
+    ok: true,
+    tokens: PAID_EXPEDITION.tokensPerRun,
+    ...(early ? { earlyCollectibleId: early.id } : {}),
+    save: {
+      ...current,
+      paidExpedition: {
+        ...state,
+        active: null,
+        tokens: state.tokens + PAID_EXPEDITION.tokensPerRun,
+        collectibles: early
+          ? [...state.collectibles, early.id]
+          : state.collectibles,
+        totalRuns: state.totalRuns + 1,
+      },
+    },
+  };
+}
+
+export type PaidCollectibleExchangeResult =
+  | { ok: true; save: SaveState; collectibleId: string }
+  | { ok: false; error: string };
+
+export function exchangePaidCollectible(
+  save: SaveState,
+): PaidCollectibleExchangeResult {
+  const current = ensurePaidExpedition(save);
+  const state = current.paidExpedition!;
+  const target = PAID_COLLECTIBLES.find(
+    (collectible) => !state.collectibles.includes(collectible.id),
+  );
+  if (!target) {
+    return { ok: false, error: "本期收藏品已全部收集" };
+  }
+  if (state.tokens < PAID_EXPEDITION.exchangeCost) {
+    return { ok: false, error: "星海徽记不足" };
+  }
+  return {
+    ok: true,
+    collectibleId: target.id,
+    save: {
+      ...current,
+      paidExpedition: {
+        ...state,
+        tokens: state.tokens - PAID_EXPEDITION.exchangeCost,
+        collectibles: [...state.collectibles, target.id],
+      },
+    },
+  };
+}
+
+export type ExpeditionGrade = "C" | "B" | "A" | "S";export interface ExpeditionFit {
   score: number;
   grade: ExpeditionGrade;
   multiplier: number;
@@ -1451,6 +1597,130 @@ export function exchangeExpeditionShop(
         totalEarned: state.stats.totalEarned + gold,
       },
     },
+  };
+}
+
+export function characterStoryProgress(
+  save: SaveState,
+  characterId: string,
+): CharacterStoryProgress {
+  return (
+    save.characterStories?.[characterId] ?? {
+      completedActs: [],
+      viewedActs: [],
+      claimedActs: [],
+    }
+  );
+}
+
+export type CharacterStoryActState =
+  | "unknown"
+  | "locked"
+  | "available"
+  | "completed";
+
+/** 只读判断：某幕当前是否可进入。 */
+export function characterStoryActState(
+  save: SaveState,
+  characterId: string,
+  actId: string,
+): CharacterStoryActState {
+  const arc = CHARACTER_STORY_ARC_BY_CHARACTER.get(characterId);
+  if (!arc) return "unknown";
+  const index = arc.acts.findIndex((act) => act.id === actId);
+  if (index < 0) return "unknown";
+  const character = save.characters[characterId];
+  if (!character?.owned) return "locked";
+  const progress = characterStoryProgress(save, characterId);
+  if (progress.completedActs.includes(actId)) return "completed";
+  const act = arc.acts[index];
+  if ((character.affection ?? 0) < act.unlockAffection) return "locked";
+  // 必须按顺序推进：前一幕完成后才开放下一幕。
+  if (index > 0 && !progress.completedActs.includes(arc.acts[index - 1].id)) {
+    return "locked";
+  }
+  return "available";
+}
+
+function sanitizeStoryChoices(
+  act: StoryAct,
+  choices: Record<string, string> | undefined,
+): Record<string, string> {
+  const clean: Record<string, string> = {};
+  if (!choices) return clean;
+  for (const beat of act.beats) {
+    const choice = beat.choice;
+    if (!choice) continue;
+    const optionId = choices[choice.id];
+    if (typeof optionId !== "string") continue;
+    if (choice.options.some((option) => option.id === optionId)) {
+      clean[choice.id] = optionId;
+    }
+  }
+  return clean;
+}
+
+export type CharacterStoryCompletion =
+  | {
+      ok: true;
+      save: SaveState;
+      reward: { gold: number; starlight: number };
+      alreadyCompleted: boolean;
+    }
+  | { ok: false; error: string };
+
+/**
+ * 完成一幕：校验拥有/好感/顺序，首次完成发奖并记录选择。
+ * 重复完成幂等返回，不重复发奖。
+ */
+export function completeCharacterStoryAct(
+  save: SaveState,
+  characterId: string,
+  actId: string,
+  choices?: Record<string, string>,
+): CharacterStoryCompletion {
+  const arc = CHARACTER_STORY_ARC_BY_CHARACTER.get(characterId);
+  if (!arc) return { ok: false, error: "角色剧情不存在" };
+  const index = arc.acts.findIndex((act) => act.id === actId);
+  if (index < 0) return { ok: false, error: "剧情幕不存在" };
+  const state = characterStoryActState(save, characterId, actId);
+  if (state === "locked") return { ok: false, error: "剧情尚未解锁" };
+  if (state === "completed") {
+    return {
+      ok: true,
+      save,
+      reward: { gold: 0, starlight: 0 },
+      alreadyCompleted: true,
+    };
+  }
+
+  const act = arc.acts[index];
+  const progress = characterStoryProgress(save, characterId);
+  const cleanChoices = sanitizeStoryChoices(act, choices);
+  const nextProgress: CharacterStoryProgress = {
+    completedActs: [...progress.completedActs, act.id],
+    viewedActs: [...new Set([...progress.viewedActs, act.id])],
+    claimedActs: [...new Set([...progress.claimedActs, act.id])],
+    choices: { ...(progress.choices ?? {}), ...cleanChoices },
+  };
+  const nextSave: SaveState = {
+    ...save,
+    gold: save.gold + act.reward.gold,
+    starlightContracts:
+      (save.starlightContracts ?? 0) + (act.reward.starlight ?? 0),
+    characterStories: {
+      ...(save.characterStories ?? {}),
+      [characterId]: nextProgress,
+    },
+  };
+  return {
+    ok: true,
+    save: nextSave,
+    reward: {
+      gold: act.reward.gold,
+      starlight: act.reward.starlight ?? 0,
+    },
+    alreadyCompleted: false,
   };
 }
 

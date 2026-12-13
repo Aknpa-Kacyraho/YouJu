@@ -19,13 +19,16 @@ import {
   claimEventStoryReward,
   claimExpedition,
   claimMonsterMilestone,
+  claimPaidExpedition,
   claimWeeklyGoalReward,
   completeEventStoryChapter,
+  completeCharacterStoryAct,
   dailyBonus,
   equipCharacter,
   evolveMonster,
   exchangeExpedition,
   exchangeExpeditionShop,
+  exchangePaidCollectible,
   markDailyTask,
   offlineEfficiency,
   pull,
@@ -33,6 +36,7 @@ import {
   settleOffline,
   starUp,
   startExpedition,
+  startPaidExpedition,
   upgradeItem,
   weekKey,
 } from "./economy";
@@ -69,6 +73,12 @@ export type Action =
   | { type: "story.claim"; storyId: string }
   | { type: "character_story.view"; characterId: string }
   | {
+      type: "characterStory.completeAct";
+      characterId: string;
+      actId: string;
+      choices?: Record<string, string>;
+    }
+  | {
       type: "expedition.start";
       locationId: string;
       characterId: string;
@@ -76,6 +86,9 @@ export type Action =
     }
   | { type: "expedition.claim" }
   | { type: "expedition.exchange"; kind: "contract" | "starlight" }
+  | { type: "paidExpedition.start" }
+  | { type: "paidExpedition.claim" }
+  | { type: "paidExpedition.exchange" }
   | { type: "shop.exchange"; kind: "gold" | "contract" | "starlight" }
   | { type: "onboarding.claim" }
   | { type: "profile.rename"; name: string };
@@ -316,6 +329,36 @@ export function applyAction(
       break;
     }
 
+    case "characterStory.completeAct": {
+      const rawChoices = action.choices;
+      const choices =
+        rawChoices && typeof rawChoices === "object" && !Array.isArray(rawChoices)
+          ? Object.fromEntries(
+              Object.entries(rawChoices)
+                .filter(
+                  ([key, value]) =>
+                    typeof key === "string" && typeof value === "string",
+                )
+                .slice(0, 12),
+            )
+          : undefined;
+      const completed = completeCharacterStoryAct(
+        next,
+        action.characterId,
+        action.actId,
+        choices,
+      );
+      if (!completed.ok) return reject("ACTION_REJECTED", completed.error);
+      next = completed.save;
+      result = {
+        characterId: action.characterId,
+        actId: action.actId,
+        reward: completed.reward,
+        alreadyCompleted: completed.alreadyCompleted,
+      };
+      break;
+    }
+
     case "story.complete": {
       const before = next;
       next = completeEventStoryChapter(
@@ -367,6 +410,35 @@ export function applyAction(
       if (!exchanged.ok) return reject("ACTION_REJECTED", exchanged.error);
       next = exchanged.save;
       result = { kind: action.kind };
+      break;
+    }
+
+    case "paidExpedition.start": {
+      const started = startPaidExpedition(next, now);
+      if (!started.ok) return reject("ACTION_REJECTED", started.error ?? "无法开始星海委托");
+      next = started.save;
+      result = {
+        endsAt: next.paidExpedition?.active?.endsAt,
+      };
+      break;
+    }
+
+    case "paidExpedition.claim": {
+      const claimed = claimPaidExpedition(next, now, ctx.random);
+      if (!claimed.ok) return reject("ACTION_REJECTED", claimed.error ?? "无法领取星海委托");
+      next = claimed.save;
+      result = {
+        tokens: claimed.tokens,
+        earlyCollectibleId: claimed.earlyCollectibleId ?? null,
+      };
+      break;
+    }
+
+    case "paidExpedition.exchange": {
+      const exchanged = exchangePaidCollectible(next);
+      if (!exchanged.ok) return reject("ACTION_REJECTED", exchanged.error ?? "无法兑换收藏品");
+      next = exchanged.save;
+      result = { collectibleId: exchanged.collectibleId };
       break;
     }
 

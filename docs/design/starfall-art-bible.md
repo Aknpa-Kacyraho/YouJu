@@ -2,6 +2,7 @@
 
 > 日期：2026-12-12
 > 背景：用户指出 SSR/SR 立绘存在手部、比例、脸部崩坏。改为「角色单独生成、背景单独生成」，不再让模型一次性画角色 + 复杂大厅。
+> 2026-12-12 更新：角色立绘改用 NovelAI（Character Reference）；本地 ComfyUI 只保留 Illustrious XL v2.0，用于魔兽、背景、道具。Animagine / z-anime 已删除，下面的旧参数仅作历史参考。
 
 ## 1. 硬规则
 
@@ -9,7 +10,7 @@
 - 背景图：单独生成，不含人物；按稀有度分级使用。
 - 交付流程：角色生成 → rembg 抠图 → 合成到稀有度背景 → 输出 main/stage/card。
 - 尺寸：全身 832×1216；半身 768×1024；头像 384×384；卡面 768×1152。
-- 参数：Animagine XL 4.0，28 steps，CFG 5，DPM++ 2M Karras。
+- 参数：角色在 NovelAI 生成；本地魔兽/背景用 Illustrious XL v2.0，30 steps，CFG 5.5，DPM++ 2M Karras。
 - 每个角色固定 seed，记录在 `docs/design/starfall-art-seeds.md`。
 - 头像与半身优先从全身图裁剪，不单独重生成，减少崩坏。
 - 生成后必须人工验收，10 项全过才进入 `public/art/<character>/`。
@@ -21,7 +22,7 @@
 | R | 通用公会角落/门厅模板，偏简单、暖光 | 21 只魔兽已有各自公会场景头像；后续 R 角色沿用同一类模板 |
 | SR | 通用升级模板：公会接待大厅，木柜台、金绿灯、书架、植物 | `common-sr`，莉西亚 / 可可 / 诺艾尔共用 |
 | SSR | 角色专属背景，和人物身份强绑定 | 菲娜：龙族宝库；伊芙琳：星象观测台 |
-| UR | 最高一档专属背景，电影感、金色星辉、构图更复杂 | 星织：云上星神殿、金色星轨 |
+| UR | 最高一档专属背景，电影感、深蓝星空与冰蓝星丝 | 星织：巨大行星、星神殿、冰蓝魔法阵 |
 
 - 背景只生成场景，禁止出现人物、文字、UI。
 - 同一角色 main/stage/card 必须使用同一张背景，保证切换不跳色。
@@ -100,7 +101,7 @@ soft gradient background, soft lighting,
 masterpiece, best quality, very aesthetic, absurdres
 ```
 
-### 伊芙琳（SSR 限定，占星师）
+### 伊芙琳（SSR，占星师）
 
 ```text
 1girl, solo, adult woman, long purple hair, golden eyes,
@@ -115,12 +116,15 @@ masterpiece, best quality, very aesthetic, absurdres
 
 ### 星织（UR，星灵）
 
+> 角色图现已改为 GPT 生成并接入（卡面/全身/半身/头像）。以下 NovelAI 模板仅作一致性参考，不再用于本角色出图。
+
 ```text
-1girl, solo, long silver hair, golden eyes, star hairpins,
-white and gold dress, elegant, gentle smile,
-full body, standing, feet, shoes, standing on floor, from head to toe,
-centered composition, looking at viewer, simple background,
-soft gradient background, soft lighting,
+1girl, solo, very long straight hair, white to ice-blue gradient hair, ice blue eyes,
+star hair ornament, white and blue layered dress, translucent ice-blue fabric,
+silver embroidery, detached sleeves, silver-white short boots, slender, petite,
+calm expression, closed mouth, full body, standing, feet, standing on floor,
+from head to toe, centered composition, looking at viewer, simple background,
+soft deep-blue starry background, cool blue lighting,
 masterpiece, best quality, very aesthetic, absurdres
 ```
 
@@ -147,9 +151,9 @@ masterpiece, best quality, very aesthetic, absurdres
 | `common-sr` | SR 通用接待大厅，木柜台、金绿灯、书架、绿植 |
 | `fina` | SSR 菲娜，龙族宝藏库、金币、红幔、金色熔光 |
 | `evelyn` | SSR 伊芙琳，夜间星象台、黄铜星盘、拱窗、紫金 |
-| `hoshiori` | UR 星织，云上星神殿、星轨、金色光环、白大理石 |
+| `hoshiori` | UR 星织，深蓝星空、巨大蓝色行星、星神殿、冰蓝星丝、白蓝魔法阵 |
 
-- 生成参数：832×1216，28 steps，CFG 5，负向词排除人物、文字、UI、拼贴。
+- 生成参数：832×1216，30 steps，CFG 5.5（Illustrious XL v2.0），负向词排除人物、文字、UI、拼贴。
 - 合成脚本：`scripts/compose-art.py`；表情合成：`scripts/compose-expressions.py`；替换上线：`scripts/apply-composed-art.py`。
 - 合成规则：背景 `ImageOps.fit` 到目标尺寸；角色按高度比例缩放；底部压暗；main/card 用全身，stage 用半身或全身；Noelle 的 stage 使用正脸半身并做底部柔化。
 - 星空/星门：系统 CSS 星门，不依赖位图。
@@ -167,8 +171,17 @@ masterpiece, best quality, very aesthetic, absurdres
 ## 7. 语音与动态规则
 
 - 抽卡专属招募动画只有 UR 星织；SSR 不播角色专属抽卡动画，只用项目通用星门/结果演出。
+- 星织招募动画当前采用豆包图生视频（Seedance）生成星空/行星/角色动态，再程序化叠加左侧 UR / 名字 / 称号 / 核心句和纯音效。旧 v1–v4 程序化版本保留在备份中。
 - 伊芙琳的 5.2 秒视频是详情页「角色 PV」，保留素材但不进入抽卡流程。
 - 只有 UR 星织有 7 条日语语音；SSR/SR/R 全部静音。
-- 星织音色目标：温柔、神秘、天然、语速偏慢。
+- 星织音色目标：冷静、少语、谨慎；语速偏慢，句尾收住，不装神秘也不撒娇。
 - 音源必须使用有明确授权的 TTS 模型（ACML 1.0 / CC0），保存模型名、版本、许可证。
 - 不使用真人声优克隆；不混用多个模型拼同一角色。
+
+## 8. SSR / SR 图片更新（2026-12-12）
+
+- 使用 NovelAI（Anime 模型，832×1216，Steps 28，Guidance 5.5）重制 SSR 伊芙琳/菲娜、SR 莉西亚/可可/诺艾尔的卡面。
+- 输出规格：card/main 768×1152、stage 768×1024、avatar 384×384、cardThumb 384×576；正式资源缓存版本 `nai1`。
+- 源图与处理材料：`art-src/novelai/`；旧图备份：`art-src/backup-ssr-sr-20261212/`。
+- 星织仍使用 GPT 生成的 UR 图；SSR/SR 不混用 GPT 画风。
+- 莉西亚当前为全身版（凉鞋），与旧设定短靴略有差异，后续如需要可再生成一版统一鞋型。

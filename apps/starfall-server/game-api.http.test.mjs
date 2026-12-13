@@ -74,6 +74,7 @@ try {
 
   const localSave = {
     ...createNewSave(1_800_000_000_000),
+    gold: 100_000,
     explorePoints: 99,
   };
   const imported = await request("/api/game/v1/import", {
@@ -99,6 +100,68 @@ try {
 
   const board = await request("/api/game/v1/leaderboard");
   assert(board.status === 200, "leaderboard");
+
+  const build = await request("/api/game/v1/build");
+  assert(build.status === 200, "build state");
+  assert(build.body.data.project.id === "star-bridge", "build project");
+  assert(build.body.data.me && build.body.data.me.points === 0, "build me");
+
+  const buildOperation = randomUUID();
+  const contribution = await request("/api/game/v1/build/contribute", {
+    method: "POST",
+    body: JSON.stringify({ operationId: buildOperation, points: 1 }),
+  });
+  assert(contribution.status === 200, `build contribute ${contribution.status}`);
+  assert(
+    contribution.body.data.result.acceptedPoints === 1,
+    "build accepted point",
+  );
+  assert(
+    contribution.body.data.state.gold < 100_000,
+    "build deducts gold",
+  );
+
+  const contributionReplay = await request("/api/game/v1/build/contribute", {
+    method: "POST",
+    body: JSON.stringify({ operationId: buildOperation, points: 1 }),
+  });
+  assert(contributionReplay.status === 200, "build replay status");
+  assert(contributionReplay.body.data.replay === true, "build replay flag");
+
+  const claim = await request("/api/game/v1/build/claim", {
+    method: "POST",
+    body: JSON.stringify({ operationId: randomUUID(), tierId: "first" }),
+  });
+  assert(claim.status === 200, `build claim ${claim.status}`);
+
+  const paidStart = await request("/api/game/v1/action", {
+    method: "POST",
+    body: JSON.stringify({
+      operationId: randomUUID(),
+      type: "paidExpedition.start",
+      payload: {},
+    }),
+  });
+  assert(paidStart.status === 200, `paid expedition start ${paidStart.status}`);
+  assert(
+    paidStart.body.data.state.paidExpedition.active,
+    "paid expedition active",
+  );
+
+  const paidEarlyClaim = await request("/api/game/v1/action", {
+    method: "POST",
+    body: JSON.stringify({
+      operationId: randomUUID(),
+      type: "paidExpedition.claim",
+      payload: {},
+    }),
+  });
+  assert(paidEarlyClaim.status === 422, "paid expedition early claim rejected");
+
+  const guestBuild = await fetch(`http://127.0.0.1:${port}/api/game/v1/build`);
+  const guestBuildBody = await guestBuild.json();
+  assert(guestBuild.status === 200, "guest build state");
+  assert(guestBuildBody.data.me === null, "guest has no personal build state");
 
   const ack = await request("/api/game/v1/import/cleanup-ack", {
     method: "POST",

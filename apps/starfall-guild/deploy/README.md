@@ -49,7 +49,7 @@ systemctl status starfall
 curl http://127.0.0.1:8787/api/health
 ```
 
-数据目录：`/opt/starfall/data/leaderboard.json`（需纳入备份，若启用排行榜）。
+数据目录：`/opt/starfall/data/`（`leaderboard.json`、`cloud-saves.json`、`auth.json` 及 `.bak` 都需纳入备份）。账号登录环境变量见 `apps/starfall-server/README.md`；生产建议放入 `/opt/starfall/starfall.env`（`chmod 600`）。
 
 ## 5. Caddy
 

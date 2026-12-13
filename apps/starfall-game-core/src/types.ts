@@ -9,6 +9,18 @@ export interface CharacterSave {
   affection?: number;
 }
 
+/** 角色专属剧情进度：按幕记录，不保存逐句阅读位置。 */
+export interface CharacterStoryProgress {
+  /** 首次完成（并发过首通奖励）的幕。 */
+  completedActs: string[];
+  /** 已进入过并至少读完一次的幕；用于「已读」标记与档案展示。 */
+  viewedActs: string[];
+  /** 已领取首通奖励的幕；与 completedActs 同步，单独保存用于幂等校验。 */
+  claimedActs: string[];
+  /** 关键选择记录：choiceId -> optionId，只用于回看时展示，不影响主线。 */
+  choices?: Record<string, string>;
+}
+
 export interface GachaState {
   totalPulls: number;
   ssrPity: number;
@@ -47,6 +59,14 @@ export interface ExpeditionState {
   shopWeek: string;
   shopContractThisWeek: number;
   shopStarlightThisWeek: number;
+}
+
+/** 付费远征（星海委托）状态；旧存档没有该字段时按默认值补齐。 */
+export interface PaidExpeditionState {
+  active: { startedAt: number; endsAt: number } | null;
+  tokens: number;
+  collectibles: string[];
+  totalRuns: number;
 }
 
 export interface SaveStats {
@@ -92,6 +112,7 @@ export interface SaveState {
   starlightContracts?: number;
   banners?: Record<string, BannerPity>;
   expedition?: ExpeditionState;
+  paidExpedition?: PaidExpeditionState;
   monsterEvolution?: Record<string, number>;
   affectionRewards?: Record<string, number[]>;
   explorePoints?: number;
@@ -100,6 +121,8 @@ export interface SaveState {
   viewedStories?: string[];
   eventStoriesViewed?: string[];
   eventStoryRewardsClaimed?: string[];
+  /** 角色专属剧情进度；旧存档没有该字段时按空对象处理。 */
+  characterStories?: Record<string, CharacterStoryProgress>;
   playerName?: string;
   firstTenDone?: boolean;
   stats: SaveStats;

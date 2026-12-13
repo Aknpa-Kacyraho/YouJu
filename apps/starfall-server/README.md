@@ -75,7 +75,16 @@ POST /api/game/v1/action                # { operationId, type, payload, expected
 POST /api/game/v1/import                # { localSave? } 一次性迁移
 POST /api/game/v1/import/cleanup-ack    # 客户端本地清理完成
 GET  /api/game/v1/leaderboard?week=...
+GET  /api/game/v1/build                 # 建造公开进度；登录时附带个人贡献
+POST /api/game/v1/build/contribute      # { operationId, points }；仅登录
+POST /api/game/v1/build/claim           # { operationId, tierId }；仅登录
 ```
+
+版本建造与付费远征：
+
+- 建造是全服共享状态，存 `build_projects` / `build_contributions` / `build_rewards`；捐献、扣金币、加进度和收据在同一个 SQLite 事务内。
+- 建造只允许登录账号捐献；游客可读取公共进度，但本地金币不参与服务端活动。
+- 付费远征使用现有 `applyAction`：`paidExpedition.start` / `paidExpedition.claim` / `paidExpedition.exchange`；1% 彩蛋结果随 receipt 一起提交，重放不会重新抽取。
 
 - `state` 读取不写库、不增加 revision；`session.enter` 和每次动作才结算。
 - 每个动作一个 SQLite 事务；`operationId` 带账号作用域幂等；抽卡随机数在服务端。

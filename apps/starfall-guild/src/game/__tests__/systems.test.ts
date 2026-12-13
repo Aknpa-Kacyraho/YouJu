@@ -6,6 +6,8 @@ import {
   EVENT_STORIES,
   GACHA,
   ITEMS,
+  PAID_COLLECTIBLES,
+  PAID_EXPEDITION,
   PERSONAL_WEEKLY_TIERS,
   WEEKLY_GOAL_TIERS,
 } from "../content";
@@ -16,19 +18,24 @@ import {
   claimEventStoryReward,
   claimExpedition,
   claimMonsterMilestone,
+  claimPaidExpedition,
   claimWeeklyGoalReward,
   completeEventStoryChapter,
   createNewSave,
   ensureDailyTasks,
+  ensureBannerSave,
+  ensurePaidExpedition,
   evolveMonster,
   exchangeExpedition,
   exchangeExpeditionShop,
+  exchangePaidCollectible,
   expeditionFit,
   expeditionRewardPreview,
   markDailyTask,
   monsterEvolutionStage,
   pull,
   startExpedition,
+  startPaidExpedition,
 } from "../economy";
 import type { SaveState } from "../types";
 
@@ -253,7 +260,7 @@ describe("招募保底", () => {
   });
 });
 
-describe("限定池", () => {
+describe("常驻 SSR 与旧限定池迁移", () => {
   function starlightSave(starlight = 90) {
     return {
       ...createNewSave(),
@@ -262,95 +269,41 @@ describe("限定池", () => {
     };
   }
 
-  it("消耗星缘契约而不是招募契约", () => {
-    const outcome = pull(starlightSave(100), 10, "starlight");
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
-    expect(outcome.save.starlightContracts).toBe(0);
-    expect(outcome.save.contracts).toBe(0);
+  it("只有常驻池和限定 UR 池，SSR 不分限定", () => {
+    const ids: string[] = BANNERS.map((banner) => banner.id);
+    expect(ids).toEqual(["standard", "limited-ur"]);
+    expect(ids).not.toContain("starlight");
+    expect(
+      BANNERS.filter((banner) => banner.allowUR).map((banner) => banner.id),
+    ).toEqual(["limited-ur"]);
   });
 
-  it("星缘契约不足时拒绝", () => {
-    const outcome = pull(starlightSave(5), 1, "starlight");
+  it("伊芙琳进入常驻 SSR 池", () => {
+    const standard = BANNERS.find((banner) => banner.id === "standard");
+    expect(standard?.ssrPool).toContain("evelyn");
+  });
+
+  it("旧 starlight 保底并入常驻，并删除旧键", () => {
+    const save: SaveState = {
+      ...createNewSave(),
+      gacha: { totalPulls: 10, ssrPity: 12, srPity: 3, urPity: 0 },
+      banners: {
+        starlight: { pulls: 25, ssrPity: 59, srPity: 4, urPity: 5 },
+      },
+    };
+    const next = ensureBannerSave(save);
+    expect(next.gacha.totalPulls).toBe(35);
+    expect(next.gacha.ssrPity).toBe(59);
+    expect(next.gacha.srPity).toBe(4);
+    expect(next.gacha.urPity).toBe(5);
+    expect(next.banners?.starlight).toBeUndefined();
+  });
+
+  it("旧客户端请求已下架卡池时返回卡池不存在", () => {
+    const outcome = pull(starlightSave(100), 1, "starlight" as never);
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
-    expect(outcome.error).toBe("星缘契约不足");
-  });
-
-  it("60 抽小保底必出 UP SSR", () => {
-    let save: SaveState = starlightSave(90 * 10);
-    save = {
-      ...save,
-      banners: {
-        starlight: {
-          pulls: 0,
-          ssrPity: 59,
-          srPity: 0,
-          urPity: 0,
-        },
-      },
-    };
-    let found = false;
-    for (let i = 0; i < 6; i += 1) {
-      const outcome = pull(save, 1, "starlight");
-      if (!outcome.ok) break;
-      save = outcome.save;
-      const result = outcome.results[0];
-      if (result.kind === "character" && result.rarity === "SSR") {
-        expect(result.characterId).toBe("evelyn");
-        found = true;
-        break;
-      }
-      // 小保底触发前若提前出了 SSR，也必须是 UP 之外暂停判断
-      if (result.kind === "character" && result.rarity === "UR") break;
-    }
-    expect(found).toBe(true);
-  });
-
-  it("伊芙琳限定池不出 UR", () => {
-    let save: SaveState = starlightSave(90 * 10);
-    save = {
-      ...save,
-      banners: {
-        starlight: {
-          pulls: 0,
-          ssrPity: 0,
-          srPity: 0,
-          urPity: 119,
-        },
-      },
-    };
-    for (let i = 0; i < 10; i += 1) {
-      const outcome = pull(save, 1, "starlight", Date.parse("2026-12-20"));
-      expect(outcome.ok).toBe(true);
-      if (!outcome.ok) break;
-      save = outcome.save;
-      const result = outcome.results[0];
-      if (result.kind === "character") {
-        expect(result.rarity).not.toBe("UR");
-      }
-    }
-  });
-
-  it("长期 SSR 中 UP 占比高于 50%", () => {
-    let save: SaveState = starlightSave(90 * 4000);
-    let ssrCount = 0;
-    let upCount = 0;
-    for (let i = 0; i < 20_000; i += 1) {
-      const outcome = pull(save, 1, "starlight");
-      if (!outcome.ok) break;
-      save = outcome.save;
-      const result = outcome.results[0];
-      if (result.kind === "character" && result.rarity === "SSR") {
-        ssrCount += 1;
-        if (result.characterId === "evelyn") upCount += 1;
-      }
-    }
-    expect(ssrCount).toBeGreaterThan(300);
-    const ratio = upCount / ssrCount;
-    // 60 抽保底必 UP + 非保底 50% UP
-    expect(ratio).toBeGreaterThan(0.55);
-    expect(ratio).toBeLessThan(0.8);
+    expect(outcome.error).toBe("卡池不存在");
   });
 
   it("新手首次十连必出 SSR", () => {
@@ -371,14 +324,19 @@ describe("限定池", () => {
     }
   });
 
-  it("常驻/限定 SR 池包含可可", () => {
-    const srPools = BANNERS.flatMap((banner) => banner.srPool);
-    expect(srPools).toContain("coco");
+  it("常驻 SR 池包含可可", () => {
+    const standard = BANNERS.find((banner) => banner.id === "standard");
+    expect(standard?.srPool).toContain("coco");
   });
 
-  it("十连限定池至少一名 SR", () => {
+  it("限定 UR 池十连至少一名 SR", () => {
     for (let i = 0; i < 50; i += 1) {
-      const outcome = pull(starlightSave(100), 10, "starlight");
+      const outcome = pull(
+        starlightSave(100),
+        10,
+        "limited-ur",
+        Date.parse("2026-12-25T00:00:00Z"),
+      );
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) return;
       expect(
@@ -754,6 +712,113 @@ describe("远征材料兑换", () => {
       shopGoldToday: 2,
     };
     expect(exchangeExpeditionShop(save, "gold").ok).toBe(false);
+  });
+});
+
+describe("星海委托（付费远征）", () => {
+  const start = 1_000_000;
+
+  function fundedSave() {
+    const save = createNewSave(start);
+    save.gold = PAID_EXPEDITION.costGold + 5_000;
+    return ensurePaidExpedition(save);
+  }
+
+  it("金币不足不能开启", () => {
+    const save = createNewSave(start);
+    save.gold = PAID_EXPEDITION.costGold - 1;
+    const result = startPaidExpedition(save, start);
+    expect(result.ok).toBe(false);
+  });
+
+  it("开启时扣除金币并进入委托", () => {
+    const save = fundedSave();
+    const result = startPaidExpedition(save, start);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.save.gold).toBe(save.gold - PAID_EXPEDITION.costGold);
+    expect(result.save.paidExpedition?.active?.startedAt).toBe(start);
+    expect(result.save.paidExpedition?.active?.endsAt).toBe(
+      start + PAID_EXPEDITION.durationHours * 60 * 60 * 1000,
+    );
+  });
+
+  it("委托进行中不能重复开启", () => {
+    const save = fundedSave();
+    const first = startPaidExpedition(save, start);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const second = startPaidExpedition(first.save, start + 1000);
+    expect(second.ok).toBe(false);
+  });
+
+  it("未到时间不能领取", () => {
+    const save = fundedSave();
+    const started = startPaidExpedition(save, start);
+    if (!started.ok) return;
+    const result = claimPaidExpedition(started.save, start + 1000);
+    expect(result.ok).toBe(false);
+  });
+
+  it("到期领取固定徽记，不能重复领取", () => {
+    const save = fundedSave();
+    const started = startPaidExpedition(save, start);
+    if (!started.ok) return;
+    const endsAt = started.save.paidExpedition!.active!.endsAt;
+    const claimed = claimPaidExpedition(started.save, endsAt);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    expect(claimed.save.paidExpedition?.tokens).toBe(
+      PAID_EXPEDITION.tokensPerRun,
+    );
+    expect(claimed.save.paidExpedition?.active).toBeNull();
+    expect(claimed.save.paidExpedition?.totalRuns).toBe(1);
+    expect(claimPaidExpedition(claimed.save, endsAt + 1000).ok).toBe(false);
+  });
+
+  it("1% 彩蛋可以提前带回收藏品", () => {
+    const save = fundedSave();
+    const started = startPaidExpedition(save, start);
+    if (!started.ok) return;
+    const endsAt = started.save.paidExpedition!.active!.endsAt;
+    const claimed = claimPaidExpedition(started.save, endsAt, () => 0);
+    expect(claimed.ok).toBe(true);
+    if (!claimed.ok) return;
+    expect(claimed.earlyCollectibleId).toBe(PAID_COLLECTIBLES[0].id);
+    expect(claimed.tokens).toBe(PAID_EXPEDITION.tokensPerRun);
+    expect(claimed.save.paidExpedition?.collectibles).toContain(
+      PAID_COLLECTIBLES[0].id,
+    );
+  });
+
+  it("12 徽记兑换收藏品，不能重复兑换", () => {    const save = createNewSave(start);
+    save.paidExpedition = {
+      active: null,
+      tokens: PAID_EXPEDITION.exchangeCost,
+      collectibles: [],
+      totalRuns: 4,
+    };
+    const exchanged = exchangePaidCollectible(save);
+    expect(exchanged.ok).toBe(true);
+    if (!exchanged.ok) return;
+    expect(exchanged.collectibleId).toBe(PAID_COLLECTIBLES[0].id);
+    expect(exchanged.save.paidExpedition?.tokens).toBe(0);
+    expect(exchanged.save.paidExpedition?.collectibles).toEqual([
+      PAID_COLLECTIBLES[0].id,
+    ]);
+    expect(exchangePaidCollectible(exchanged.save).ok).toBe(false);
+  });
+
+  it("旧存档没有付费远征字段时补齐默认值", () => {
+    const save = createNewSave(start);
+    delete save.paidExpedition;
+    const ensured = ensurePaidExpedition(save);
+    expect(ensured.paidExpedition).toEqual({
+      active: null,
+      tokens: 0,
+      collectibles: [],
+      totalRuns: 0,
+    });
   });
 });
 

@@ -1203,6 +1203,43 @@ export const EXPEDITION_CHARACTER_BONUS: Record<string, number> = {
   coco: 5,
 };
 
+/**
+ * 付费远征「星海委托」：金币开启、固定时长、固定徽记。
+ * 1% 彩蛋留到第二版；MVP 只保证 12 徽记保底兑换。
+ */
+export const PAID_EXPEDITION = {
+  id: "star-sea-commission",
+  name: "星海委托",
+  description:
+    "以公会金币向星海商路支付委托费，两小时后带回星海徽记。徽记可在本期收藏册兑换限定纪念品。",
+  costGold: 20_000,
+  durationHours: 2,
+  tokensPerRun: 3,
+  exchangeCost: 12,
+} as const;
+
+export interface PaidCollectibleDef {
+  id: string;
+  name: string;
+  description: string;
+}
+
+/** 每版本一件核心收藏品；无属性，只用于收藏与展示。 */
+export const PAID_COLLECTIBLES: readonly PaidCollectibleDef[] = [
+  {
+    id: "star-bridge-echo",
+    name: "星桥残响",
+    description:
+      "星桥合拢时落下的光屑，收在小小的玻璃瓶里。没有属性，只属于这个版本。",
+  },
+  {
+    id: "star-sea-stamp",
+    name: "星海邮戳",
+    description:
+      "商路尽头寄回的一枚旧邮戳，背面写着「下次也来看看」。没有属性，只做纪念。",
+  },
+];
+
 export const MONSTER_EVOLUTION = {
   maxStage: 3,
   shardCosts: [10, 20, 30],
@@ -1226,3 +1263,6 @@ export function bannerCharacters(
     (character) => character.id,
   );
 }
+
+// 角色专属剧情数据独立成文件，避免 content.ts 继续膨胀。
+export * from "./story-arcs";

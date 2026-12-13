@@ -1,8 +1,8 @@
-# 《星渡公会》游局账号接入设计（提案）
+# 《星渡公会》游局账号接入设计（提案 + 实施记录）
 
 > 日期：2026-12-12
-> 状态：**未实施**。本文只记录账号方案评审结论，不改动游局认证、数据库、Caddy 或生产环境。
-> 云存档 v1 已用独立同步码上线，见 `starfall-cloud-save.md`；后续可把同步码绑定到游局账号。
+> 状态：**已实施（本地仓库，未部署生产）**。游局侧一次性授权码 + 星渡独立 Session；不共享 Cookie、Session 或业务数据库。
+> 云存档 v1 仍保留独立同步码；登录后另有账号云存档（派生密钥复用同一 CloudSaveStore）。
 > 背景：星渡当前使用 localStorage 存档 + 匿名 UUID 排行榜。玩家问「怎么登录、能不能用游局账号」。本提案比较五种方案，并给出首发后 1–2 周的最小落地路线。
 
 ## 1. 结论
@@ -65,15 +65,16 @@
 
 游局：
 
-- `GET /api/integrations/starfall/authorize`：检查登录、展示授权页。
+- `GET /integrations/starfall`：检查登录、展示授权页。
 - `POST /api/integrations/starfall/approve`：确认后签发授权码。
 - `POST /api/integrations/starfall/exchange`：星渡服务端兑换，返回 `sub`、`name`、`account_type`。
 
 星渡：
 
-- `GET /auth/youju/start`：创建登录事务并跳转游局。
-- `GET /auth/youju/callback`：接收 code，服务端兑换并建立 Session。
-- `POST /auth/logout`：清除星渡 Session。
+- `GET /api/auth/youju/start`：创建登录事务并跳转游局。
+- `GET /api/auth/youju/callback`：接收 code，服务端兑换并建立 Session。
+- `GET /api/auth/me`：当前登录状态。
+- `POST /api/auth/logout`：清除星渡 Session。
 
 ### 授权码安全要求
 
@@ -166,16 +167,65 @@ sessions
 7. 把登录当反作弊。
 8. 两边都维护昵称，最终数据冲突。
 
-## 9. 本次不做什么
+## 9. 实施边界
 
-- 不改游局 `better-auth` 配置。
-- 不新增 Prisma migration。
-- 不改 Caddy/DNS。
+- 不改游局 Better Auth 配置、密码、TOTP、Session 表结构。
+- 新增一张游局授权码表 `integration_authorization_codes` 和对应 migration；只存 SHA-256 哈希。
+- 不改 Caddy/DNS 结构；星渡仍由现有 `/api/*` 反代到 8787。
 - 不把星渡塞进 `play.kacyraho.site` 子路径。
-- 不共享父域 Cookie。
-- 不在没有确认的情况下动生产认证。
+- 不共享父域 Cookie；星渡 Session 只属于自己的子域。
+- 不在没有确认的情况下动生产认证或部署。
 
-## 10. 建议的下一步
+## 10. 实施记录（2026-12-12）
+
+### 游局侧
+
+| 文件 | 作用 |
+|---|---|
+| `prisma/schema.prisma` + `20261212141543_starfall_account_integration` | 授权码表：`codeHash`、`clientId`、`userId`、`redirectUri`、`codeChallenge`、`expiresAt`、`consumedAt` |
+| `src/platform/integrations/starfall.ts` | 生成/兑换授权码、PKCE S256 校验、60 秒 TTL、原子消费、client_secret 常量时间比较 |
+| `GET /integrations/starfall` | 授权确认页；未登录跳 `/enter?next=...` |
+| `POST /api/integrations/starfall/approve` | 同源校验、限流（用户 5/分、IP 10/分）、签发授权码并返回回调 URL |
+| `POST /api/integrations/starfall/exchange` | 星渡服务端兑换；校验 client_secret、redirect_uri、PKCE、过期与一次性 |
+| `src/app/enter/page.tsx` / `EnterForm` | 支持安全的 `next` 回跳，登录后回到授权页 |
+
+环境变量：`STARFALL_CLIENT_SECRET`、`STARFALL_REDIRECT_URI`（默认 `https://starfall.kacyraho.site/api/auth/youju/callback`）。
+
+### 星渡侧
+
+| 文件 | 作用 |
+|---|---|
+| `apps/starfall-server/auth.mjs` | 账号映射、Session、OAuth state/PKCE、HMAC Cookie、派生账号云密钥 |
+| `apps/starfall-server/server.mjs` | `/api/auth/youju/start`、`/api/auth/youju/callback`、`/api/auth/me`、`/api/auth/logout`；排行榜优先使用 Session 身份；账号云存档复用 `/api/cloud/v1/*` |
+| `data/auth.json` + `.bak` | 账号与 Session 存储；Session 只存 SHA-256 哈希；30 天 TTL |
+| `src/game/account.ts` | 前端登录状态、登录跳转、退出 |
+| `src/components/AccountPanel.tsx` | 存档弹窗内的账号与账号云存档入口 |
+
+环境变量：
+
+- `STARFALL_CLIENT_SECRET`：与游局一致，缺失时账号登录返回 503。
+- `STARFALL_AUTH_SECRET`：至少 32 字符；缺失时自动生成并持久化到 `data/auth.secret`。
+- `STARFALL_CLOUD_SECRET`：账号云存档派生密钥，至少 32 字符；缺失时自动生成到 `data/cloud.secret`。更换会使旧账号云存档无法再通过账号访问（同步码云存档不受影响）。
+- `STARFALL_PUBLIC_ORIGIN`：星渡对外源，生产 `https://starfall.kacyraho.site`。
+- `STARFALL_APP_ORIGIN`：登录完成后的前端回跳源；开发 `http://localhost:5173`。
+- `STARFALL_REDIRECT_URI`：必须与游局白名单完全一致。
+- `YOUJU_BASE_URL`：游局源，生产 `https://play.kacyraho.site`。
+- `STARFALL_ALLOWED_ORIGINS`：Cookie 认证写操作的允许来源，逗号分隔。
+
+### 存档与身份
+
+- 登录**不自动覆盖**本地存档；账号云存档需要玩家手动上传/下载。
+- 账号云存档密钥由 `HMAC(secret, "starfall-cloud:" + youju_user_id)` 派生，服务端只存哈希；玩家看不到、也不需要同步码。
+- 排行榜提交带 Session 时，服务端强制使用账号 `playerId`，忽略客户端提交的 `playerId`。
+- 未登录玩家继续使用原匿名 UUID 和同步码云存档，行为不变。
+
+### 测试
+
+- `tests/integration/starfall-integration.test.ts`：游局授权码、PKCE、一次性、过期、错误 secret/verifier/redirect。
+- `apps/starfall-server/auth.test.mjs`：Session、账号映射、OAuth state、Cookie、派生密钥、损坏回退。
+- `apps/starfall-server/auth.api.test.mjs`：完整登录回调、`me`、账号云存档、CSRF 来源、排行榜身份、退出、重复登录。
+
+## 11. 建议的下一步
 
 先只做「身份链路」：游局授权码 + 星渡 Session + 排行榜身份替换。云存档、好友、公会都等这层稳定后再做。
 
