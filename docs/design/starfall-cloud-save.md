@@ -1,8 +1,9 @@
 # 《星渡公会》云存档设计
 
 > 日期：2026-12-12
-> 状态：v1.1 已上线
-> 结论：独立同步码（方案 B），暂不接游局账号；身份与存档分层，未来可绑定游局账号而不推翻存储。
+> 状态：v1.1 已上线；v1.2 账号云存档已实现（本地仓库，未部署生产）
+> 2026-12-13 更新：登录账号后的服务器权威存档已进入 P0 实现（见 `starfall-authoritative-architecture.md`）。本文的「本地主存档 + 手动云存档」模型只保留为游客模式和迁移来源；同步码云存档下线。
+> 结论：独立同步码（方案 B）继续保留；账号登录后另有账号云存档，复用同一 CloudSaveStore，用派生密钥区分，不推翻现有存储。身份方案见 `starfall-account-integration.md`。
 
 ## 1. 为什么不直接接游局账号
 
@@ -147,7 +148,7 @@ starfall-api (Node 原生 HTTP，单实例)
 - 生产：`apps/starfall-server` 挂载在 `/opt/starfall/server`，更新 `server.mjs` + `cloud-save.mjs` + `client-ip.mjs` 后 `docker restart starfall-api`，不需要重建镜像。
 - 数据：`/opt/starfall/data/cloud-saves.json`；上一版自动保留为 `cloud-saves.json.bak`。
 - 首次初始化或从空目录恢复时，必须先创建 `/opt/starfall/data/cloud-saves.allow-init`（空文件），否则 API 返回 503 `STORAGE_UNAVAILABLE`。服务端在提交第一次写入前删除该标记；删除失败会中止写入并返回 503，不会带着残留标记继续；这是刻意设计的防误删/防未挂载保护。
-- 备份：`/opt/starfall/backup-leaderboard.sh` 同时复制 `leaderboard.json`、`cloud-saves.json` 和 `cloud-saves.json.bak`；cron 03:30；排行榜保留 14 天，云存档保留 30 天。恢复 JSON 后若目录没有标记，需要重新创建标记。
+- 备份：`/opt/starfall/backup-leaderboard.sh` 同时复制 `leaderboard.json`、`cloud-saves.json`、`cloud-saves.json.bak`、`auth.json`、`auth.json.bak`；cron 03:30；排行榜保留 14 天，云存档和账号保留 30 天。恢复 JSON 后若目录没有标记，需要重新创建标记。`auth.secret` / `cloud.secret` 属于敏感密钥，单独按密码管理流程备份，不放进普通 JSON 备份。
 - 回滚：
   - 服务端：恢复 `server.mjs.bak-202612121213`（云存档上线前的排行榜版本）并 `docker restart starfall-api`；`cloud-save.mjs` 可保留，旧路由不会调用它。
   - 前端：用上一个提交 `89b3e62` 重新 `npm.cmd run build` 并上传 `dist`；现有 `dist.bak-*` 是更早的静态备份，不保证对应上一版。

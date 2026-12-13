@@ -1,0 +1,1041 @@
+{
+  "schema_version": 1,
+  "run_id": "ARL-5e4989ab-850c-46c8-84df-6050baa473ab",
+  "started_at": "2026-12-13T06:08:08.853Z",
+  "finished_at": "2026-12-13T06:09:21.656Z",
+  "packet_chars": 4628,
+  "tagged_packet_chars": 4739,
+  "packet_sha256": "df41944173dbf395c73e451ba058b4e8f69ab75d9c4f9d599e7f108a528b5793",
+  "tagged_packet_sha256": "1110235bc210d0fcdc5173d455e368bdcbee9b4aa17d77488d9f3a2b10d7e695",
+  "url": "https://chatgpt.com/c/6b1e3653-8980-83ee-99f1-ffdfbffdb02a",
+  "exchange_key": "bf9a357c-c3d6-4abe-95fd-6a9a74a87b20",
+  "selector": "[data-final-response]",
+  "state_history": [
+    {
+      "t": 1797142096204,
+      "state": "NEW_CHAT_VERIFIED",
+      "turns": 0,
+      "finals": 0,
+      "userH4": 0
+    },
+    {
+      "t": 1797142099331,
+      "state": "PACKET_VERIFIED",
+      "packet_chars": 4739,
+      "readback_chars": 4882,
+      "lines": 92
+    },
+    {
+      "t": 1797142102749,
+      "state": "USER_MESSAGE_CONFIRMED",
+      "exchange_key": "bf9a357c-c3d6-4abe-95fd-6a9a74a87b20",
+      "user_text_len": 4977,
+      "send_method": "enter",
+      "send_attempt_count": 1
+    },
+    {
+      "t": 1797142102753,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 348,
+      "exchange_text_len": 4977,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142103260,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 473,
+      "exchange_text_len": 5102,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142103780,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 544,
+      "exchange_text_len": 5173,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142104316,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 701,
+      "exchange_text_len": 5330,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142104843,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 733,
+      "exchange_text_len": 5362,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142105380,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1069,
+      "exchange_text_len": 5698,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142105899,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1182,
+      "exchange_text_len": 5811,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142106417,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1253,
+      "exchange_text_len": 5882,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142106928,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1337,
+      "exchange_text_len": 5966,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142107467,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1487,
+      "exchange_text_len": 6116,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142107987,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1552,
+      "exchange_text_len": 6181,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142108503,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1580,
+      "exchange_text_len": 6209,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142109020,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1804,
+      "exchange_text_len": 6433,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142109534,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1908,
+      "exchange_text_len": 6537,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142110047,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2038,
+      "exchange_text_len": 6667,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142110561,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2177,
+      "exchange_text_len": 6806,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142111073,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2194,
+      "exchange_text_len": 6823,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142111591,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2252,
+      "exchange_text_len": 6881,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142112106,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2419,
+      "exchange_text_len": 7048,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142112619,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2517,
+      "exchange_text_len": 7146,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142113134,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2619,
+      "exchange_text_len": 7248,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142113649,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2745,
+      "exchange_text_len": 7374,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142114165,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 2923,
+      "exchange_text_len": 7552,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142114681,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3054,
+      "exchange_text_len": 7683,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142115198,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3143,
+      "exchange_text_len": 7772,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142115710,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3228,
+      "exchange_text_len": 7857,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142116245,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3432,
+      "exchange_text_len": 8061,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142116760,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3527,
+      "exchange_text_len": 8156,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142117274,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3621,
+      "exchange_text_len": 8250,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142117788,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3706,
+      "exchange_text_len": 8335,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142118341,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 3944,
+      "exchange_text_len": 8573,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142118853,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4030,
+      "exchange_text_len": 8659,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142119366,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4142,
+      "exchange_text_len": 8771,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142119880,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4211,
+      "exchange_text_len": 8840,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142120394,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4274,
+      "exchange_text_len": 8903,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142120907,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4423,
+      "exchange_text_len": 9052,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142121424,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4518,
+      "exchange_text_len": 9147,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142121938,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4609,
+      "exchange_text_len": 9238,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142122450,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4723,
+      "exchange_text_len": 9355,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142123003,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4877,
+      "exchange_text_len": 9506,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142123512,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 4960,
+      "exchange_text_len": 9589,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142124025,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5062,
+      "exchange_text_len": 9691,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142124541,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5150,
+      "exchange_text_len": 9779,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142125114,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5322,
+      "exchange_text_len": 9951,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142125630,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5388,
+      "exchange_text_len": 10017,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142126142,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5453,
+      "exchange_text_len": 10082,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142126658,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5530,
+      "exchange_text_len": 10159,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142127239,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5667,
+      "exchange_text_len": 10296,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142127751,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5705,
+      "exchange_text_len": 10334,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142128268,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5777,
+      "exchange_text_len": 10406,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142128779,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5828,
+      "exchange_text_len": 10457,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142129350,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 5931,
+      "exchange_text_len": 10560,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142129859,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6073,
+      "exchange_text_len": 10702,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142130373,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6135,
+      "exchange_text_len": 10764,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142130907,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6291,
+      "exchange_text_len": 10920,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142131419,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6606,
+      "exchange_text_len": 11235,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142131931,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6682,
+      "exchange_text_len": 11311,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142132446,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6770,
+      "exchange_text_len": 11399,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142132964,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 6882,
+      "exchange_text_len": 11511,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142133480,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7079,
+      "exchange_text_len": 11708,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142133993,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7180,
+      "exchange_text_len": 11809,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142134511,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7274,
+      "exchange_text_len": 11903,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142135029,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7345,
+      "exchange_text_len": 11974,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142135568,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7514,
+      "exchange_text_len": 12143,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142136110,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7686,
+      "exchange_text_len": 12315,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142136621,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7778,
+      "exchange_text_len": 12407,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142137136,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 7859,
+      "exchange_text_len": 12488,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142137701,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8058,
+      "exchange_text_len": 12687,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142138213,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8123,
+      "exchange_text_len": 12752,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142138728,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8198,
+      "exchange_text_len": 12827,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142139244,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8291,
+      "exchange_text_len": 12923,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142139855,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8466,
+      "exchange_text_len": 13095,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142140370,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8549,
+      "exchange_text_len": 13178,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142140888,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8631,
+      "exchange_text_len": 13260,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142141419,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8707,
+      "exchange_text_len": 13336,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142141930,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8883,
+      "exchange_text_len": 13512,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142142443,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 8982,
+      "exchange_text_len": 13611,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142142956,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9068,
+      "exchange_text_len": 13697,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142143511,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9145,
+      "exchange_text_len": 13774,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142144020,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9295,
+      "exchange_text_len": 13924,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142144536,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9363,
+      "exchange_text_len": 13992,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142145050,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9439,
+      "exchange_text_len": 14068,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142145562,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9549,
+      "exchange_text_len": 14178,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142146076,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9689,
+      "exchange_text_len": 14318,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142146590,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9828,
+      "exchange_text_len": 14457,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142147120,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9924,
+      "exchange_text_len": 14553,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142147638,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 9971,
+      "exchange_text_len": 14600,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142148154,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10070,
+      "exchange_text_len": 14699,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142148691,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10236,
+      "exchange_text_len": 14865,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142149200,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10319,
+      "exchange_text_len": 14948,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142149712,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10401,
+      "exchange_text_len": 15030,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142150227,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10539,
+      "exchange_text_len": 15168,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142150806,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10698,
+      "exchange_text_len": 15327,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142151321,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10775,
+      "exchange_text_len": 15404,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142151830,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10888,
+      "exchange_text_len": 15517,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142152347,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 10998,
+      "exchange_text_len": 15627,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142152875,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11185,
+      "exchange_text_len": 15814,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142153396,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11295,
+      "exchange_text_len": 15924,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142153908,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11377,
+      "exchange_text_len": 16006,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142154424,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11382,
+      "exchange_text_len": 16011,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142155457,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11397,
+      "exchange_text_len": 16026,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142155971,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11668,
+      "exchange_text_len": 16297,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142156493,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11749,
+      "exchange_text_len": 16378,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142157108,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 11831,
+      "exchange_text_len": 16460,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797142158752,
+      "state": "FINAL_CANDIDATE",
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 11831,
+      "exchange_text_len": 16460,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797142159559,
+      "state": "SETTLING",
+      "stable": 1,
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 11831,
+      "exchange_text_len": 16460,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797142160080,
+      "state": "FINAL_CANDIDATE",
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 11831,
+      "exchange_text_len": 16527,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797142160595,
+      "state": "SETTLING",
+      "stable": 1,
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 11831,
+      "exchange_text_len": 16527,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797142161656,
+      "state": "COMPLETED",
+      "response_chars": 11820,
+      "response_sha256": "5e5081539294b6aec5fbb60c4d5a1f33df8d218d7014f823b953b488c6ab5b0d",
+      "stop_count": 0,
+      "final_count": 1,
+      "exchange_text_len": 16527,
+      "turn_state": "complete"
+    }
+  ],
+  "ok": true,
+  "completion_state": "COMPLETED",
+  "new_chat_verified": true,
+  "new_chat_button": "新聊天",
+  "new_chat_state": {
+    "bodyLen": 177,
+    "finals": 0,
+    "hasComposer": true,
+    "turns": 0,
+    "userH4": 0
+  },
+  "packet_verified": true,
+  "send_method": "enter",
+  "send_attempt_count": 1,
+  "user_message_confirmed": true,
+  "assistant_count_before": 0,
+  "assistant_count_after": 1,
+  "response_chars": 11820,
+  "response_sha256": "5e5081539294b6aec5fbb60c4d5a1f33df8d218d7014f823b953b488c6ab5b0d",
+  "error": null
+}
