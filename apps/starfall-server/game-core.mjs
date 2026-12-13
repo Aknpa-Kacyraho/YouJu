@@ -3517,7 +3517,7 @@ function pull(save, count, bannerId = "standard", now = Date.now(), random = ran
     contracts: banner.currency === "contract" ? save.contracts - cost : save.contracts,
     starlightContracts: banner.currency === "starlight" ? (save.starlightContracts ?? 0) - cost : save.starlightContracts,
     characters,
-    lastSettledAt: Date.now(),
+    lastSettledAt: now,
     ...firstTen ? { firstTenDone: true } : {},
     ...banner.id === "standard" ? {
       gacha: {

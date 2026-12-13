@@ -81,6 +81,13 @@ async function requestAnonymous(path, options = {}) {
 }
 
 try {
+  const health = await requestAnonymous("/api/health");
+  assert(health.status === 200, `health ${health.status}`);
+  assert(
+    health.body.auth && health.body.auth.degraded === false,
+    "health exposes healthy auth store",
+  );
+
   const empty = await request("/api/game/v1/state");
   assert(empty.status === 404, `state before import ${empty.status}`);
 
@@ -109,6 +116,23 @@ try {
   });
   assert(action.status === 200, `action ${action.status}`);
   assert(action.body.data.revision === 2, "revision bump");
+
+  const enterBody = JSON.stringify({ operationId: randomUUID() });
+  const entered = await request("/api/game/v1/session.enter", {
+    method: "POST",
+    body: enterBody,
+  });
+  assert(entered.status === 200 && entered.body.data.state, "session enter");
+  const enterReplay = await request("/api/game/v1/session.enter", {
+    method: "POST",
+    body: enterBody,
+  });
+  assert(enterReplay.body.data.replay === true, "session enter replay");
+  assert(
+    enterReplay.body.data.state &&
+      enterReplay.body.data.revision === entered.body.data.revision,
+    "session enter replay returns state without new revision",
+  );
 
   const board = await request("/api/game/v1/leaderboard");
   assert(board.status === 200, "leaderboard");

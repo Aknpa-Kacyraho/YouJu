@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -128,6 +128,47 @@ try {
     fallbackAccount.playerId,
   );
   rmSync(fallbackDir, { recursive: true, force: true });
+
+  // 主文件与 .bak 同时损坏：不静默覆盖，隔离坏档并标记 degraded。
+  const brokenDir = mkdtempSync(join(tmpdir(), "starfall-auth-broken-"));
+  const brokenStore = new AuthStore({
+    dataDir: brokenDir,
+    secret,
+    now: () => now,
+  });
+  brokenStore.upsertAccount({
+    userId: "youju-user-3",
+    displayName: "双坏团长",
+  });
+  writeFileSync(join(brokenDir, "auth.json"), "{broken", "utf8");
+  writeFileSync(join(brokenDir, "auth.json.bak"), "{broken", "utf8");
+  const brokenReloaded = new AuthStore({
+    dataDir: brokenDir,
+    secret,
+    now: () => now,
+  });
+  assert.equal(brokenReloaded.getAccount("youju-user-3"), null);
+  assert.equal(brokenReloaded.health().degraded, true);
+  assert.equal(
+    readdirSync(brokenDir).filter((name) => name.includes(".corrupt-")).length,
+    2,
+  );
+  assert.equal(existsSync(join(brokenDir, "auth.json")), false);
+
+  // 降级后仍可写入新数据，坏档保留供恢复。
+  brokenReloaded.upsertAccount({
+    userId: "youju-user-4",
+    displayName: "新团长",
+  });
+  assert.equal(
+    brokenReloaded.getAccount("youju-user-4").displayName,
+    "新团长",
+  );
+  assert.equal(
+    readdirSync(brokenDir).filter((name) => name.includes(".corrupt-")).length,
+    2,
+  );
+  rmSync(brokenDir, { recursive: true, force: true });
 
   const devConfig = resolveAuthConfig({
     PORT: "8787",

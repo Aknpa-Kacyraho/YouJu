@@ -836,7 +836,7 @@ export function pull(
         ? (save.starlightContracts ?? 0) - cost
         : save.starlightContracts,
     characters,
-    lastSettledAt: Date.now(),
+    lastSettledAt: now,
     ...(firstTen ? { firstTenDone: true } : {}),
     ...(banner.id === "standard"
       ? {

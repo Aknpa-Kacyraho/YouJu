@@ -8,7 +8,8 @@ import { GameStore } from "./game-store.mjs";
 const dir = join(tmpdir(), `starfall-store-${randomUUID()}`);
 const file = join(dir, "test.db");
 const fixedNow = 1_800_000_000_000;
-const store = new GameStore({ file, now: () => fixedNow });
+let currentNow = fixedNow;
+const store = new GameStore({ file, now: () => currentNow });
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -126,6 +127,65 @@ store.addLeaderboardScore({
 const board = store.getLeaderboard("2027-01-11");
 assert(board.progress === 100, "weekly progress accumulates");
 assert(board.weekly[0].display_name === "测试团长", "leaderboard name join");
+
+// 跨周写入把上一周正分榜归档，历史周查询不再依赖当前行。
+currentNow += 7 * 24 * 60 * 60 * 1000;
+store.addLeaderboardScore({
+  playerId,
+  displayName: "测试团长",
+  week: "2027-01-18",
+  score: 40,
+});
+const archived = store.getLeaderboard("2027-01-11");
+assert(archived.weekly.length === 1, "archived weekly has player");
+assert(archived.weekly[0].week_score === 100, "archived weekly keeps score");
+assert(archived.progress === 100, "archived weekly keeps progress");
+const currentWeekBoard = store.getLeaderboard("2027-01-18");
+assert(currentWeekBoard.weekly[0].week_score === 40, "current week score");
+assert(currentWeekBoard.weekly[0].week_score !== 140, "weekly resets on new week");
+
+// 同一周重复写入不会重复归档或重复累加旧周分数。
+store.addLeaderboardScore({
+  playerId,
+  displayName: "测试团长",
+  week: "2027-01-18",
+  score: 10,
+});
+const archivedAgain = store.getLeaderboard("2027-01-11");
+assert(archivedAgain.weekly[0].week_score === 100, "archive is idempotent");
+assert(
+  store.getLeaderboard("2027-01-18").weekly[0].week_score === 50,
+  "current week accumulates",
+);
+
+// session.enter 也应幂等：相同 operationId 重试不推进 revision。
+const enterAction = { type: "session.enter" };
+const enterOperation = randomUUID();
+const entered = store.applyGameAction({
+  userId,
+  operationId: enterOperation,
+  actionType: "session.enter",
+  requestHash: requestHash(enterAction),
+  action: enterAction,
+});
+assert(entered.replay === false, "session enter executes once");
+const enterRevision = entered.revision;
+const enteredAgain = store.applyGameAction({
+  userId,
+  operationId: enterOperation,
+  actionType: "session.enter",
+  requestHash: requestHash(enterAction),
+  action: enterAction,
+});
+assert(enteredAgain.replay === true, "session enter replays");
+assert(
+  enteredAgain.result.revision === enterRevision,
+  "session enter replay keeps revision",
+);
+assert(
+  store.getPlayer(userId).revision === enterRevision,
+  "session enter replay does not bump revision",
+);
 
 store.close();
 rmSync(dir, { recursive: true, force: true });

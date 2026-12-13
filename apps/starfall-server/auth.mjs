@@ -26,7 +26,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export const SESSION_COOKIE = "sg_session";
 export const OAUTH_COOKIE = "sg_oauth";
@@ -309,19 +309,25 @@ export class AuthStore {
     this.secret = secret;
     this.now = now;
     this.data = null;
+    this.corruptFiles = [];
+    this.degraded = null;
   }
 
   load() {
     const now = this.now();
     const files = [this.file, this.backupFile];
+    const failures = [];
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index];
       if (!existsSync(file)) continue;
       try {
         const raw = JSON.parse(readFileSync(file, "utf8"));
         const normalized = this.normalize(raw, now);
+        if (failures.length > 0) {
+          // 主文件损坏但 .bak 可用：先保留坏档，再写回主文件。
+          this.quarantine(failures, now);
+        }
         if (index === 1) {
-          // 主文件损坏时用 .bak 恢复，避免下一次写入把坏文件备份覆盖好文件。
           try {
             writeFileSync(
               this.file,
@@ -334,10 +340,61 @@ export class AuthStore {
         }
         return normalized;
       } catch {
-        // 主文件损坏时回退 .bak；两者都坏则从空数据开始。
+        failures.push(file);
       }
     }
+    if (failures.length > 0) {
+      // 两档都不可读时不再静默从空数据开始：隔离坏档、留下明确可观测信号。
+      this.quarantine(failures, now);
+      this.degraded = {
+        reason: "AUTH_STORE_CORRUPT",
+        at: now,
+        files: [...this.corruptFiles],
+      };
+      console.error(
+        `starfall auth: auth store corrupt (${failures
+          .map((file) => basename(file))
+          .join(", ")}); kept corrupt copies and started with empty data`,
+      );
+    }
     return emptyData();
+  }
+
+  quarantine(files, now) {
+    for (const file of files) {
+      const target = `${file}.corrupt-${now}`;
+      try {
+        renameSync(file, target);
+        if (!this.corruptFiles.includes(basename(target))) {
+          this.corruptFiles.push(basename(target));
+        }
+      } catch (error) {
+        if (!this.degraded) {
+          this.degraded = {
+            reason: "AUTH_STORE_QUARANTINE_FAILED",
+            at: now,
+            files: [],
+          };
+        }
+        this.corruptFiles.push(basename(file));
+        console.error(
+          `starfall auth: failed to quarantine ${basename(file)}`,
+          error,
+        );
+      }
+    }
+  }
+
+  health() {
+    const health = { degraded: Boolean(this.degraded) };
+    if (this.corruptFiles.length > 0) {
+      health.files = [...this.corruptFiles];
+    }
+    if (this.degraded) {
+      health.reason = this.degraded.reason;
+      health.at = this.degraded.at;
+    }
+    return health;
   }
 
   normalize(raw, now) {

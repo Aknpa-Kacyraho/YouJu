@@ -36,6 +36,7 @@ describe("服务器动作", () => {
     expect(result.state.contracts).toBe(0);
     expect((result.result as { results: unknown[] }).results).toHaveLength(10);
     expect(result.state.firstTenDone).toBe(true);
+    expect(result.state.lastSettledAt).toBe(now);
   });
 
   it("点击批次按冷却接受", () => {

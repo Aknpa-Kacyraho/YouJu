@@ -2844,7 +2844,11 @@ export default function App() {
               </div>
             )}
 
-            <div className="mt-4 grid grid-cols-2 gap-2 text-[10px] sm:grid-cols-4">
+            <div
+              className={`mt-4 grid grid-cols-2 gap-2 text-[10px] ${
+                resultBanner.allowUR ? "sm:grid-cols-4" : "sm:grid-cols-3"
+              }`}
+            >
               <div className="rounded-xl border border-gold/10 bg-ink/45 px-3 py-2">
                 <p className="text-parchment/35">新角色</p>
                 <p className="mt-0.5 text-gold">{pullNewCount} 名</p>
@@ -2859,10 +2863,12 @@ export default function App() {
                 <p className="text-parchment/35">距离 SSR 保底</p>
                 <p className="mt-0.5 text-gold">{pullUntilSSR} 抽</p>
               </div>
-              <div className="rounded-xl border border-gold/10 bg-ink/45 px-3 py-2">
-                <p className="text-parchment/35">距离 UR 保底</p>
-                <p className="mt-0.5 text-fuchsia-200">{pullUntilUR} 抽</p>
-              </div>
+              {resultBanner.allowUR && (
+                <div className="rounded-xl border border-gold/10 bg-ink/45 px-3 py-2">
+                  <p className="text-parchment/35">距离 UR 保底</p>
+                  <p className="mt-0.5 text-fuchsia-200">{pullUntilUR} 抽</p>
+                </div>
+              )}
             </div>
             {pullDuplicateCount > 0 && (
               <p className="mt-2 text-center text-[9px] text-parchment/35">

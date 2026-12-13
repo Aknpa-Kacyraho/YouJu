@@ -21,7 +21,7 @@ import {
   validateSave,
 } from "./cloud-save.mjs";
 import { GameStore } from "./game-store.mjs";
-import { handleGameApi } from "./game-api.mjs";
+import { handleGameApi, reconcileMigrationCleanup } from "./game-api.mjs";
 import {
   AuthStore,
   OAUTH_COOKIE,
@@ -720,7 +720,11 @@ const server = createServer(async (req, res) => {
   // 在顶层是未捕获异常，可被单个请求打崩进程。路由只用到 pathname/query。
   const url = new URL(req.url ?? "/", "http://localhost");
   if (req.method === "GET" && url.pathname === "/api/health") {
-    json(res, 200, { ok: true, service: "starfall-leaderboard" });
+    json(res, 200, {
+      ok: true,
+      service: "starfall-leaderboard",
+      auth: authStore.health(),
+    });
     return;
   }
   if (
@@ -785,6 +789,28 @@ const server = createServer(async (req, res) => {
     }
   }
 });
+
+// 启动时主动读取认证存储：损坏归档/降级状态在健康检查可见，而不是等首个请求。
+authStore.getData();
+if (authStore.health().degraded) {
+  console.error("starfall auth: degraded at startup", authStore.health());
+}
+try {
+  const reconciled = reconcileMigrationCleanup({
+    store: gameStore,
+    cloudSaves,
+    cloudSecret: CLOUD_SECRET,
+    deriveCloudKey,
+    hashSyncKey,
+  });
+  if (reconciled.scanned > 0) {
+    console.log(
+      `starfall game: migration cleanup reconciled scanned=${reconciled.scanned} cleaned=${reconciled.cleaned} failed=${reconciled.failed}`,
+    );
+  }
+} catch (error) {
+  console.error("starfall game: startup cleanup reconciliation failed", error);
+}
 
 server.listen(PORT, () => {
   console.log(`starfall leaderboard listening on http://127.0.0.1:${PORT}`);

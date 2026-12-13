@@ -13,7 +13,7 @@
  *   POST /api/game/v1/import/cleanup-ack
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import {
   GameStoreError,
@@ -134,6 +134,59 @@ function statePayload(player) {
     rulesVersion: RULES_VERSION,
     serverNow: Date.now(),
   };
+}
+
+/**
+ * 删除账号旧云档；返回是否确认没有可读残留。
+ * UNINITIALIZED 表示云档存储尚未初始化，此时不存在可读云档。
+ */
+function cleanupLegacyCloudSave({
+  cloudSaves,
+  cloudSecret,
+  deriveCloudKey,
+  hashSyncKey,
+  userId,
+}) {
+  try {
+    const hash = hashSyncKey(deriveCloudKey(cloudSecret, userId));
+    cloudSaves.remove(hash);
+    return true;
+  } catch (error) {
+    if (error?.code === "UNINITIALIZED") return true;
+    return false;
+  }
+}
+
+/**
+ * 启动时对账未完成导入的旧云档清理。
+ * 只处理服务端云档，不代替客户端 cleanup-ack。
+ */
+export function reconcileMigrationCleanup({
+  store,
+  cloudSaves,
+  cloudSecret,
+  deriveCloudKey,
+  hashSyncKey,
+}) {
+  const jobs = store.listPendingCleanup();
+  let cleaned = 0;
+  let failed = 0;
+  for (const job of jobs) {
+    const ok = cleanupLegacyCloudSave({
+      cloudSaves,
+      cloudSecret,
+      deriveCloudKey,
+      hashSyncKey,
+      userId: job.user_id,
+    });
+    if (ok) {
+      store.markCleanupPending(job.user_id);
+      cleaned += 1;
+    } else {
+      failed += 1;
+    }
+  }
+  return { scanned: jobs.length, cleaned, failed };
 }
 
 function parseAction(body) {
@@ -376,7 +429,7 @@ export async function handleGameApi(req, res, url, deps) {
     }
     const operationId =
       isSessionEnter && !body?.operationId
-        ? `session-${userId}-${Math.floor(Date.now() / 1000)}`
+        ? `session-${randomUUID()}`
         : body?.operationId;
     if (
       typeof operationId !== "string" ||
@@ -411,13 +464,16 @@ export async function handleGameApi(req, res, url, deps) {
         expectedRevision,
       });
       if (result.replay) {
+        const player = store.getPlayer(userId);
         json(res, 200, {
           ok: true,
           data: {
             replay: true,
-            revision: result.result?.revision,
             result: result.result?.result,
             report: result.result?.report,
+            ...(player
+              ? statePayload(player)
+              : { revision: result.result?.revision }),
           },
         });
         return;
@@ -460,21 +516,26 @@ export async function handleGameApi(req, res, url, deps) {
     const job = store.getMigrationJob(userId);
     if (job && ["IMPORTED", "CLEANUP_PENDING", "COMPLETED"].includes(job.status)) {
       const player = store.getPlayer(userId);
+      let cloudCleaned = true;
       if (job.status !== "COMPLETED") {
-        try {
-          const oldHash = hashSyncKey(deriveCloudKey(cloudSecret, userId));
-          cloudSaves.remove(oldHash);
-        } catch {
-          // 旧云档清理失败不阻塞：下次登录继续。
-        }
+        cloudCleaned = cleanupLegacyCloudSave({
+          cloudSaves,
+          cloudSecret,
+          deriveCloudKey,
+          hashSyncKey,
+          userId,
+        });
+        if (cloudCleaned) store.markCleanupPending(userId);
       }
+      const after = store.getMigrationJob(userId) ?? job;
       json(res, 200, {
         ok: true,
         data: {
           ...(player ? statePayload(player) : {}),
-          migrationStatus: job.status,
-          cleanupRequired: job.status !== "COMPLETED",
-          importedRevision: job.imported_revision,
+          migrationStatus: after.status,
+          cleanupRequired: after.status !== "COMPLETED",
+          ...(cloudCleaned ? {} : { cloudCleanupPending: true }),
+          importedRevision: after.imported_revision,
         },
       });
       return;
@@ -483,7 +544,6 @@ export async function handleGameApi(req, res, url, deps) {
     let source = "new";
     let save = null;
     let sourceUpdatedAt = null;
-    let accountCloudHash = null;
 
     const key = deriveCloudKey(cloudSecret, userId);
     const hash = hashSyncKey(key);
@@ -513,7 +573,6 @@ export async function handleGameApi(req, res, url, deps) {
       source = "account-cloud";
       save = cloud.save;
       sourceUpdatedAt = cloud.updatedAt ?? null;
-      accountCloudHash = hash;
     } else if (body?.localSave !== undefined) {
       const invalid = validateSave(body.localSave);
       if (invalid) {
@@ -593,13 +652,13 @@ export async function handleGameApi(req, res, url, deps) {
         source,
         sourceFingerprint: fingerprint,
       });
-      if (accountCloudHash) {
-        try {
-          cloudSaves.remove(accountCloudHash);
-        } catch {
-          // 旧云档清理失败由 migration_jobs 的 CLEANUP_PENDING 兜底。
-        }
-      }
+      const cloudCleaned = cleanupLegacyCloudSave({
+        cloudSaves,
+        cloudSecret,
+        deriveCloudKey,
+        hashSyncKey,
+        userId,
+      });
       store.markCleanupPending(userId);
       const updated = store.getPlayer(userId);
       const after = store.getMigrationJob(userId);
@@ -609,6 +668,7 @@ export async function handleGameApi(req, res, url, deps) {
           ...statePayload(updated),
           migrationStatus: after?.status ?? "IMPORTED",
           cleanupRequired: true,
+          ...(cloudCleaned ? {} : { cloudCleanupPending: true }),
           importedRevision: updated.revision,
         },
       });
@@ -622,16 +682,37 @@ export async function handleGameApi(req, res, url, deps) {
     req.method === "POST" &&
     url.pathname === "/api/game/v1/import/cleanup-ack"
   ) {
-    const job = store.ackCleanup(userId);
+    const job = store.getMigrationJob(userId);
     if (!job) {
       gameError(res, json, 404, "NOT_FOUND", "没有迁移记录");
       return;
     }
+    const cloudCleaned = cleanupLegacyCloudSave({
+      cloudSaves,
+      cloudSecret,
+      deriveCloudKey,
+      hashSyncKey,
+      userId,
+    });
+    if (!cloudCleaned) {
+      if (job.status === "IMPORTED") store.markCleanupPending(userId);
+      const pending = store.getMigrationJob(userId) ?? job;
+      json(res, 200, {
+        ok: true,
+        data: {
+          migrationStatus: pending.status,
+          cleanupRequired: true,
+          cloudCleanupPending: true,
+        },
+      });
+      return;
+    }
+    const done = store.ackCleanup(userId);
     json(res, 200, {
       ok: true,
       data: {
-        migrationStatus: job.status,
-        cleanupRequired: job.status !== "COMPLETED",
+        migrationStatus: done?.status ?? job.status,
+        cleanupRequired: (done?.status ?? job.status) !== "COMPLETED",
       },
     });
     return;

@@ -25,7 +25,7 @@
 
 ## 未处理 / 后续
 
-- 星渡：周榜历史归档、auth.json 双损坏静默恢复、导入后云档清理原子性、gacha 保底展示与 `Date.now` 注入、`session.enter` 幂等。均为独立问题，未纳入本次补丁。
+- 星渡：周榜历史归档、auth.json 双损坏静默恢复、导入后云档清理原子性、gacha 保底展示与 `Date.now` 注入、`session.enter` 幂等。均为独立问题，未纳入本次补丁；已登记为 T-113，详见 `docs/verification/starfall-p2-backlog.md`。
 - 平台：多进程并发压测、真实浏览器端到端、生产数据迁移演练未执行。
 
 ## 文件

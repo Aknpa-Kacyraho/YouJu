@@ -596,6 +596,17 @@ export class GameStore {
     return this.getMigrationJob(userId);
   }
 
+  /** 服务端启动时用于重试旧云档清理；不改客户端本地清理状态。 */
+  listPendingCleanup() {
+    return this.db
+      .prepare(
+        `SELECT user_id, status FROM migration_jobs
+         WHERE status IN ('IMPORTED','CLEANUP_PENDING')
+         ORDER BY started_at ASC`,
+      )
+      .all();
+  }
+
   getWeeklyProgress(week) {
     const row = this.db
       .prepare("SELECT progress FROM leaderboard_weeks WHERE week = ?")
@@ -603,9 +614,52 @@ export class GameStore {
     return row?.progress ?? 0;
   }
 
+  /**
+   * 周切换后把上一周的正分榜归档到 leaderboard_archive，再重置当前周分数。
+   * 由 addLeaderboardScore 在写入新周分数前调用；同一周重复调用幂等。
+   */
+  archivePreviousWeeks(currentWeek) {
+    const now = this.now();
+    const hasPrevious = this.db
+      .prepare(
+        `SELECT 1 FROM leaderboard_scores
+         WHERE season_id = ? AND week < ? LIMIT 1`,
+      )
+      .get(SEASON_ID, currentWeek);
+    if (!hasPrevious) return;
+
+    this.db
+      .prepare(
+        `INSERT OR IGNORE INTO leaderboard_archive
+         (season_id, player_id, week, week_score, total, weekly_rank, overall_rank, archived_at)
+         SELECT s.season_id, s.player_id, s.week, s.week_score, s.total,
+           (SELECT COUNT(*) + 1 FROM leaderboard_scores r
+            WHERE r.season_id = s.season_id AND r.week = s.week
+              AND (r.week_score > s.week_score
+                OR (r.week_score = s.week_score AND r.player_id < s.player_id))),
+           (SELECT COUNT(*) + 1 FROM leaderboard_scores o
+            WHERE o.season_id = s.season_id
+              AND (o.total > s.total
+                OR (o.total = s.total AND o.player_id < s.player_id))),
+           ?
+         FROM leaderboard_scores s
+         WHERE s.season_id = ? AND s.week < ? AND s.week_score > 0`,
+      )
+      .run(now, SEASON_ID, currentWeek);
+
+    // total 是赛季累计，不能清零；只把“当前周”指针和本周分数重置。
+    this.db
+      .prepare(
+        `UPDATE leaderboard_scores SET week = ?, week_score = 0
+         WHERE season_id = ? AND week < ?`,
+      )
+      .run(currentWeek, SEASON_ID, currentWeek);
+  }
+
   addLeaderboardScore({ playerId, displayName, week, score }) {
     if (!Number.isFinite(score) || score <= 0) return;
     const now = this.now();
+    this.archivePreviousWeeks(week);
     this.db
       .prepare(
         `INSERT INTO leaderboard_scores
@@ -629,15 +683,31 @@ export class GameStore {
   }
 
   getLeaderboard(week) {
-    const weekly = this.db
-      .prepare(
-        `SELECT s.player_id, i.display_name, s.week_score
-         FROM leaderboard_scores s
-         JOIN player_identities i ON i.player_id = s.player_id
-         WHERE s.season_id = ? AND s.week = ?
-         ORDER BY s.week_score DESC, s.player_id ASC LIMIT 50`,
-      )
-      .all(SEASON_ID, week);
+    const isCurrentWeek = week === weekKey(this.now());
+    const archived = isCurrentWeek
+      ? []
+      : this.db
+          .prepare(
+            `SELECT a.player_id, i.display_name, a.week_score
+             FROM leaderboard_archive a
+             JOIN player_identities i ON i.player_id = a.player_id
+             WHERE a.season_id = ? AND a.week = ?
+             ORDER BY a.week_score DESC, a.player_id ASC LIMIT 50`,
+          )
+          .all(SEASON_ID, week);
+    // 历史周尚未触发归档（整周无人产生新分数）时仍读 leaderboard_scores。
+    const weekly =
+      archived.length > 0
+        ? archived
+        : this.db
+            .prepare(
+              `SELECT s.player_id, i.display_name, s.week_score
+               FROM leaderboard_scores s
+               JOIN player_identities i ON i.player_id = s.player_id
+               WHERE s.season_id = ? AND s.week = ?
+               ORDER BY s.week_score DESC, s.player_id ASC LIMIT 50`,
+            )
+            .all(SEASON_ID, week);
     const overall = this.db
       .prepare(
         `SELECT s.player_id, i.display_name, s.total
@@ -1059,11 +1129,17 @@ export class GameStore {
   }) {
     const now = this.now();
     return this.transaction(() => {
-      const existing = this.db
-        .prepare(
-          "SELECT request_hash, result_json FROM action_receipts WHERE user_id=? AND operation_id=?",
-        )
-        .get(userId, operationId);
+      const existing =
+        this.db
+          .prepare(
+            "SELECT request_hash, result_json FROM action_receipts WHERE user_id=? AND operation_id=?",
+          )
+          .get(userId, operationId) ??
+        this.db
+          .prepare(
+            "SELECT request_hash, result_json FROM operations WHERE user_id=? AND operation_id=?",
+          )
+          .get(userId, operationId);
       if (existing) {
         if (existing.request_hash !== requestHash) {
           throw new GameStoreError(
@@ -1150,8 +1226,10 @@ export class GameStore {
         revision: nextRevision,
         report: outcome.report,
       };
+      const resultJson = JSON.stringify(resultPayload);
+      // 普通动作写入永久幂等收据；session.enter 只写可轮转的 operations，
+      // 避免每次进入游戏都新增一条永不清理的 receipt。
       if (action.type !== "session.enter") {
-        const resultJson = JSON.stringify(resultPayload);
         this.db
           .prepare(
             `INSERT INTO action_receipts
@@ -1159,21 +1237,21 @@ export class GameStore {
              VALUES (?, ?, ?, ?, ?)`,
           )
           .run(userId, operationId, requestHash, resultJson, now);
-        this.db
-          .prepare(
-            `INSERT INTO operations
-             (user_id, operation_id, action_type, request_hash, result_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            userId,
-            operationId,
-            actionType,
-            requestHash,
-            resultJson,
-            now,
-          );
       }
+      this.db
+        .prepare(
+          `INSERT INTO operations
+           (user_id, operation_id, action_type, request_hash, result_json, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          userId,
+          operationId,
+          actionType,
+          requestHash,
+          resultJson,
+          now,
+        );
 
       if (
         action.type === "expedition.claim" &&

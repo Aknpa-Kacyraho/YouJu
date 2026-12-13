@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 
 import { createNewSave } from "./game-core.mjs";
 import { GameStore } from "./game-store.mjs";
-import { handleGameApi } from "./game-api.mjs";
+import { handleGameApi, reconcileMigrationCleanup } from "./game-api.mjs";
 import { hashSyncKey, validateSave } from "./cloud-save.mjs";
 
 const dir = join(tmpdir(), `starfall-api-${randomUUID()}`);
@@ -53,9 +53,19 @@ function readBody(req, limit = 4096) {
   });
 }
 
+let cloudRemoveError = null;
+const cloudRemovals = [];
 const cloudSaves = {
   get: () => null,
-  remove: () => ({ ok: true, deleted: false }),
+  remove: (hash) => {
+    cloudRemovals.push(hash);
+    if (cloudRemoveError) {
+      const error = new Error("io");
+      error.code = "IO";
+      throw error;
+    }
+    return { ok: true, deleted: false };
+  },
 };
 
 const server = createServer(async (req, res) => {
@@ -173,6 +183,35 @@ try {
   assert(pull.body.data.state.contracts === 0, "ten pull costs 100");
   assert(pull.body.data.result.results.length === 10, "ten results");
 
+  const enterBody = JSON.stringify({ operationId: randomUUID() });
+  const entered = await request("/api/game/v1/session.enter", {
+    method: "POST",
+    body: enterBody,
+  });
+  assert(entered.status === 200 && entered.body.data.state, "session enter");
+  const enterReplay = await request("/api/game/v1/session.enter", {
+    method: "POST",
+    body: enterBody,
+  });
+  assert(
+    enterReplay.body.data.replay === true,
+    "session enter same operation replays",
+  );
+  assert(
+    enterReplay.body.data.state &&
+      enterReplay.body.data.revision === entered.body.data.revision,
+    "session enter replay returns state without new revision",
+  );
+
+  const enterFallback = await request("/api/game/v1/session.enter", {
+    method: "POST",
+    body: "{}",
+  });
+  assert(
+    enterFallback.status === 200 && enterFallback.body.data.state,
+    "session enter without operationId uses generated id",
+  );
+
   const stale = await request("/api/game/v1/action", {
     method: "POST",
     body: JSON.stringify({
@@ -188,11 +227,69 @@ try {
   assert(board.status === 200, "leaderboard status");
   assert(board.body.data.week, "leaderboard week");
 
+  cloudRemoveError = new Error("cloud cleanup unavailable");
+  const ackBlocked = await request("/api/game/v1/import/cleanup-ack", {
+    method: "POST",
+    body: "{}",
+  });
+  assert(ackBlocked.status === 200, "cleanup ack failure status");
+  assert(
+    ackBlocked.body.data.cleanupRequired === true &&
+      ackBlocked.body.data.migrationStatus !== "COMPLETED",
+    "cleanup ack does not complete while cloud save remains",
+  );
+
+  cloudRemoveError = null;
   const ack = await request("/api/game/v1/import/cleanup-ack", {
     method: "POST",
     body: "{}",
   });
   assert(ack.status === 200 && ack.body.data.migrationStatus === "COMPLETED", "cleanup ack");
+
+  store.commitImport({
+    userId: "user-reconcile",
+    playerId: "player-reconcile",
+    displayName: "对账玩家",
+    state: createNewSave(1_800_000_000_000),
+    source: "account-cloud",
+    sourceFingerprint: "sha256:reconcile",
+  });
+  assert(
+    store.getMigrationJob("user-reconcile").status === "IMPORTED",
+    "reconcile job imported",
+  );
+  cloudRemoveError = new Error("io");
+  const failedReconcile = reconcileMigrationCleanup({
+    store,
+    cloudSaves,
+    cloudSecret: "test-cloud-secret-0123456789abcdef",
+    deriveCloudKey: () => "derived-key",
+    hashSyncKey,
+  });
+  assert(
+    failedReconcile.failed === 1 && failedReconcile.cleaned === 0,
+    "reconcile reports failed cleanup",
+  );
+  assert(
+    store.getMigrationJob("user-reconcile").status === "IMPORTED",
+    "failed reconcile keeps job imported",
+  );
+  cloudRemoveError = null;
+  const reconcile = reconcileMigrationCleanup({
+    store,
+    cloudSaves,
+    cloudSecret: "test-cloud-secret-0123456789abcdef",
+    deriveCloudKey: () => "derived-key",
+    hashSyncKey,
+  });
+  assert(
+    reconcile.cleaned === 1 && reconcile.failed === 0,
+    "reconcile cleans pending cloud save",
+  );
+  assert(
+    store.getMigrationJob("user-reconcile").status === "CLEANUP_PENDING",
+    "reconcile marks cleanup pending",
+  );
 
   console.log("game-api tests passed");
 } finally {
