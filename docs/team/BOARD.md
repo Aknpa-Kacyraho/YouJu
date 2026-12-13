@@ -21,4 +21,3 @@
 | T-007 | 补全 rules 章程/记忆的长期契约与 `rulesVersion` | rules | TODO | 覆盖 `PersistentGameDefinition`、`rulesVersion`、settle 确定性 | - | - |
 | T-008 | 修正 `AGENTS.md` 第 4 节游戏契约表述 | 总设计师 | TODO | 快速 / 长期契约分开表述 | - | - |
 | T-017 | 游局排版一致性（拆 token 调整 / 逐页验收两子批次） | play | TODO | 15px / 字重 500 / serif 限定 / 留白；逐页截图 | - | - |
-| T-113 | 星渡 P2 遗留 5 项（周榜归档 / auth.json 双损恢复 / 导入清理原子性 / gacha 保底与 now 注入 / session.enter 幂等） | 总设计师 | TODO | 五项均有现状锚点、候选修复与验收点；逐项关闭，不改变 v1.3.4 已发布行为 | `docs/verification/starfall-p2-backlog.md` | 独立排期，不阻塞发布 |

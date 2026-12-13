@@ -1,6 +1,6 @@
 # 星渡公会 v1.3.5 发布基线（2026-12-13）
 
-> 状态：P2 遗留修复（server + game-core + 前端展示）
+> 状态：P2 遗留修复（server + game-core + 前端展示），已于 2026-12-13 部署生产
 > 基于 v1.3.4（server patch）与前端 1.3.3
 > 部署记录：`docs/verification/starfall-v1.3.5-production-deploy-2026-12-13.md`
 
