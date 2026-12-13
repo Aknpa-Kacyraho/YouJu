@@ -62,5 +62,5 @@
 
 - 真实账号完整远征领取与周目标奖励领取（本次只验证了读取、已有榜单、建造读取与未登录写入拒绝）。
 - 第二设备并发、真实 iPhone/Safari、匿名限流长时间观察。
-- 生产 `release-state.json` 更新为 v1.1.0。
-- 将 `feat/starfall-integration` 与 tag 推送到远端，并合并 `main`（主工作区还有无关未提交改动）。
+- `release-state.json` 已更新为 v1.1.0；`main` 已合并并推送到 `abfa01f`；`feat/starfall-integration` 与 `starfall-release-v1.1.0` tag 已推送远端。
+- 建造/付费远征的补充部署记录见 `docs/verification/starfall-retention-deploy-2026-12-13.md`。

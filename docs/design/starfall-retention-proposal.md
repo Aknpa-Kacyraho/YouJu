@@ -1,6 +1,6 @@
 # 《星渡公会》后期金币、版本建造与日活提案
 
-> 状态：MVP 已实现（2026-12-13），本地类型检查/测试通过；待部署与真实玩家验收。角色礼物与好友系统仍未实现。
+> 状态：MVP 已实现并部署（2026-12-13）；部署记录见 `docs/verification/starfall-retention-deploy-2026-12-13.md`。角色礼物与好友系统仍未实现。
 > 来源：与 ChatGPT 四轮红队讨论（金币出口 / 共同事件 / 日活 / 建造与远征），结合 `idle-economy.md`、`starfall-multiplayer.md`、`starfall-live-ops.md`。
 > 结论先行：金币不追求「吸干」；核心出口是「版本建造」，角色礼物次之，付费远征改确定性兑换，好友系统不做；日活不靠打卡，改看周活 + 建造回访。
 
@@ -272,6 +272,7 @@
 - `apps/starfall-game-core`：`npm.cmd run build`、`npm.cmd test` 通过。
 - `apps/starfall-guild`：`npm.cmd run build`、`npm.cmd test` 通过。
 - `apps/starfall-server`：`npm.cmd test` 全量通过（含 `build-store.test.mjs`、`paid-expedition.test.mjs`、HTTP 建造/付费远征接口测试）。
+- 生产部署：`docs/verification/starfall-retention-deploy-2026-12-13.md`；main 已合并到 `feat/starfall-integration`，生产为 v1.1.0 官方 release（含排行榜/剧情）。
 - 本地浏览器检查：公会页建造面板、远征页星海委托区块在 375px 以下需再截图验收；游客只读与登录后操作需真实账号复测。
 
 ### 7.4 未完成 / 后续
