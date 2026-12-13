@@ -1,7 +1,8 @@
 # 星渡公会 v1.3.0 发布基线（2026-12-13）
 
-> 状态：Release Candidate，左侧快捷功能坞
+> 状态：已部署生产（2026-12-13，frontend-only），左侧快捷功能坞
 > 基于 v1.2.0
+> 部署记录：`docs/verification/starfall-v1.3.0-production-deploy-2026-12-13.md`
 
 ## 1. 变更
 
