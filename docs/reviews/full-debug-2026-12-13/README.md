@@ -11,8 +11,9 @@
 | 1 | 平台核心 14 文件（提交 `2b004ca`） | CHANGES_REQUESTED | 同时行动跨轮 actionId 重放卡局（P1）；重复提交 pending 错误；幂等 revision 回退；迁移版本来源 |
 | 2 | 修复 diff（`db659c1`） | CHANGES_REQUESTED | P2002 兜底 pending；pending 含机器人；迁移重复执行；只有 auction 有 validateAction |
 | 3 | 修复 diff（`0d1746e`） | CHANGES_REQUESTED | P2002 历史审计分支 pending 仍固定 false |
+| 4 | 修复 diff（`8469223`） | APPROVE | 两处 archived 分支的 pending 已统一，回归测试覆盖 |
 
-第 3 轮唯一 finding 已在提交 `de2ab86` 修复（两处 archived 分支都按当前轮真人提交数计算 pending）。未再跑第 4 轮：finding 是单行一致性修复，已有跨轮重放测试覆盖。
+第 3 轮唯一 finding 已在提交 `de2ab86` 修复（两处 archived 分支都按当前轮真人提交数计算 pending）；第 4 轮复核 APPROVE，未发现 P0/P1。
 
 ## 已落地
 
@@ -32,6 +33,7 @@
 - `packet-round1-attach.md` / `round-1-response.md`
 - `packet-round2.md` / `round-2-response.md`
 - `packet-round3.md` / `round-3-response.md`
+- `packet-round4.md` / `round-4-response.md`
 - `build-packet*.mjs`：评审包生成脚本
 - `*-run.json`：提交执行记录（含 run_id、哈希）
 - `baseline-tests.log`、`verify-final.log`：验证输出

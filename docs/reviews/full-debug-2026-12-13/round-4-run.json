@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "run_id": "ARL-c4e2184e-c72a-43cc-ac8b-048706135258",
+  "started_at": "2026-12-13T12:53:43.462Z",
+  "finished_at": "2026-12-13T12:54:24.296Z",
+  "packet_chars": 1514,
+  "tagged_packet_chars": 1625,
+  "packet_sha256": "c4af7474422748a3036d8ce88bdb4d6334a534076568d9b2b64e0ee8c65fb3be",
+  "tagged_packet_sha256": "5f1efcef227d44f255c1d11b2bcccae73afb17b1291f27ee8f95a35c3d363b8a",
+  "url": "https://chatgpt.com/c/6b1e9565-938c-83ee-bdd9-c095c4065c54",
+  "exchange_key": "562fc925-9f94-480d-a72f-f9834595ea3d",
+  "selector": "[data-final-response]",
+  "state_history": [
+    {
+      "t": 1797166431434,
+      "state": "NEW_CHAT_VERIFIED",
+      "turns": 0,
+      "finals": 0,
+      "userH4": 0
+    },
+    {
+      "t": 1797166437566,
+      "state": "ATTACHMENTS_UPLOADED",
+      "attachment_count": 1
+    },
+    {
+      "t": 1797166440274,
+      "state": "PACKET_VERIFIED",
+      "packet_chars": 1625,
+      "readback_chars": 1702,
+      "lines": 44
+    },
+    {
+      "t": 1797166443658,
+      "state": "USER_MESSAGE_CONFIRMED",
+      "exchange_key": "562fc925-9f94-480d-a72f-f9834595ea3d",
+      "user_text_len": 1654,
+      "send_method": "enter",
+      "send_attempt_count": 1
+    },
+    {
+      "t": 1797166443662,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 1654,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166444186,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 1662,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166446760,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 1644,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166447795,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 1654,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166452440,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 1652,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166456562,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 75,
+      "exchange_text_len": 1728,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166457075,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 145,
+      "exchange_text_len": 1798,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166457589,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 244,
+      "exchange_text_len": 1897,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166458107,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 455,
+      "exchange_text_len": 2108,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166458621,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 542,
+      "exchange_text_len": 2195,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166459135,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 622,
+      "exchange_text_len": 2275,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166459646,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 741,
+      "exchange_text_len": 2394,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166460158,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 884,
+      "exchange_text_len": 2537,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166460671,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1035,
+      "exchange_text_len": 2688,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166461185,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1127,
+      "exchange_text_len": 2780,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797166462729,
+      "state": "FINAL_CANDIDATE",
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 1127,
+      "exchange_text_len": 2780,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797166463242,
+      "state": "SETTLING",
+      "stable": 1,
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 1127,
+      "exchange_text_len": 2780,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797166464296,
+      "state": "COMPLETED",
+      "response_chars": 1115,
+      "response_sha256": "d1ab8da8aab2ad78367c3875a1fcfba6bc52f317bd0b32f70efd07011013dbc0",
+      "stop_count": 0,
+      "final_count": 1,
+      "exchange_text_len": 2780,
+      "turn_state": "complete"
+    }
+  ],
+  "ok": true,
+  "completion_state": "COMPLETED",
+  "new_chat_verified": true,
+  "new_chat_button": "新聊天",
+  "new_chat_state": {
+    "bodyLen": 191,
+    "finals": 0,
+    "hasComposer": true,
+    "turns": 0,
+    "userH4": 0
+  },
+  "packet_verified": true,
+  "send_method": "enter",
+  "send_attempt_count": 1,
+  "user_message_confirmed": true,
+  "assistant_count_before": 0,
+  "assistant_count_after": 1,
+  "attachment_count": 1,
+  "response_chars": 1115,
+  "response_sha256": "d1ab8da8aab2ad78367c3875a1fcfba6bc52f317bd0b32f70efd07011013dbc0",
+  "error": null
+}
