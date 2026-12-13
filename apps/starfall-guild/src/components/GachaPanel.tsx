@@ -3,6 +3,7 @@ import {
   GACHA,
   bannerIsEnded,
   type BannerDef,
+  type EventStory,
 } from "../game/content";
 import { bannerCurrency, bannerPity } from "../game/economy";
 import type { SaveState } from "../game/types";
@@ -14,6 +15,10 @@ export function GachaPanel({
   now,
   onPull,
   onOpenReview,
+  eventStory,
+  eventStoryViewed = [],
+  eventStoryRewardClaimed = false,
+  onOpenEventStory,
 }: {
   save: SaveState;
   banner: BannerDef;
@@ -21,6 +26,10 @@ export function GachaPanel({
   now: number;
   onPull: (count: 1 | 10) => void;
   onOpenReview: () => void;
+  eventStory?: EventStory | null;
+  eventStoryViewed?: string[];
+  eventStoryRewardClaimed?: boolean;
+  onOpenEventStory?: () => void;
 }) {
   const pity = bannerPity(save, banner.id);
   const wallet = bannerCurrency(save, banner);
@@ -35,22 +44,24 @@ export function GachaPanel({
   const ten = !ended && wallet >= banner.costTen;
   const untilHard = Math.max(0, GACHA.ssrHardPity - pity.ssrPity);
   const untilUR = Math.max(0, GACHA.urHardPity - pity.urPity);
-  const up = banner.up?.ssrId
-    ? CHARACTER_BY_ID.get(banner.up.ssrId) ?? null
-    : null;
+  const upId = banner.up?.urId ?? banner.up?.ssrId;
+  const up = upId ? CHARACTER_BY_ID.get(upId) ?? null : null;
   const upCurrency = banner.currency === "starlight" ? "星缘契约" : "招募契约";
   const bannerCharacter =
-    CHARACTER_BY_ID.get(banner.id === "starlight" ? "evelyn" : "hoshiori") ??
-    null;
+    CHARACTER_BY_ID.get(
+      banner.featuredCharacterId ?? upId ?? (banner.id === "standard" ? "fina" : "evelyn"),
+    ) ?? null;
 
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-2xl border border-gold/20 bg-ink/40">
         <div className="relative h-52 sm:h-64">
           <img
-            src={bannerCharacter?.art.card}
+            src={banner.bannerArt ?? bannerCharacter?.art.card}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-[50%_36%] opacity-85"
+            className={`absolute inset-0 h-full w-full object-cover opacity-85 ${
+              banner.bannerArt ? "object-center" : "object-[50%_22%]"
+            }`}
             onError={(event) => {
               event.currentTarget.style.display = "none";
             }}
@@ -64,9 +75,9 @@ export function GachaPanel({
             <h2 className="mt-1 font-display text-2xl text-parchment sm:text-3xl">
               {banner.name}
             </h2>
-            <p className="mt-1 max-w-md text-[11px] leading-5 text-parchment/60">
+            <p className="mt-1 max-w-[20rem] text-[11px] leading-5 text-parchment/60">
               {ended
-                ? "本期星海邂逅已结束。已获得的星缘契约会保留，下一次活动仍可使用。"
+                ? `本期「${banner.name}」已结束。已获得的星缘契约会保留，下一次活动仍可使用。`
                 : banner.description}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -98,10 +109,35 @@ export function GachaPanel({
         )}
       </div>
 
+      {eventStory && eventStory.bannerId === banner.id && onOpenEventStory && (
+        <button
+          type="button"
+          onClick={onOpenEventStory}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-fuchsia-300/25 bg-fuchsia-300/10 px-4 py-3 text-left transition hover:border-fuchsia-300/45"
+        >
+          <span>
+            <span className="text-[10px] tracking-[0.2em] text-fuchsia-100/70">
+              {eventStory.subtitle}
+            </span>
+            <span className="mt-0.5 block font-display text-lg text-parchment">
+              {eventStory.title}
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full border border-white/10 bg-ink/40 px-2.5 py-1 text-[10px] text-parchment/55">
+            已读{" "}
+            {eventStory.chapters.filter((chapter) =>
+              eventStoryViewed.includes(chapter.id),
+            ).length}
+            /{eventStory.chapters.length}
+            {eventStoryRewardClaimed ? " · 已领取" : ""}
+          </span>
+        </button>
+      )}
+
       {ended ? (
         <div className="rounded-2xl border border-white/10 bg-ink/45 px-4 py-5 text-center text-[11px] leading-6 text-parchment/45">
           <p>
-            本期星海邂逅已结束。已获得的星缘契约不会清零，下一次限定活动仍可使用。
+            本期「{banner.name}」已结束。已获得的星缘契约不会清零，下一次限定活动仍可使用。
           </p>
           <button
             type="button"
@@ -147,19 +183,24 @@ export function GachaPanel({
             <span>距离 SSR 保底</span>
             <span className="text-gold">{untilHard} 抽</span>
           </div>
-          <div className="flex items-center justify-between rounded-xl bg-ink/60 px-3 py-2">
-            <span>距离 UR 保底</span>
-            <span className="text-fuchsia-200">{untilUR} 抽</span>
-          </div>
+          {banner.allowUR && (
+            <div className="flex items-center justify-between rounded-xl bg-ink/60 px-3 py-2">
+              <span>距离 UR 保底</span>
+              <span className="text-fuchsia-200">{untilUR} 抽</span>
+            </div>
+          )}
           <div className="flex items-center justify-between rounded-xl bg-ink/60 px-3 py-2 sm:col-span-2">
             <span>保底规则</span>
             <span className="text-gold">
-              60 抽内必得 SSR 或更高；120 抽内必得 UR
+              {banner.allowUR
+                ? "60 抽内必得 SSR 或更高；120 抽内必得 UR"
+                : "60 抽内必得 SSR 或更高；本池不出 UR"}
             </span>
           </div>
           <p className="px-1 text-[10px] leading-5 text-parchment/45 sm:col-span-2">
-            限定池的保底 SSR/UR 必为当期 UP；非保底获得的 SSR/UR 可能不是当期 UP。十连至少一名 SR，保底与常驻池独立。
-            重复角色自动转为角色信物。
+            {banner.up
+              ? `保底 ${banner.up.urId ? "UR" : "SSR"} 必为当期 UP；非保底获得的对应稀有度可能不是当期 UP。${banner.allowUR ? "" : "本池不出 UR，UR 仅在限定 UR 池获取。"}十连至少一名 SR，保底与常驻池独立。重复角色自动转为角色信物。`
+              : "本池不出 UR，UR 仅在限定 UR 池获取。十连至少一名 SR，保底与常驻池独立。重复角色自动转为角色信物。"}
           </p>
         </div>
       </div>

@@ -1,12 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AccountPanel } from "./components/AccountPanel";
+import { fetchAccount, type AccountInfo } from "./game/account";
+import {
+  GameApiError,
+  ackGameCleanup,
+  enterGameSession,
+  fetchGameState,
+  gameAction,
+  importGameSave,
+  type GameActionData,
+} from "./game/game-api";
 import { CharacterCard } from "./components/CharacterCard";
-import { CloudSavePanel } from "./components/CloudSavePanel";
 import { DailyTasksPanel } from "./components/DailyTasksPanel";
 import { ExpeditionPanel } from "./components/ExpeditionPanel";
 import { GachaPanel } from "./components/GachaPanel";
 import { LeaderboardPanel } from "./components/LeaderboardPanel";
 import { MonsterCard } from "./components/MonsterCard";
 import { GuildReview } from "./components/GuildReview";
+import { EventStoryModal } from "./components/EventStoryModal";
 import { MovieOverlay } from "./components/MovieOverlay";
 import { RARITY_STYLE } from "./components/rarity";
 import {
@@ -17,10 +28,12 @@ import {
   CHARACTER_BY_ID,
   CHARACTER_DIALOGUE,
   CHARACTER_STORIES,
+  EVENT_STORY_BY_BANNER,
   type DialogueEvent,
   EXPEDITION_LOCATIONS,
   GACHA,
   ITEMS,
+  MONSTER_MILESTONES,
   PERSONAL_WEEKLY_TIERS,
   TYPE_LABEL,
   WEEKLY_GOAL_TIERS,
@@ -46,11 +59,13 @@ import {
   canUpgrade,
   claimAffectionReward,
   claimDailyTask,
+  claimEventStoryReward,
   claimExpedition,
   claimMonsterMilestone as claimMonsterMilestoneSave,
   claimWeeklyGoalReward,
   clickReward,
   createNewSave,
+  completeEventStoryChapter,
   dailyBonus,
   ensureBannerSave,
   ensureDailyTasks,
@@ -85,6 +100,7 @@ import {
 } from "./game/economy";
 import {
   backupSave,
+  clearSave,
   exportSaveCode,
   importSaveCode,
   listSaveBackups,
@@ -94,7 +110,7 @@ import {
   persistSave,
 } from "./game/save";
 import { sfx } from "./game/sound";
-import type { CloudSaveData } from "./game/cloud-save";
+import { clearCloudSyncKey } from "./game/cloud-save";
 import {
   getPlayerId,
   getPlayerName,
@@ -122,13 +138,6 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: "tool", label: "冒险道具" },
   { id: "relic", label: "公会遗物" },
 ];
-
-const MONSTER_MILESTONES = [
-  { count: 5, gold: 100, contracts: 1 },
-  { count: 10, gold: 200, contracts: 1 },
-  { count: 15, gold: 350, contracts: 2 },
-  { count: 21, gold: 500, contracts: 2 },
-] as const;
 
 const RESOURCE_HELP = [
   {
@@ -444,6 +453,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("guild");
   const [bannerId, setBannerId] = useState<BannerId>("standard");
+  const [eventStoryOpen, setEventStoryOpen] = useState(false);
   const [leaderboardVersion, setLeaderboardVersion] = useState(0);
   const [characterFilter, setCharacterFilter] = useState<
     "girls" | "monsters" | "all"
@@ -452,7 +462,6 @@ export default function App() {
   const [showSave, setShowSave] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showReview, setShowReview] = useState(false);
-  const [showCloud, setShowCloud] = useState(false);
   const [expeditionReport, setExpeditionReport] =
     useState<ExpeditionReport | null>(null);
   const [importText, setImportText] = useState("");
@@ -475,7 +484,9 @@ export default function App() {
   const [soundOff, setSoundOff] = useState(sfx.isMuted());
   const [now, setNow] = useState(Date.now());
   const saveRef = useRef(save);
+  const accountRef = useRef<AccountInfo | null>(null);
   const summonTimer = useRef<number | null>(null);
+  const pullLock = useRef(false);
   const moodTimer = useRef<number | null>(null);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const dialogWasOpenRef = useRef(false);
@@ -624,6 +635,78 @@ export default function App() {
       setToast(`每日补给 +${daily.contracts} 契约 · +${formatNumber(daily.gold)} 金币`);
     }
     setReady(true);
+
+    void (async () => {
+      const info = await fetchAccount();
+      accountRef.current = info;
+      if (!info.loggedIn) return;
+      try {
+        let data: { state?: SaveState; cleanupRequired?: boolean };
+        try {
+          data = await fetchGameState();
+        } catch (error) {
+          if (error instanceof GameApiError && error.status === 404) {
+            data = await importGameSave(loaded);
+          } else {
+            throw error;
+          }
+        }
+        if (data.state) {
+          saveRef.current = data.state;
+          setSave(data.state);
+          try {
+            const settled = await enterGameSession();
+            saveRef.current = settled.state;
+            setSave(settled.state);
+            if (
+              settled.report &&
+              settled.report.effectiveSeconds >= 60 &&
+              settled.report.gain > 0.5
+            ) {
+              setOfflineReport(settled.report);
+            }
+          } catch {
+            // 结算失败时保留导入/读取到的权威 state。
+          }
+          clearSave();
+          clearCloudSyncKey();
+          if (data.cleanupRequired) {
+            try {
+              await ackGameCleanup();
+            } catch {
+              // 下次登录继续清理
+            }
+          }
+          const currentState = saveRef.current;
+          const today = new Date().toISOString().slice(0, 10);
+          const last = currentState.lastDailyAt
+            ? new Date(currentState.lastDailyAt).toISOString().slice(0, 10)
+            : "";
+          if (today !== last) {
+            try {
+              const daily = await gameAction("daily.claim");
+              saveRef.current = daily.state;
+              setSave(daily.state);
+              const payload = daily.result as {
+                gold?: number;
+                contracts?: number;
+              } | null;
+              notify(
+                `每日补给 +${payload?.contracts ?? 0} 契约 · +${formatNumber(payload?.gold ?? 0)} 金币`,
+              );
+            } catch {
+              // 已领取或暂不可用，静默
+            }
+          }
+        }
+      } catch (error) {
+        notify(
+          error instanceof GameApiError
+            ? error.message
+            : "账号存档加载失败，请稍后重试",
+        );
+      }
+    })();
   }, []);
 
   useEffect(() => {
@@ -641,13 +724,60 @@ export default function App() {
 
   useEffect(() => {
     if (!ready) return;
-    const timer = window.setInterval(() => persistSave(saveRef.current), 5000);
+    const timer = window.setInterval(() => {
+      if (!accountRef.current?.loggedIn) persistSave(saveRef.current);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [ready]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setInterval(() => {
+      if (
+        !accountRef.current?.loggedIn ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      void enterGameSession()
+        .then((data) => {
+          if (data.state) {
+            saveRef.current = data.state;
+            setSave(data.state);
+          }
+        })
+        .catch(() => {
+          // 心跳失败不打断游玩；下一次动作会重新结算。
+        });
+    }, 90_000);
     return () => window.clearInterval(timer);
   }, [ready]);
 
   useEffect(() => {
     function onVisibility() {
-      if (document.visibilityState === "hidden") persistSave(saveRef.current);
+      if (document.visibilityState === "hidden") {
+        if (!accountRef.current?.loggedIn) persistSave(saveRef.current);
+        return;
+      }
+      if (accountRef.current?.loggedIn) {
+        void enterGameSession()
+          .then((data) => {
+            if (data.state) {
+              saveRef.current = data.state;
+              setSave(data.state);
+            }
+            if (
+              data.report &&
+              data.report.effectiveSeconds >= 60 &&
+              data.report.gain > 0.5
+            ) {
+              setOfflineReport(data.report);
+            }
+          })
+          .catch(() => {
+            // 恢复可见时结算失败，下一次动作会重试。
+          });
+      }
     }
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
@@ -674,11 +804,11 @@ export default function App() {
     if (!next) return;
     saveRef.current = next;
     setSave(next);
-    persistSave(next);
+    if (!accountRef.current?.loggedIn) persistSave(next);
   };
 
   const commitSave = (next: SaveState): boolean => {
-    if (!persistSave(next)) return false;
+    if (!accountRef.current?.loggedIn && !persistSave(next)) return false;
     saveRef.current = next;
     setSave(next);
     return true;
@@ -691,6 +821,45 @@ export default function App() {
       2400,
     );
   };
+
+  async function dispatchAction(
+    type: string,
+    payload: Record<string, unknown> = {},
+    expectedRevision?: number,
+  ): Promise<GameActionData | null> {
+    if (!accountRef.current?.loggedIn) return null;
+    try {
+      const data = await gameAction(type, payload, expectedRevision);
+      if (data.state) {
+        saveRef.current = data.state;
+        setSave(data.state);
+      }
+      if (
+        data.report &&
+        data.report.effectiveSeconds >= 120 &&
+        data.report.gain > 0.5
+      ) {
+        setOfflineReport(data.report);
+      }
+      return data;
+    } catch (error) {
+      if (error instanceof GameApiError) {
+        if (error.code === "STATE_CONFLICT" || error.status === 409) {
+          try {
+            const latest = await fetchGameState();
+            saveRef.current = latest.state;
+            setSave(latest.state);
+          } catch {
+            // 下次动作前会重新读取
+          }
+        }
+        notify(error.message);
+      } else {
+        notify("操作失败，请稍后重试");
+      }
+      return null;
+    }
+  }
 
   const current = () => {
     const next = tick(saveRef.current, Date.now());
@@ -794,7 +963,17 @@ export default function App() {
       character.rarity === "R" && save.characters[character.id]?.owned,
   ).length;
 
-  function handleBuy(itemId: string) {
+  async function handleBuy(itemId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("item.buy", { itemId });
+      if (!data) return;
+      reactMood("happy");
+      sfx.buy();
+      playClickVoice();
+      const item = ITEMS.find((entry) => entry.id === itemId);
+      notify(`购置了「${item?.name ?? itemId}」`);
+      return;
+    }
     const next = buyItem(current(), itemId);
     if (!next) return;
     apply(markDailyTask(addAffection(next), "buy"));
@@ -805,7 +984,18 @@ export default function App() {
     notify(`购置了「${item?.name ?? itemId}」`);
   }
 
-  function handleUpgrade(itemId: string) {
+  async function handleUpgrade(itemId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("item.upgrade", { itemId });
+      if (!data) return;
+      reactMood("happy");
+      sfx.upgrade();
+      playClickVoice();
+      const item = ITEMS.find((entry) => entry.id === itemId);
+      const level = data.state.items[itemId] ?? 0;
+      notify(`「${item?.name ?? itemId}」强化至 Lv.${level}`);
+      return;
+    }
     const base = current();
     const next = upgradeItem(base, itemId);
     if (!next) return;
@@ -817,7 +1007,17 @@ export default function App() {
     notify(`「${item?.name ?? itemId}」强化至 Lv.${itemLevel(next, itemId)}`);
   }
 
-  function handleClick() {
+  async function handleClick() {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("click.batch", { count: 1 });
+      if (!data) return;
+      const gain = (data.result as { gain?: number } | null)?.gain ?? 0;
+      reactMood("happy");
+      sfx.click();
+      playClickVoice();
+      notify(`整理委托 +${formatNumber(gain)} 金币`);
+      return;
+    }
     const result = clickReward(current());
     if (!result) return;
     apply(markDailyTask(addAffection(result.save), "click"));
@@ -827,23 +1027,41 @@ export default function App() {
     notify(`整理委托 +${formatNumber(result.gain)} 金币`);
   }
 
-  function handlePull(count: 1 | 10) {
+  async function handlePull(count: 1 | 10) {
+    if (pullLock.current) return;
     const banner = BANNER_BY_ID.get(bannerId);
     if (banner && bannerIsEnded(banner, Date.now())) {
       notify("本期活动已结束，星缘契约会保留");
       return;
     }
-    const base = current();
-    const outcome = pull(base, count, bannerId);
-    if (!outcome.ok) {
-      reactMood("troubled");
-      sfx.error();
-      notify(outcome.error);
-      return;
+    pullLock.current = true;
+    let results: PullResult[] = [];
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("gacha.pull", { bannerId, count });
+      if (!data) {
+        pullLock.current = false;
+        return;
+      }
+      results =
+        (data.result as { results?: PullResult[] } | null)?.results ?? [];
+      if (results.length === 0) {
+        pullLock.current = false;
+        return;
+      }
+    } else {
+      const outcome = pull(current(), count, bannerId);
+      if (!outcome.ok) {
+        pullLock.current = false;
+        reactMood("troubled");
+        sfx.error();
+        notify(outcome.error);
+        return;
+      }
+      apply(markDailyTask(addAffection(outcome.save), "pull"));
+      results = results;
     }
-    apply(markDailyTask(addAffection(outcome.save), "pull"));
     reactMood(
-      outcome.results.some(
+      results.some(
         (result) => result.kind === "character" && result.isNew,
       )
         ? "surprised"
@@ -856,10 +1074,11 @@ export default function App() {
     ).matches;
     if (reduceMotion) {
       sfx.reveal();
-      revealResults(outcome.results);
+      revealResults(results);
+      pullLock.current = false;
       return;
     }
-    setPendingResults(outcome.results);
+    setPendingResults(results);
     setSummoning(true);
     if (summonTimer.current) {
       window.clearTimeout(summonTimer.current);
@@ -870,7 +1089,7 @@ export default function App() {
       SR: 1,
       R: 0,
     };
-    const topRarity = outcome.results.reduce<Rarity>((best, result) => {
+    const topRarity = results.reduce<Rarity>((best, result) => {
       if (result.kind !== "character") return best;
       return rarityOrder[result.rarity] > rarityOrder[best]
         ? result.rarity
@@ -889,7 +1108,7 @@ export default function App() {
         summonTimer.current = null;
         setSummoning(false);
         sfx.reveal();
-        const urResult = outcome.results.find(
+        const urResult = results.find(
           (result) => result.kind === "character" && result.rarity === "UR",
         );
         const movieResult =
@@ -899,7 +1118,7 @@ export default function App() {
             CHARACTER_BY_ID.get(urResult.characterId)?.art.recruitMovie
             ? urResult
             : null) ??
-          outcome.results.find(
+          results.find(
             (result) =>
               result.kind === "character" &&
               result.isNew &&
@@ -918,8 +1137,9 @@ export default function App() {
             return;
           }
         }
-        revealResults(outcome.results);
+        revealResults(results);
         setPendingResults(null);
+        pullLock.current = false;
       },
       summonMs,
     );
@@ -935,6 +1155,7 @@ export default function App() {
       revealResults(pendingResults);
       setPendingResults(null);
     }
+    pullLock.current = false;
   }
 
   function finishUrMovie() {
@@ -943,9 +1164,18 @@ export default function App() {
       revealResults(pendingResults, false);
       setPendingResults(null);
     }
+    pullLock.current = false;
   }
 
-  function handleEquip(characterId: string) {
+  async function handleEquip(characterId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("character.equip", { characterId });
+      if (!data) return;
+      reactMood("happy");
+      const character = CHARACTER_BY_ID.get(characterId);
+      notify(`「${character?.name ?? characterId}」已安排岗位`);
+      return;
+    }
     const next = equipCharacter(current(), characterId);
     if (!next) return;
     apply(markDailyTask(next, "equip"));
@@ -954,7 +1184,15 @@ export default function App() {
     notify(`「${character?.name ?? characterId}」已安排岗位`);
   }
 
-  function handleStarUp(characterId: string) {
+  async function handleStarUp(characterId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("character.starUp", { characterId });
+      if (!data) return;
+      reactMood("happy");
+      const character = CHARACTER_BY_ID.get(characterId);
+      notify(`「${character?.name ?? characterId}」升星成功`);
+      return;
+    }
     const next = starUp(current(), characterId);
     if (!next) return;
     apply(next);
@@ -976,6 +1214,10 @@ export default function App() {
   }
 
   function handleImport() {
+    if (accountRef.current?.loggedIn) {
+      notify("账号模式下存档由服务器管理，不能导入本地存档码");
+      return;
+    }
     const imported = importSaveCode(importText);
     if (!imported) {
       notify("存档码无效或已损坏");
@@ -1020,45 +1262,11 @@ export default function App() {
     notify("存档已导入");
   }
 
-  function handleApplyCloudSave(
-    cloud: SaveState,
-    meta: CloudSaveData,
-  ): { ok: true } | { ok: false; error: string } {
-    const local = current();
-    if (!backupSave(local, "cloud")) {
-      return {
-        ok: false,
-        error:
-          "本地备份失败（可能是存储空间不足或浏览器限制），已取消下载；当前进度未被覆盖。请先导出存档码或清理浏览器空间后重试。",
-      };
-    }
-    const profileId = cloud.profileId ?? local.profileId ?? getPlayerId();
-    const restored = ensureExpeditionSave(
-      ensureBannerSave({ ...cloud, profileId }),
-    );
-    const next = {
-      ...restored,
-      profileId,
-      lastTickAt: Date.now(),
-      lastDailyAt: Math.max(restored.lastDailyAt ?? 0, local.lastDailyAt ?? 0),
-    };
-    if (!commitSave(next)) {
-      return {
-        ok: false,
-        error:
-          "写入本地存档失败，已取消下载；当前进度未被覆盖。请清理浏览器空间后重试。",
-      };
-    }
-    setPlayerId(profileId);
-    setShowCloud(false);
-    setShowSave(false);
-    setOfflineReport(null);
-    setPullResults(null);
-    notify(`已下载云端存档 v${meta.revision}`);
-    return { ok: true };
-  }
-
   function handleRestoreBackup(index: number) {
+    if (accountRef.current?.loggedIn) {
+      notify("账号模式下存档由服务器管理，不能恢复本地备份");
+      return;
+    }
     const backup = loadSaveBackup(index);
     if (!backup) {
       notify("备份不可用");
@@ -1092,6 +1300,10 @@ export default function App() {
   }
 
   function handleReset() {
+    if (accountRef.current?.loggedIn) {
+      notify("账号模式下存档由服务器管理，不能在本机重置");
+      return;
+    }
     if (
       !window.confirm(
         "重置会清除当前设备上的公会进度，并切换到新的排行榜身份。\n建议先导出存档。\n\n确定重置吗？",
@@ -1178,6 +1390,8 @@ export default function App() {
       0,
     ) ?? 0;
   const pullPity = bannerPity(save, bannerId);
+  const eventStoryForBanner = EVENT_STORY_BY_BANNER[bannerId] ?? null;
+  const limitedUrBanner = BANNER_BY_ID.get("limited-ur") ?? null;
   const pullUntilSSR = Math.max(0, GACHA.ssrHardPity - pullPity.ssrPity);
   const pullUntilUR = Math.max(0, GACHA.urHardPity - pullPity.urPity);
   const resultBanner = BANNER_BY_ID.get(bannerId) ?? BANNERS[0];
@@ -1211,11 +1425,16 @@ export default function App() {
   );
   const clickGain = Math.max(5, rate * 600);
   const saveBackups = showSave ? listSaveBackups() : [];
-  const selectedMovie = selectedCharacter
-    ? selectedCharacter.art.recruitMovie ??
-      selectedCharacter.art.characterMovie ??
-      null
-    : null;
+  const accountLoggedIn = Boolean(accountRef.current?.loggedIn);
+  const selectedOwned = selectedCharacter
+    ? Boolean(save.characters[selectedCharacter.id]?.owned)
+    : false;
+  const selectedMovie =
+    selectedOwned && selectedCharacter
+      ? selectedCharacter.art.recruitMovie ??
+        selectedCharacter.art.characterMovie ??
+        null
+      : null;
   const nextAction: { label: string; tab: Tab } | null =
     onboardingDone && !save.onboardingRewarded
       ? { label: "领取新手奖励", tab: "guild" }
@@ -1271,7 +1490,7 @@ export default function App() {
     });
   }
 
-  function handleClaimWeeklyGoal(
+  async function handleClaimWeeklyGoal(
     tierId: string,
     week: string,
     progress: number,
@@ -1280,6 +1499,18 @@ export default function App() {
       WEEKLY_GOAL_TIERS.find((entry) => entry.id === tierId) ??
       PERSONAL_WEEKLY_TIERS.find((entry) => entry.id === tierId);
     if (!tier) return;
+    if (accountRef.current?.loggedIn) {
+      const kind = WEEKLY_GOAL_TIERS.some((entry) => entry.id === tierId)
+        ? "weekly"
+        : "personal";
+      const data = await dispatchAction("weekly.claim", { tierId, kind });
+      if (!data) return;
+      sfx.reveal();
+      notify(
+        `「${tier.label}」奖励：+${tier.gold} 金币 · +${tier.contracts} 契约 · +${tier.starlight} 星缘`,
+      );
+      return;
+    }
     const next = claimWeeklyGoalReward(current(), tier, week, progress);
     if (!next) return;
     apply(next);
@@ -1312,7 +1543,14 @@ export default function App() {
     });
   }
 
-  function handleClaimDailyTask(id: string) {
+  async function handleClaimDailyTask(id: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("dailyTask.claim", { taskId: id });
+      if (!data) return;
+      sfx.reveal();
+      notify("每日委托奖励已领取");
+      return;
+    }
     const next = claimDailyTask(current(), id);
     if (!next) return;
     apply(next);
@@ -1320,7 +1558,20 @@ export default function App() {
     notify("每日委托奖励已领取");
   }
 
-  function handleEvolveMonster(monsterId: string) {
+  async function handleEvolveMonster(monsterId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("monster.evolve", {
+        characterId: monsterId,
+      });
+      if (!data) {
+        reactMood("troubled");
+        return;
+      }
+      reactMood("happy");
+      sfx.reveal();
+      notify("魔兽进化成功");
+      return;
+    }
     const next = evolveMonster(current(), monsterId);
     if (!next) {
       reactMood("troubled");
@@ -1345,7 +1596,14 @@ export default function App() {
     }
   }
 
-  function handleClaimAffection(characterId: string) {
+  async function handleClaimAffection(characterId: string) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("affection.claim", { characterId });
+      if (!data) return;
+      sfx.reveal();
+      notify("好感度奖励已领取");
+      return;
+    }
     const next = claimAffectionReward(current(), characterId);
     if (!next) return;
     apply(next);
@@ -1353,11 +1611,25 @@ export default function App() {
     notify("好感度奖励已领取");
   }
 
-  function handleStartExpedition(
+  async function handleStartExpedition(
     locationId: string,
     characterId: string,
     monsterIds: string[],
   ) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("expedition.start", {
+        locationId,
+        characterId,
+        monsterIds,
+      });
+      if (!data) {
+        reactMood("troubled");
+        return;
+      }
+      reactMood("happy");
+      notify("远征队已出发");
+      return;
+    }
     const result = startExpedition(
       current(),
       locationId,
@@ -1375,7 +1647,7 @@ export default function App() {
     notify("远征队已出发");
   }
 
-  function handleClaimExpedition() {
+  async function handleClaimExpedition() {
     const before = current();
     const active = before.expedition?.active;
     const location = active
@@ -1387,6 +1659,37 @@ export default function App() {
           .map((id) => CHARACTER_BY_ID.get(id))
           .filter((entry): entry is CharacterDef => Boolean(entry))
       : [];
+
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("expedition.claim");
+      if (!data) return;
+      const reward = (data.result as { reward?: ExpeditionReward } | null)
+        ?.reward;
+      if (!reward) return;
+      reactMood("happy");
+      sfx.reveal();
+      if (location && captain) {
+        const happyLines = CHARACTER_DIALOGUE[captain.id]?.happy;
+        const quote =
+          happyLines?.[reward.medals % happyLines.length] ??
+          "大家辛苦了，先清点收获吧。";
+        setExpeditionReport({
+          locationName: location.name,
+          durationHours: location.durationHours,
+          character: captain,
+          monsters,
+          reward,
+          quote,
+        });
+      } else {
+        notify(
+          `远征归来：+${formatNumber(reward.gold)} 金币 · +${reward.medals} 勋章 · ${reward.materialName} ×${reward.materialAmount} · +${reward.explorePoints} 探索积分`,
+        );
+      }
+      window.dispatchEvent(new Event("starfall:leaderboard-refresh"));
+      return;
+    }
+
     const result = claimExpedition(before);
     if (!result) return;
     apply(result.save);
@@ -1425,7 +1728,17 @@ export default function App() {
     }
   }
 
-  function handleExchangeExpedition(kind: "contract" | "starlight") {
+  async function handleExchangeExpedition(kind: "contract" | "starlight") {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("expedition.exchange", { kind });
+      if (!data) {
+        reactMood("troubled");
+        return;
+      }
+      sfx.reveal();
+      notify(kind === "contract" ? "兑换 10 招募契约" : "兑换 10 星缘契约");
+      return;
+    }
     const result = exchangeExpedition(current(), kind);
     if (!result.ok) {
       reactMood("troubled");
@@ -1438,7 +1751,23 @@ export default function App() {
     notify(kind === "contract" ? "兑换 10 招募契约" : "兑换 10 星缘契约");
   }
 
-  function handleExchangeShop(kind: "gold" | "contract" | "starlight") {
+  async function handleExchangeShop(kind: "gold" | "contract" | "starlight") {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("shop.exchange", { kind });
+      if (!data) {
+        reactMood("troubled");
+        return;
+      }
+      sfx.reveal();
+      notify(
+        kind === "gold"
+          ? "兑换 5000 金币"
+          : kind === "contract"
+            ? "兑换 5 招募契约"
+            : "兑换 5 星缘契约",
+      );
+      return;
+    }
     const result = exchangeExpeditionShop(current(), kind);
     if (!result.ok) {
       reactMood("troubled");
@@ -1457,7 +1786,14 @@ export default function App() {
     );
   }
 
-  function handleClaimOnboarding() {
+  async function handleClaimOnboarding() {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("onboarding.claim");
+      if (!data) return;
+      sfx.reveal();
+      notify("新手目标完成 · +20 契约 +500 金币");
+      return;
+    }
     const base = current();
     if (!onboardingDone || base.onboardingRewarded) return;
     apply({
@@ -1474,11 +1810,22 @@ export default function App() {
     notify("新手目标完成 · +20 契约 +500 金币");
   }
 
-  function claimMonsterMilestone(milestone: {
+  async function claimMonsterMilestone(milestone: {
     count: number;
     gold: number;
     contracts: number;
   }) {
+    if (accountRef.current?.loggedIn) {
+      const data = await dispatchAction("monster.milestone", {
+        threshold: milestone.count,
+      });
+      if (!data) return;
+      sfx.reveal();
+      notify(
+        `魔兽图鉴奖励：+${milestone.gold} 金币 +${milestone.contracts} 契约`,
+      );
+      return;
+    }
     const next = claimMonsterMilestoneSave(current(), milestone);
     if (!next) return;
     apply(next);
@@ -1619,6 +1966,31 @@ export default function App() {
 
             {tab === "guild" && (
               <>
+                {limitedUrBanner && !bannerIsEnded(limitedUrBanner, now) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBannerId("limited-ur");
+                      setTab("gacha");
+                    }}
+                    className="mt-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-fuchsia-300/25 bg-gradient-to-r from-fuchsia-300/10 via-ink/40 to-transparent px-4 py-2.5 text-left transition hover:border-fuchsia-300/45"
+                  >
+                    <span>
+                      <span className="text-[10px] tracking-[0.25em] text-fuchsia-100/70">
+                        限定活动 · 星海邂逅
+                      </span>
+                      <span className="mt-0.5 block font-display text-base text-parchment">
+                        星织 · 首位限定 UR 登场
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-parchment/45">
+                        专属招募演出 · 五章限定剧情 · 独立保底
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full border border-gold/25 bg-ink/50 px-2.5 py-1 text-[10px] text-gold">
+                      查看活动 →
+                    </span>
+                  </button>
+                )}
                 {!save.onboardingRewarded && (
                   <div
                     id="onboarding-panel"
@@ -1717,15 +2089,15 @@ export default function App() {
                       onClick={() => setBannerId(entry.id)}
                       className={`min-h-9 rounded-full px-3 text-[11px] transition ${
                         bannerId === entry.id
-                          ? entry.id === "starlight"
+                          ? entry.currency === "starlight"
                             ? "bg-fuchsia-300/15 text-fuchsia-100"
                             : "bg-gold/15 text-gold"
                           : "text-parchment/45 hover:text-parchment/70"
                       }`}
                     >
-                      {entry.id === "starlight"
-                        ? `限定 · 星海邂逅${bannerIsEnded(entry, now) ? "（已结束）" : ""}`
-                        : "常驻 · 星降的契约"}
+                      {entry.id === "standard"
+                        ? "常驻 · 星降的契约"
+                        : `${entry.subtitle}${bannerIsEnded(entry, now) ? "（已结束）" : ""}`}
                     </button>
                   ))}
                 </div>
@@ -1737,6 +2109,20 @@ export default function App() {
                     now={now}
                     onPull={handlePull}
                     onOpenReview={() => setShowReview(true)}
+                    eventStory={eventStoryForBanner}
+                    eventStoryViewed={save.eventStoriesViewed}
+                    eventStoryRewardClaimed={
+                      eventStoryForBanner
+                        ? (save.eventStoryRewardsClaimed ?? []).includes(
+                            eventStoryForBanner.id,
+                          )
+                        : false
+                    }
+                    onOpenEventStory={
+                      eventStoryForBanner
+                        ? () => setEventStoryOpen(true)
+                        : undefined
+                    }
                   />
                 </div>
               </>
@@ -1894,7 +2280,7 @@ export default function App() {
         </div>
 
         <footer className="mt-6 pb-6 text-center text-[10px] leading-5 text-parchment/25">
-          星渡公会 · 独立小游戏 · 存档仅保存在本机浏览器
+          星渡公会 · 独立小游戏 · 本机存档 + 可选游局账号云存档
           {activeCharacter ? ` · 当前岗位：${activeCharacter.name}` : ""}
         </footer>
       </main>
@@ -2359,7 +2745,8 @@ export default function App() {
                     >
                       {selectedCharacter.rarity}
                     </span>
-                    {selectedCharacter.rarity === "UR" &&
+                    {selectedOwned &&
+                      selectedCharacter.rarity === "UR" &&
                       selectedCharacter.voice && (
                       <button
                         type="button"
@@ -2397,7 +2784,12 @@ export default function App() {
                 <p className="text-sm leading-6 text-parchment/70">
                   {selectedCharacter.personality}
                 </p>
-                {save.characters[selectedCharacter.id]?.owned ? (
+                {!selectedOwned && (
+                  <p className="rounded-xl border border-gold/10 bg-ink/40 px-3 py-2 text-[10px] leading-5 text-parchment/40">
+                    招募后解锁角色语音与招募动画。
+                  </p>
+                )}
+                {selectedOwned ? (
                   <>
                     <div className="rounded-2xl border border-gold/12 bg-ink/40 p-4 text-[12px] leading-6 text-parchment/60">
                       <p>
@@ -2593,6 +2985,55 @@ export default function App() {
         </div>
       )}
 
+      {eventStoryOpen && eventStoryForBanner && (
+        <EventStoryModal
+          story={eventStoryForBanner}
+          viewed={save.eventStoriesViewed ?? []}
+          rewardClaimed={(save.eventStoryRewardsClaimed ?? []).includes(
+            eventStoryForBanner.id,
+          )}
+          onClose={() => setEventStoryOpen(false)}
+          onCompleteChapter={(chapterId) => {
+            if (accountRef.current?.loggedIn) {
+              void dispatchAction("story.complete", {
+                storyId: eventStoryForBanner.id,
+                chapterId,
+              });
+              return;
+            }
+            apply(
+              completeEventStoryChapter(
+                save,
+                eventStoryForBanner.id,
+                chapterId,
+              ),
+            );
+          }}
+          onClaimReward={() => {
+            const reward = eventStoryForBanner.reward;
+            if (accountRef.current?.loggedIn) {
+              void dispatchAction("story.claim", {
+                storyId: eventStoryForBanner.id,
+              }).then((data) => {
+                if (!data) return;
+                notify(
+                  `剧情奖励：金币 +${reward.gold}${
+                    reward.starlight ? ` · 星缘契约 +${reward.starlight}` : ""
+                  }`,
+                );
+              });
+              return;
+            }
+            apply(claimEventStoryReward(save, eventStoryForBanner.id));
+            notify(
+              `剧情奖励：金币 +${reward.gold}${
+                reward.starlight ? ` · 星缘契约 +${reward.starlight}` : ""
+              }`,
+            );
+          }}
+        />
+      )}
+
       {urVideoOpen && selectedMovie && selectedCharacter && (
         <MovieOverlay
           movie={selectedMovie}
@@ -2653,15 +3094,17 @@ export default function App() {
               <p className="text-violet-200/80">抽卡与保底</p>
               <p>
                 游戏内不展示具体概率，只展示保底：60 抽内必得 SSR
-                或更高，120 抽内必得 UR；十连至少 1 名 SR。
+                或更高；星织限定池 120 抽内必得 UR，十连至少 1 名 SR。
               </p>
-              <p>常驻池与限定池保底独立；限定池使用星缘契约。</p>
+              <p>
+                常驻池与伊芙琳池不产出 UR，保底独立；星织限定池使用星缘契约。
+              </p>
             </div>
             <div className="mt-2 rounded-xl border border-gold/10 bg-ink/40 px-3 py-2 text-[10px] leading-6 text-parchment/45">
               <p className="text-gold/70">存档</p>
               <p>
-                进度只保存在本机浏览器；换设备或清缓存前请导出存档码。
-                最近 3 份备份可在「存档」里恢复。
+                进度自动保存在本机浏览器；登录游局账号后可手动同步账号云存档。
+                换设备或清缓存前也可以导出存档码，最近 3 份备份可在「存档」里恢复。
               </p>
             </div>
             <button
@@ -2676,14 +3119,6 @@ export default function App() {
             </button>
           </div>
         </div>
-      )}
-
-      {showCloud && (
-        <CloudSavePanel
-          save={save}
-          onApplyCloud={handleApplyCloudSave}
-          onClose={() => setShowCloud(false)}
-        />
       )}
 
       {showReview && (
@@ -2709,19 +3144,17 @@ export default function App() {
               </button>
             </div>
             <p className="mt-2 text-[11px] leading-5 text-parchment/45">
-              进度自动保存在本机浏览器。换设备或清缓存前，复制存档码备份。
+              游客进度自动保存在本机；登录游局账号后，进度由服务器保存，
+              每个操作成功后自动落库。
             </p>
             <p className="mt-1 text-[9px] leading-5 text-parchment/30">
               档案 ID：{save.profileId?.slice(0, 8) ?? "—"} ·
-              排行榜身份跟随当前存档；导入另一份存档会切换身份。
+              排行榜身份跟随游局账号。
             </p>
-            <button
-              type="button"
-              onClick={() => setShowCloud(true)}
-              className="mt-3 min-h-10 w-full rounded-xl border border-violet-300/25 bg-violet-300/8 text-xs text-violet-100/80 transition hover:bg-violet-300/15"
-            >
-              云存档 · 跨设备同步 →
-            </button>
+            <AccountPanel notify={notify} />
+            <p className="mt-3 rounded-xl border border-violet-300/15 bg-violet-300/[0.04] px-3 py-2 text-[10px] leading-5 text-violet-100/50">
+              同步码云存档已停用，请使用游局账号登录。
+            </p>
 
             <label className="mt-4 block text-[10px] tracking-widest text-gold/55">
               导出存档码
@@ -2742,6 +3175,8 @@ export default function App() {
               </button>
             </div>
 
+            {!accountLoggedIn && (
+              <>
             <label className="mt-5 block text-[10px] tracking-widest text-gold/55">
               导入存档码
             </label>
@@ -2769,8 +3204,10 @@ export default function App() {
                 重置
               </button>
             </div>
+              </>
+            )}
 
-            {saveBackups.length > 0 && (
+            {!accountLoggedIn && saveBackups.length > 0 && (
               <div className="mt-5 border-t border-white/8 pt-4">
                 <p className="text-[10px] tracking-widest text-gold/55">
                   最近备份（最多 3 份）

@@ -96,10 +96,27 @@ export function currentWeekKey(now = new Date()): string {
 export async function fetchLeaderboard(
   playerId: string,
 ): Promise<LeaderboardData | null> {
+  if (!API_BASE && typeof window === "undefined") return null;
+  const week = currentWeekKey();
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/game/v1/leaderboard?week=${week}&t=${Date.now()}`,
+      { cache: "no-store", credentials: "include" },
+    );
+    if (response.ok) {
+      const payload = (await response.json()) as {
+        ok: boolean;
+        data?: LeaderboardData;
+      };
+      if (payload.ok && payload.data) return payload.data;
+    }
+  } catch {
+    // 未登录或旧服务端：回退到旧的公开排行榜接口。
+  }
   if (!API_BASE) return null;
   try {
     const response = await fetch(
-      `${API_BASE}/api/leaderboard?week=${currentWeekKey()}&playerId=${encodeURIComponent(playerId)}&t=${Date.now()}`,
+      `${API_BASE}/api/leaderboard?week=${week}&playerId=${encodeURIComponent(playerId)}&t=${Date.now()}`,
       { cache: "no-store" },
     );
     if (!response.ok) return null;

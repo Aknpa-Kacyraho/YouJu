@@ -120,11 +120,13 @@ async function request<T>(
     key?: string;
     body?: unknown;
     timeoutMs?: number;
+    account?: boolean;
   } = {},
 ): Promise<CloudResult<T>> {
   const headers: Record<string, string> = {};
   if (options.key) headers.Authorization = `Bearer ${options.key}`;
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const base = options.account ? "" : API_BASE;
 
   const controller = new AbortController();
   let timedOut = false;
@@ -134,11 +136,12 @@ async function request<T>(
   }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await fetch(`${base}${path}`, {
       method: options.method ?? "GET",
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       cache: "no-store",
+      credentials: options.account ? "include" : "same-origin",
       signal: controller.signal,
     });
     const payload = await response.json().catch(() => null);
@@ -286,4 +289,31 @@ export async function verifyCloudChecksum(
   if (!checksum) return false;
   const actual = await cloudSaveChecksum(save);
   return actual !== null && actual === checksum;
+}
+
+// 账号云存档：用 HttpOnly Session 认证，不需要同步码。
+export function fetchAccountCloudSave(): Promise<CloudResult<CloudSaveData>> {
+  return request("/api/cloud/v1/save", {
+    account: true,
+    timeoutMs: 12_000,
+  });
+}
+
+export function uploadAccountCloudSave(
+  expectedRevision: number,
+  save: SaveState,
+): Promise<CloudResult<{ revision: number; updatedAt: number; checksum: string }>> {
+  return request("/api/cloud/v1/save", {
+    method: "PUT",
+    account: true,
+    body: { expectedRevision, save },
+    timeoutMs: 25_000,
+  });
+}
+
+export function fetchAccountCloudHistory(): Promise<CloudResult<CloudHistory>> {
+  return request("/api/cloud/v1/history", {
+    account: true,
+    timeoutMs: 12_000,
+  });
 }

@@ -79,11 +79,13 @@ export function MovieOverlay({
           <video
             src={movie}
             autoPlay
-            muted
             playsInline
             preload="auto"
             disablePictureInPicture
-            onCanPlay={() => setReady(true)}
+            onCanPlay={(event) => {
+              setReady(true);
+              void event.currentTarget.play().catch(() => {});
+            }}
             onPlaying={() => setReady(true)}
             onEnded={onDone}
             onError={onDone}

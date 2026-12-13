@@ -2,7 +2,7 @@
 
 独立小游戏：异世界边境冒险者公会经营记。挂机赚金币、强化公会、用招募契约抽美少女角色。
 
-**不属于游局房间制/平台游戏**，独立构建、独立部署、本地存档；游局首页只放推荐卡片导流。
+**不属于游局房间制/平台游戏**，独立构建、独立部署；游客使用本地存档，登录游局账号后使用服务器权威存档。游局首页只放推荐卡片导流。
 
 ## 运行
 
@@ -40,8 +40,11 @@ npm.cmd run preview
 - 角色语言：六名角色各有独立语言档案（欢迎/日常/缺钱/招募/离线/高兴/受挫），同一事件说法不同；设计见 `docs/design/starfall-character-dialogue.md`。
 - 语音：**仅 UR 星织有 7 条日语语音**；SSR/SR/R 不出声（SSR 用立绘/演出，不靠语音）。
 - 物品图标：14/14 完成并统一深色背景；公会大厅背景。
-- 存档：localStorage + `SG2.` 导出码；兼容 v1 迁移；每日补给；`profileId` 与排行榜匿名身份绑定，导入另一份存档会切换身份并提示；自动保留最近 3 份备份（每日自动/导入前/重置前/恢复前/云端下载前），可在存档弹窗恢复；导入前显示存档摘要。
-- 云存档：独立 256-bit 同步码（服务端只存 SHA-256），手动上传/下载、乐观锁版本冲突、最近 5 份云端历史、两阶段同步码更换、删除云端；服务端校验存档结构，主文件损坏自动回退 `.bak`；下载前校验 checksum 并写本地备份，备份或写入失败会中止；不接游局账号、不共享 Cookie。详见 `docs/design/starfall-cloud-save.md`。
+- 存档：游客模式用 localStorage + `SG3.` 导出码（自动兼容 `SG2.`/`SG1.`），v2 本地档自动迁移到 v3；登录游局账号后服务器权威，操作成功即保存，本地不再保存可写主存档；每日补给；游客 `profileId` 与排行榜匿名身份绑定；自动保留最近 3 份本地备份（仅游客模式）。
+- 游局账号：存档弹窗内「用游局账号登录」；游局签发一次性授权码，星渡服务端兑换后建立自己的 HttpOnly Session；不共享游局 Cookie/密码/数据库。登录后排行榜使用账号 `playerId`。
+- 服务器权威存档：SQLite 权威档；抽卡随机/保底、金币结算、远征奖励、任务领取由服务端执行；首次登录一次性导入（账号云存档优先，其次游客本地档），导入后清空探索积分、删除旧云存档。
+- 未登录：游客本地档，可玩，但不进排行榜、不保证跨设备。
+- 同步码云存档：已下线；旧写接口默认 410，只读保留用于迁移/诊断。详见 `docs/design/starfall-authoritative-architecture.md`。
 - 游局首页推荐卡片。
 
 ## 目录
@@ -52,10 +55,11 @@ apps/starfall-guild/
 │   ├── App.tsx              # 主界面状态与接线：舞台、公会、存档/帮助/结算弹窗
 │   ├── components/          # GachaPanel、ExpeditionPanel、LeaderboardPanel、角色卡、回顾、演出
 │   ├── game/
-│   │   ├── content.ts       # 14 件物品 + 6 角色 + 卡池/远征参数
-│   │   ├── economy.ts       # 收益、购买、强化、离线、抽卡、限定池、远征、升星（纯函数）
-│   │   ├── save.ts          # localStorage、v1→v2 迁移、导出码
-│   │   └── types.ts
+│   │   ├── content.ts       # re-export apps/starfall-game-core 的规则数据
+│   │   ├── economy.ts       # re-export apps/starfall-game-core 的纯函数
+│   │   ├── game-api.ts      # 服务器权威存档客户端
+│   │   ├── save.ts          # 游客 localStorage、v1→v2 迁移、导出码
+│   │   └── types.ts         # re-export game-core 类型
 │   └── main.tsx
 ├── public/art/              # 运行时 WebP/WebM/OGG（6 角色、21 魔兽、14 物品）
 ├── art-src/                 # PNG 源文件与候选（不参与打包）
@@ -75,7 +79,7 @@ apps/starfall-guild/
 
 ## 抽卡
 
-- 单抽 10 契约、十连 90；新手 100、每日首次登录 3、每日委托 3-5。
+- 单抽 10 契约、十连 100；新手 100、每日首次登录 3、每日委托 3-5。
 - UR 0.1%、SSR 1%、SR 8.9%、R 90%；10 万抽综合 UR 0.88%、SSR 1.86%、SR 13.6%、R 83.7%。
 - 60 抽小保底必出当期 UP SSR（UR 不占小保底）；120 抽大保底必出当期 UP UR；非保底提前出的 SSR/UR 各有 50% 概率歪；十连至少 1 名 SR。
 - 限定池：SSR UP 占 SSR 的 50%，本次歪了下次 SSR 必为 UP；限定 SSR 不进入常驻池。
@@ -85,12 +89,12 @@ apps/starfall-guild/
 
 ## 美术与语音
 
-- ComfyUI：`D:\Ai Talk\WanGP2\ComfyUI`，`animagine-xl-4.0.safetensors`；`--cpu-vae` 提升稳定性。
+- 角色立绘：NovelAI（Character Reference）。本地 ComfyUI：`D:\Ai Talk\WanGP2\ComfyUI`，只保留 `Illustrious-XL-v2.0.safetensors`，用于魔兽/背景/道具。
 - 防“缺头少腿”：正向 `full body, feet, shoes, standing on floor, in frame, uncropped`；负向 `cropped, out of frame, missing feet, missing head, upper body, cowboy shot`。
-- 生成：`node scripts/gen-art.mjs --mode full|half|portrait --seed ... --prefix starfall/...`。
+- 本地生成（魔兽/背景/道具）：`node scripts/gen-art.mjs --mode full|half|portrait|icon|scene --seed ... --prefix starfall/...`。
 - 规范：`docs/design/lysia-art.md`。
 - 运行时立绘：`public/art/<character>/<character>-main.webp` / `-stage.webp` / `-avatar.webp`。
-- 已完成 6 名角色全身/半身/头像/卡面；角色与背景分离生成，避免复杂大厅导致崩坏。
+- 6 名角色的旧版素材仍在 `public/art`；角色重做走 NovelAI，本地只生成魔兽、背景、道具。
 - 交付流程：角色生成（简单背景）→ rembg 抠图 → 合成稀有度背景 → main/stage/card；脚本 `scripts/compose-art.py`、`compose-expressions.py`、`apply-composed-art.py`。
 - 背景分级：R 公会角落、SR 共用接待大厅、SSR 菲娜宝库/伊芙琳星象台、UR 星织云上星神殿。
 - 莉西亚 3 张表情差分已合成到同一 SR 背景；诺艾尔 stage/avatar 用正脸半身，main/card 用全身 v4。
@@ -103,9 +107,10 @@ apps/starfall-guild/
 - 远征评级转探索积分：S 120 / A 90 / B 70 / C 50。
 - 全服周目标 20,000 分；周榜/总榜 Top 50 + 自己的排名。
 - 单次提交上限 150，每日 6 次/720 分，IP 限流；只做展示，不发硬通货。
-- 本地开发：`cd apps/starfall-server && node server.mjs`，前端 dev 自动连 `127.0.0.1:8787`。
-- 生产：配置 `VITE_STARFALL_API`，未配置时自动降级为单机模式。
-- 规则：`docs/design/starfall-multiplayer.md`。
+- 本地开发：`cd apps/starfall-server && node server.mjs`；前端 dev 把 `/api/auth`、`/api/cloud` 代理到 `127.0.0.1:8787`，排行榜仍直连。
+- 生产：默认同源 `/api`；只有 API 独立域名时才需要 `VITE_STARFALL_API`。
+- 账号登录本地联调环境变量见 `apps/starfall-server/README.md`；游局 `.env` 需设置相同的 `STARFALL_CLIENT_SECRET` 和回调地址。
+- 规则：`docs/design/starfall-multiplayer.md`；账号接入：`docs/design/starfall-account-integration.md`。
 
 ## 游局导流
 
@@ -116,9 +121,10 @@ apps/starfall-guild/
 
 ## 已知限制
 
-- 本地存档，清缓存/换设备需导出码恢复；无云端同步。
+- 本地存档；清缓存/换设备可用导出码、同步码云存档或游局账号云存档恢复。
 - 客户端时间/抽卡随机可改；排行榜是轻量展示，不是强反作弊竞技。
-- 首发 6 名美少女 + 21 种魔兽；好友/公会/云端存档未做。
-- 游局账号登录已评审，推荐一次性授权码方案，见 `docs/design/starfall-account-integration.md`；尚未实施。
+- 首发 6 名美少女 + 21 种魔兽；好友/公会未做。
+- 游局账号接入已实现（一次性授权码 + 星渡独立 Session），尚未部署生产；见 `docs/design/starfall-account-integration.md`。
+- 账号登录与账号云存档依赖同源 `/api`；若把 API 拆到独立域名，需要额外 CORS/credentials 配置，当前未支持。
 - 其余角色表情差分、更多专属剧情、限定卡池轮换是后续内容。
 - 真实 iPhone/Safari 未验收；星织最终音色仍在试听。
