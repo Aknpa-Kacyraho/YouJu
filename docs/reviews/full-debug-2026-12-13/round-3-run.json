@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "run_id": "ARL-2e282fa9-3ed3-4ae5-b303-88f08f038111",
+  "started_at": "2026-12-13T12:30:26.471Z",
+  "finished_at": "2026-12-13T12:31:34.553Z",
+  "packet_chars": 2597,
+  "tagged_packet_chars": 2708,
+  "packet_sha256": "59549bc1fdbb3713b222a3d351e5e317b041e4e66cd8cc2b40cf03699bfc39db",
+  "tagged_packet_sha256": "92bfaeb2622d073ceef406fc6a25fadbe468fcab74e47a27d998c9ce2a721902",
+  "url": "https://chatgpt.com/c/6b1e8fee-9138-83ec-a0b1-0f1eb12828a4",
+  "exchange_key": "49ab48c5-446b-4b6c-919c-7e916c04b00e",
+  "selector": "[data-final-response]",
+  "state_history": [
+    {
+      "t": 1797165033527,
+      "state": "NEW_CHAT_VERIFIED",
+      "turns": 0,
+      "finals": 0,
+      "userH4": 0
+    },
+    {
+      "t": 1797165039642,
+      "state": "ATTACHMENTS_UPLOADED",
+      "attachment_count": 1
+    },
+    {
+      "t": 1797165042663,
+      "state": "PACKET_VERIFIED",
+      "packet_chars": 2708,
+      "readback_chars": 2810,
+      "lines": 69
+    },
+    {
+      "t": 1797165046045,
+      "state": "USER_MESSAGE_CONFIRMED",
+      "exchange_key": "49ab48c5-446b-4b6c-919c-7e916c04b00e",
+      "user_text_len": 2741,
+      "send_method": "enter",
+      "send_attempt_count": 1
+    },
+    {
+      "t": 1797165046050,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2741,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165049135,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2749,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165052221,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2731,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165053260,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2741,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165065625,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2739,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165072834,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 17,
+      "exchange_text_len": 2747,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165074385,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 60,
+      "exchange_text_len": 2800,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165074898,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 130,
+      "exchange_text_len": 2870,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165075417,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 294,
+      "exchange_text_len": 3035,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165075931,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 398,
+      "exchange_text_len": 3138,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165076445,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 454,
+      "exchange_text_len": 3194,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165076959,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 640,
+      "exchange_text_len": 3380,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165077475,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 723,
+      "exchange_text_len": 3463,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165077985,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 876,
+      "exchange_text_len": 3617,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165078498,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1028,
+      "exchange_text_len": 3768,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165079015,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1123,
+      "exchange_text_len": 3863,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165079529,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1189,
+      "exchange_text_len": 3929,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165080045,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1319,
+      "exchange_text_len": 4059,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165080554,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1405,
+      "exchange_text_len": 4146,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165081067,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1549,
+      "exchange_text_len": 4289,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165081580,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1617,
+      "exchange_text_len": 4357,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165082126,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1700,
+      "exchange_text_len": 4440,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165083165,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1700,
+      "exchange_text_len": 4451,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165091414,
+      "state": "ASSISTANT_ACTIVE",
+      "stop_count": 1,
+      "final_count": 1,
+      "final_text_len": 1700,
+      "exchange_text_len": 4440,
+      "turn_state": "in_progress"
+    },
+    {
+      "t": 1797165092957,
+      "state": "FINAL_CANDIDATE",
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 1700,
+      "exchange_text_len": 4440,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797165093505,
+      "state": "SETTLING",
+      "stable": 1,
+      "stop_count": 0,
+      "final_count": 1,
+      "final_text_len": 1700,
+      "exchange_text_len": 4440,
+      "turn_state": "complete"
+    },
+    {
+      "t": 1797165094553,
+      "state": "COMPLETED",
+      "response_chars": 1688,
+      "response_sha256": "a3246ee2a397560c598bf55b108419dd32ecf96590a234fc1054412357379b7e",
+      "stop_count": 0,
+      "final_count": 1,
+      "exchange_text_len": 4440,
+      "turn_state": "complete"
+    }
+  ],
+  "ok": true,
+  "completion_state": "COMPLETED",
+  "new_chat_verified": true,
+  "new_chat_button": "新聊天",
+  "new_chat_state": {
+    "bodyLen": 189,
+    "finals": 0,
+    "hasComposer": true,
+    "turns": 0,
+    "userH4": 0
+  },
+  "packet_verified": true,
+  "send_method": "enter",
+  "send_attempt_count": 1,
+  "user_message_confirmed": true,
+  "assistant_count_before": 0,
+  "assistant_count_after": 1,
+  "attachment_count": 1,
+  "response_chars": 1688,
+  "response_sha256": "a3246ee2a397560c598bf55b108419dd32ecf96590a234fc1054412357379b7e",
+  "error": null
+}
