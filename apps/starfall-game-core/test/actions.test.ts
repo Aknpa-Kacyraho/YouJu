@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyAction } from "../src/actions";
-import { createNewSave } from "../src/economy";
+import { createNewSave, weekKey } from "../src/economy";
 
 const now = 1_800_000_000_000;
 const ctx = {
@@ -94,5 +94,75 @@ describe("服务器动作", () => {
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("UNKNOWN_ACTION");
+  });
+});
+
+describe("全服周目标领取资格", () => {
+  const week = weekKey(now);
+  const withPersonal = (score: number) => ({
+    ...createNewSave(now),
+    exploreWeek: { week, score },
+  });
+
+  it("个人本周 0 分不能领取全服阶段奖励", () => {
+    const result = applyAction(
+      withPersonal(0),
+      { type: "weekly.claim", tierId: "spark", kind: "weekly" },
+      { ...ctx, weeklyProgress: 300 },
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("ACTION_REJECTED");
+  });
+
+  it("个人本周至少 1 分且全服达标后可领取全服奖励", () => {
+    const save = withPersonal(1);
+    const result = applyAction(
+      save,
+      { type: "weekly.claim", tierId: "spark", kind: "weekly" },
+      { ...ctx, weeklyProgress: 300 },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.weeklyGoal).toEqual({ week, claimed: ["spark"] });
+    expect(result.state.gold).toBe(save.gold + 200);
+    const again = applyAction(
+      result.state,
+      { type: "weekly.claim", tierId: "spark", kind: "weekly" },
+      { ...ctx, weeklyProgress: 300 },
+    );
+    expect(again.ok).toBe(false);
+  });
+
+  it("服务器按 tierId 判断全服/个人，忽略客户端 kind", () => {
+    const result = applyAction(
+      withPersonal(1),
+      { type: "weekly.claim", tierId: "spark", kind: "personal" },
+      { ...ctx, weeklyProgress: 300 },
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("服务端传入的排行榜个人分优先于存档旧值", () => {
+    const result = applyAction(
+      withPersonal(0),
+      { type: "weekly.claim", tierId: "spark", kind: "weekly" },
+      { ...ctx, weeklyProgress: 300, personalWeekScore: 1 },
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it("个人阶段按个人积分判断", () => {
+    const below = applyAction(
+      withPersonal(299),
+      { type: "weekly.claim", tierId: "personal-300", kind: "weekly" },
+      { ...ctx, weeklyProgress: 1200 },
+    );
+    expect(below.ok).toBe(false);
+    const reached = applyAction(
+      withPersonal(300),
+      { type: "weekly.claim", tierId: "personal-300", kind: "weekly" },
+      { ...ctx, weeklyProgress: 1200 },
+    );
+    expect(reached.ok).toBe(true);
   });
 });

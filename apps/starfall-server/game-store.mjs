@@ -234,6 +234,11 @@ CREATE TABLE IF NOT EXISTS leaderboard_scores (
   PRIMARY KEY (season_id, player_id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_leaderboard_week_rank
+  ON leaderboard_scores(season_id, week, week_score DESC, player_id);
+CREATE INDEX IF NOT EXISTS idx_leaderboard_total_rank
+  ON leaderboard_scores(season_id, total DESC, player_id);
+
 CREATE TABLE IF NOT EXISTS leaderboard_weeks (
   week TEXT PRIMARY KEY,
   progress INTEGER NOT NULL DEFAULT 0
@@ -624,24 +629,24 @@ export class GameStore {
   }
 
   getLeaderboard(week) {
-      const weekly = this.db
-        .prepare(
-          `SELECT s.player_id, i.display_name, s.week_score
-           FROM leaderboard_scores s
-           JOIN player_identities i ON i.player_id = s.player_id
-           WHERE s.season_id = ? AND s.week = ?
-           ORDER BY s.week_score DESC, s.player_id ASC LIMIT 50`,
-        )
-        .all(SEASON_ID, week);
-      const overall = this.db
-        .prepare(
-          `SELECT s.player_id, i.display_name, s.total
-           FROM leaderboard_scores s
-           JOIN player_identities i ON i.player_id = s.player_id
-           WHERE s.season_id = ?
-           ORDER BY s.total DESC, s.player_id ASC LIMIT 50`,
-        )
-        .all(SEASON_ID);
+    const weekly = this.db
+      .prepare(
+        `SELECT s.player_id, i.display_name, s.week_score
+         FROM leaderboard_scores s
+         JOIN player_identities i ON i.player_id = s.player_id
+         WHERE s.season_id = ? AND s.week = ?
+         ORDER BY s.week_score DESC, s.player_id ASC LIMIT 50`,
+      )
+      .all(SEASON_ID, week);
+    const overall = this.db
+      .prepare(
+        `SELECT s.player_id, i.display_name, s.total
+         FROM leaderboard_scores s
+         JOIN player_identities i ON i.player_id = s.player_id
+         WHERE s.season_id = ?
+         ORDER BY s.total DESC, s.player_id ASC LIMIT 50`,
+      )
+      .all(SEASON_ID);
     const progress = this.getWeeklyProgress(week);
     return { weekly, overall, progress };
   }
@@ -771,6 +776,57 @@ export class GameStore {
       pointGold: BUILD_PROJECT.pointGold,
       maxPointsPerContribution: BUILD_PROJECT.maxPointsPerContribution,
       serverNow: now,
+    };
+  }
+
+  /**
+   * 返回玩家在当前赛季的个人名次。
+   * 同分同名次：名次 = 同赛季中严格高于自己的玩家数 + 1。
+   */
+  getPlayerRank(week, playerId) {
+    const row = this.db
+      .prepare(
+        `SELECT s.week, s.week_score, s.total, i.display_name
+         FROM leaderboard_scores s
+         JOIN player_identities i ON i.player_id = s.player_id
+         WHERE s.season_id = ? AND s.player_id = ?`,
+      )
+      .get(SEASON_ID, playerId);
+    if (!row) {
+      return {
+        name: null,
+        week: null,
+        weekScore: 0,
+        total: 0,
+        weeklyRank: null,
+        overallRank: null,
+      };
+    }
+    const weeklyRank =
+      row.week === week
+        ? this.db
+            .prepare(
+              `SELECT COUNT(*) + 1 AS rank
+               FROM leaderboard_scores
+               WHERE season_id = ? AND week = ? AND week_score > ?`,
+            )
+            .get(SEASON_ID, week, row.week_score)?.rank ?? null
+        : null;
+    const overallRank =
+      this.db
+        .prepare(
+          `SELECT COUNT(*) + 1 AS rank
+           FROM leaderboard_scores
+           WHERE season_id = ? AND total > ?`,
+        )
+        .get(SEASON_ID, row.total)?.rank ?? null;
+    return {
+      name: row.display_name,
+      week: row.week,
+      weekScore: row.week === week ? row.week_score : 0,
+      total: row.total,
+      weeklyRank,
+      overallRank,
     };
   }
 
@@ -1036,10 +1092,24 @@ export class GameStore {
           currentRevision: row.revision,
         });
       }
+      const currentWeek = weekKey(now);
+      const personalRow = this.db
+        .prepare(
+          `SELECT week, week_score FROM leaderboard_scores
+           WHERE season_id = ? AND player_id = ?`,
+        )
+        .get(SEASON_ID, row.player_id);
+      const personalWeekScore =
+        personalRow?.week === currentWeek ? personalRow.week_score : 0;
+      const effectiveWeeklyProgress =
+        action.type === "weekly.claim"
+          ? this.getWeeklyProgress(currentWeek)
+          : weeklyProgress;
       const outcome = applyAction(state, action, {
         now,
         random,
-        weeklyProgress,
+        weeklyProgress: effectiveWeeklyProgress,
+        personalWeekScore,
         rulesVersion: RULES_VERSION,
       });
       if (!outcome.ok) {

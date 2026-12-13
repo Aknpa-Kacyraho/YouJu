@@ -882,11 +882,11 @@ export interface WeeklyGoalTier {
   starlight: number;
 }
 
-/** 全服周目标阶段奖励：目标 20,000，对应 25% / 60% / 100%。 */
+/** 全服周目标阶段奖励：S1 初期按当前活跃规模设为 300 / 700 / 1,200。 */
 export const WEEKLY_GOAL_TIERS: readonly WeeklyGoalTier[] = [
-  { id: "spark", label: "星火", threshold: 5000, gold: 200, contracts: 2, starlight: 2 },
-  { id: "tide", label: "星潮", threshold: 12000, gold: 300, contracts: 3, starlight: 3 },
-  { id: "sea", label: "星海", threshold: 20000, gold: 500, contracts: 5, starlight: 5 },
+  { id: "spark", label: "星火", threshold: 300, gold: 200, contracts: 2, starlight: 2 },
+  { id: "tide", label: "星潮", threshold: 700, gold: 300, contracts: 3, starlight: 3 },
+  { id: "sea", label: "星海", threshold: 1200, gold: 500, contracts: 5, starlight: 5 },
 ];
 
 /** 个人周目标：让少量玩家也有可完成的短期目标，独立于全服目标。 */

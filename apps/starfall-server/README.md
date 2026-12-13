@@ -47,9 +47,8 @@ node server.mjs
 
 ```text
 GET  /api/health
-GET  /api/leaderboard?week=YYYY-MM-DD&playerId=...
-POST /api/leaderboard/submit
-     { "playerId": "...", "name": "团长#1234", "week": "YYYY-MM-DD", "score": 90 }
+GET  /api/leaderboard                # 410；旧匿名榜已退役
+POST /api/leaderboard/submit         # 410；不再接受客户端直接提交分数
 
 GET  /api/auth/youju/start          # 302 到游局授权页
 GET  /api/auth/youju/callback       # 游局回调；建立星渡 Session
@@ -74,7 +73,7 @@ POST /api/game/v1/session.enter         # 结算并返回离线报告
 POST /api/game/v1/action                # { operationId, type, payload, expectedRevision? }
 POST /api/game/v1/import                # { localSave? } 一次性迁移
 POST /api/game/v1/import/cleanup-ack    # 客户端本地清理完成
-GET  /api/game/v1/leaderboard?week=...
+GET  /api/game/v1/leaderboard?week=...   # 匿名可读；登录时额外返回 me
 GET  /api/game/v1/build                 # 建造公开进度；登录时附带个人贡献
 POST /api/game/v1/build/contribute      # { operationId, points }；仅登录
 POST /api/game/v1/build/claim           # { operationId, tierId }；仅登录
@@ -92,18 +91,26 @@ POST /api/game/v1/build/claim           # { operationId, tierId }；仅登录
 - 迁移来源：已有 SQLite 权威档 → 账号云存档 → 游客本地档 → 新建。同步码不参与自动迁移。
 - 迁移成功后清空探索积分、进入 `S1` 新赛季，并删除旧账号云存档；冷备保留 30 天。
 
+S1 探索榜：
+
+- 目标 300 / 700 / 1,200（星火/星潮/星海）；个人 300 / 900 / 1,800。
+- 探索积分只由服务器 `expedition.claim` 在事务内写入，客户端不能提交分数。
+- 游客可匿名读取公开周榜/总榜/进度（`me=null`）；登录用户额外返回当前周个人排名。
+- 同分同名次（1,2,2,4）；Top50 外仍返回准确个人排名。
+- 历史周可公开查询；非法周标识 400；未来周返回空榜。
+
 旧同步码云存档写接口默认返回 `410 CLOUD_SAVE_DISABLED`（`register`/`PUT`/`DELETE`/`rotate`）；只有本地旧接口测试设置 `STARFALL_LEGACY_CLOUD_WRITE=1` 才开启。`GET` 只读保留，用于迁移/诊断。
 
 带游局 Session 时，云存档接口自动使用账号派生密钥，不需要同步码；
-排行榜提交会忽略客户端 `playerId`，改用账号 `playerId`。
+排行榜身份由 Session 决定，客户端不能指定 `playerId`。
 Cookie 认证的写操作在带 `Origin` 时必须位于 `STARFALL_ALLOWED_ORIGINS` 内；缺失 `Origin` 时依赖 `SameSite=Lax` 防护。
 
 ## 限制
 
-- 单次提交 1-150 分；每日最多 6 次 / 720 分。
+- 排行榜读取：匿名 60 次/小时/IP；登录 120 次/小时/用户；429 带 `Retry-After`。
 - IP 每分钟 30 次；登录 start/callback 每 IP 每分钟 20 次。
 - 昵称 2-16 字，过滤 HTML/控制字符。
-- 排行榜只做展示，不发金币/抽卡货币。
+- 排行榜只做展示，名次不发金币/抽卡货币；阶段奖励由服务器校验领取资格。
 - 匿名 UUID，不收集邮箱或 IP 明文。
 - Session 30 天，只存 SHA-256 哈希；账号映射存 `data/auth.json`，损坏时回退 `.bak`。
 
