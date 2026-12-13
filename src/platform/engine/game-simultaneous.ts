@@ -113,6 +113,10 @@ export async function applySimultaneousAction(
             select: { revision: true, status: true },
           });
           if (!current) throw new AppError("NOT_FOUND", 404, "对局不存在");
+          const seats = await pendingSeats(tx, gameId, current.revision);
+          const humanCount = game.players.filter(
+            (player) => !isPracticeBot(player.userId),
+          ).length;
           return {
             kind: "ok" as const,
             gameId,
@@ -120,8 +124,8 @@ export async function applySimultaneousAction(
             status: current.status,
             finished: current.status === "FINISHED",
             idempotent: true,
-            pending: false,
-            submittedSeats: await pendingSeats(tx, gameId, current.revision),
+            pending: seats.length < humanCount,
+            submittedSeats: seats,
             roomEvent: null,
           };
         }
@@ -466,7 +470,7 @@ export async function applySimultaneousAction(
             status: game.status,
             finished: game.status === "FINISHED",
             idempotent: true,
-            pending: false,
+            pending: submittedSeats.length < humanCount,
             submittedSeats,
           };
         }

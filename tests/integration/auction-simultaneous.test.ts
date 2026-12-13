@@ -249,7 +249,13 @@ describe("auction simultaneous bids", () => {
     expect(roundOneB.status).toBe(200);
     expect((await view(p1.headers, gameId)).game.revision).toBe(1);
 
-    // 第二轮重放上一轮 actionId：按幂等处理，不能重新进入提交表。
+    // 对手先提交第二轮；此时重放上一轮 actionId 必须如实报告本轮仍在等待。
+    const roundTwoB = await bid(p2.headers, gameId, 5);
+    expect(roundTwoB.status).toBe(200);
+    expect(
+      ((await roundTwoB.json()) as { data: { pending: boolean } }).data.pending,
+    ).toBe(true);
+
     const replay = await bid(p1.headers, gameId, 30, reused);
     expect(replay.status).toBe(200);
     const replayPayload = (await replay.json()) as {
@@ -257,21 +263,15 @@ describe("auction simultaneous bids", () => {
     };
     expect(replayPayload.data.idempotent).toBe(true);
     expect(replayPayload.data.revision).toBe(1);
-    expect(replayPayload.data.pending).toBe(false);
+    expect(replayPayload.data.pending).toBe(true);
     expect(
       await prisma.gameAction.count({ where: { gameId } }),
     ).toBe(2);
     expect(
       await prisma.gameActionSubmission.count({ where: { gameId } }),
-    ).toBe(0);
+    ).toBe(1);
 
-    // 对手照常提交仍会等待本轮；p1 用新 actionId 补交后正常结算。
-    const roundTwoB = await bid(p2.headers, gameId, 5);
-    expect(roundTwoB.status).toBe(200);
-    expect(
-      ((await roundTwoB.json()) as { data: { pending: boolean } }).data.pending,
-    ).toBe(true);
-
+    // p1 用新 actionId 补交后正常结算。
     const roundTwoA = await bid(p1.headers, gameId, 30);
     expect(roundTwoA.status).toBe(200);
     const roundTwoPayload = (await roundTwoA.json()) as {
