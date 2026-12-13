@@ -160,7 +160,12 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           }),
         },
       );
-      if (!response.ok) setError(await readError(response));
+      if (!response.ok) {
+        setError(await readError(response));
+      } else {
+        // 下一轮不要沿用上一轮出价，避免误提交。
+        setAmount("");
+      }
       await refresh();
     } finally {
       setSubmitting(false);
@@ -270,12 +275,20 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
               <p className="mt-2 border-l-2 border-brand/40 pl-3 text-[13px] italic leading-6 text-ink-muted">
                 「{view.lot.quote}」
               </p>
-              <p className="mt-3 text-[15px] text-ink">
-                估值区间 {view.lot.low}–{view.lot.high}
-              </p>
-              <p className="mt-1 text-[13px] text-brand">
-                你的情报：{view.lot.info}
-              </p>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl bg-surface-raised px-3 py-2">
+                  <p className="text-[11px] text-ink-muted">估值区间</p>
+                  <p className="mt-0.5 text-[15px] font-medium text-ink">
+                    {view.lot.low}–{view.lot.high}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-brand/40 bg-brand/5 px-3 py-2">
+                  <p className="text-[11px] text-brand/80">你的情报</p>
+                  <p className="mt-0.5 text-[13px] leading-5 text-brand">
+                    {view.lot.info}
+                  </p>
+                </div>
+              </div>
             </>
           ) : null}
         </article>
@@ -292,79 +305,6 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           </p>
         </article>
       </section>
-
-      {lastResult ? (
-        <section className="rounded-2xl border border-line bg-surface p-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {lastResult.image ? (
-              <Image
-                src={lastResult.image}
-                alt={lastResult.name}
-                width={64}
-                height={64}
-                className="h-16 w-16 rounded-xl border border-line object-cover"
-                unoptimized
-              />
-            ) : null}
-            <div className="min-w-0">
-              <h2 className="text-xl font-medium text-ink">
-                上一轮竞价复盘 · {lastResult.name}
-              </h2>
-              <p className="mt-0.5 text-[12px] text-ink-muted">
-                第 {lastResult.round} 轮 · {lastResult.category}
-              </p>
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-xl bg-surface-raised px-3 py-2">
-              <p className="text-[11px] text-ink-muted">你的出价</p>
-              <p className="mt-0.5 text-lg font-medium text-ink">
-                {yourBid ?? "—"}
-              </p>
-            </div>
-            <div className="rounded-xl bg-surface-raised px-3 py-2">
-              <p className="text-[11px] text-ink-muted">成交价</p>
-              <p className="mt-0.5 text-lg font-medium text-ink">
-                {lastResult.winner === null ? "流拍" : lastResult.price}
-              </p>
-            </div>
-            <div className="rounded-xl bg-surface-raised px-3 py-2">
-              <p className="text-[11px] text-ink-muted">实际价值</p>
-              <p className="mt-0.5 text-lg font-medium text-ink">
-                {lastResult.actual}
-              </p>
-            </div>
-            <div className="rounded-xl bg-surface-raised px-3 py-2">
-              <p className="text-[11px] text-ink-muted">本轮盈亏</p>
-              <p
-                className={`mt-0.5 text-lg font-medium ${
-                  !youWon
-                    ? "text-ink-muted"
-                    : profit >= 0
-                      ? "text-ok"
-                      : "text-danger"
-                }`}
-              >
-                {!youWon
-                  ? "未得标"
-                  : `${profit >= 0 ? "+" : ""}${profit}`}
-              </p>
-            </div>
-          </div>
-          <p className="mt-3 text-[13px] leading-6 text-ink-muted">
-            {lastResult.winner === null
-              ? "本轮流拍：最高价相同或无人出价，拍品移出本局，没有人扣款。"
-              : youWon
-                ? `你以 ${lastResult.price} 得标，实际价值 ${lastResult.actual}，账面${profit >= 0 ? "盈利" : "亏损"} ${Math.abs(profit)}。`
-                : `你未得标，没有现金支出；成交价 ${lastResult.price}，实际价值 ${lastResult.actual}，成交方${lastResult.price <= lastResult.actual ? "拿到了账面收益" : "出价高于实际价值"}。`}
-          </p>
-          {lastBidLine ? (
-            <p className="mt-2 rounded-lg bg-canvas/60 px-3 py-2 text-[12px] leading-5 text-ink-muted">
-              出价记录：{lastBidLine}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
 
       {finished ? (
         <>
@@ -431,14 +371,21 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           />
         </>
       ) : submitted ? (
-        <section className="rounded-2xl border border-line bg-surface p-4">
-          <p className="text-[15px] text-ink-muted">
-            已出价，等待其他玩家。全员出价后统一揭晓。
+        <section className="rounded-2xl border border-brand/30 bg-surface p-4">
+          <h2 className="text-xl font-medium text-ink">已提交暗标</h2>
+          <p className="mt-1 text-[15px] text-ink-muted">
+            等待其他玩家。全员出价后统一揭晓，出价不会提前公开。
           </p>
         </section>
       ) : (
-        <section className="rounded-2xl border border-line bg-surface p-4">
-          <label className="text-[14px] text-ink-muted" htmlFor="bid">
+        <section className="rounded-2xl border border-brand/30 bg-surface p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-xl font-medium text-ink">本轮出价</h2>
+            <p className="text-[13px] text-ink-muted">
+              现金 {view.you.cash} · 暗标，全员提交后揭晓
+            </p>
+          </div>
+          <label className="mt-3 block text-[14px] text-ink-muted" htmlFor="bid">
             出价（0–{view.you.cash}）
           </label>
           <div className="mt-2 flex gap-2">
@@ -462,6 +409,79 @@ export function AuctionBoard({ gameId }: { gameId: string }) {
           </div>
         </section>
       )}
+
+      {lastResult ? (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {lastResult.image ? (
+              <Image
+                src={lastResult.image}
+                alt={lastResult.name}
+                width={64}
+                height={64}
+                className="h-16 w-16 rounded-xl border border-line object-cover"
+                unoptimized
+              />
+            ) : null}
+            <div className="min-w-0">
+              <h2 className="text-xl font-medium text-ink">
+                上一轮结果 · {lastResult.name}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-ink-muted">
+                第 {lastResult.round} 轮 · {lastResult.category}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">你的出价</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {yourBid ?? "—"}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">成交价</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {lastResult.winner === null ? "流拍" : lastResult.price}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">实际价值</p>
+              <p className="mt-0.5 text-lg font-medium text-ink">
+                {lastResult.actual}
+              </p>
+            </div>
+            <div className="rounded-xl bg-surface-raised px-3 py-2">
+              <p className="text-[11px] text-ink-muted">本轮盈亏</p>
+              <p
+                className={`mt-0.5 text-lg font-medium ${
+                  !youWon
+                    ? "text-ink-muted"
+                    : profit >= 0
+                      ? "text-ok"
+                      : "text-danger"
+                }`}
+              >
+                {!youWon
+                  ? "未得标"
+                  : `${profit >= 0 ? "+" : ""}${profit}`}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-[13px] leading-6 text-ink-muted">
+            {lastResult.winner === null
+              ? "本轮流拍：最高价相同或无人出价，拍品移出本局，没有人扣款。"
+              : youWon
+                ? `你以 ${lastResult.price} 得标，实际价值 ${lastResult.actual}，账面${profit >= 0 ? "盈利" : "亏损"} ${Math.abs(profit)}。`
+                : `你未得标，没有现金支出；成交价 ${lastResult.price}，实际价值 ${lastResult.actual}，成交方${lastResult.price <= lastResult.actual ? "拿到了账面收益" : "出价高于实际价值"}。`}
+          </p>
+          {lastBidLine ? (
+            <p className="mt-2 rounded-lg bg-canvas/60 px-3 py-2 text-[12px] leading-5 text-ink-muted">
+              出价记录：{lastBidLine}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-line bg-surface p-4">
         <h2 className="text-lg font-medium text-ink">玩家</h2>

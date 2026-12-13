@@ -3,8 +3,7 @@ import type { GameAction } from "@/games/contract";
 import { AUCTION_ITEMS } from "@/games/auction/catalog";
 import { auction } from "@/games/auction/definition";
 import { projectAuction } from "@/games/auction/projection";
-import { resolveAuctionRound } from "@/games/auction/rules/actions";
-import {
+import { resolveAuctionRound } from "@/games/auction/rules/actions";import {
   createAuctionState,
   generateLot,
   migrateAuctionState,
