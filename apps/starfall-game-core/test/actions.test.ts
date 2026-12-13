@@ -52,6 +52,39 @@ describe("服务器动作", () => {
     expect(bad.ok).toBe(false);
   });
 
+  it("记录角色剧情已读且保持幂等", () => {
+    const save = createNewSave(now);
+    save.characters.lysia = { ...save.characters.lysia, affection: 100 };
+    const first = applyAction(
+      save,
+      { type: "character_story.view", characterId: "lysia" },
+      ctx,
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.state.viewedStories).toContain("lysia");
+    const second = applyAction(
+      first.state,
+      { type: "character_story.view", characterId: "lysia" },
+      ctx,
+    );
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(
+      (second.state.viewedStories ?? []).filter((id) => id === "lysia"),
+    ).toHaveLength(1);
+  });
+
+  it("未拥有角色不能记录剧情", () => {
+    const save = createNewSave(now);
+    const result = applyAction(
+      save,
+      { type: "character_story.view", characterId: "fina" },
+      ctx,
+    );
+    expect(result.ok).toBe(false);
+  });
+
   it("未知动作返回 UNKNOWN_ACTION", () => {
     const save = createNewSave(now);
     const result = applyAction(

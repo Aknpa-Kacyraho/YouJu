@@ -24,8 +24,34 @@ const DATA_DIR = process.env.STARFALL_DATA_DIR ?? join(process.cwd(), "data");
 const CLOUD_FILE = join(DATA_DIR, "cloud-saves.json");
 const BACKUP_FILE = `${CLOUD_FILE}.bak`;
 const APPLY = process.argv.includes("--apply");
+const CONFIRM = process.argv.includes("--confirm-delete-legacy-data");
+const HOLD_UNTIL =
+  process.env.STARFALL_LEGACY_CLEANUP_HOLD_UNTIL ?? "2026-12-27";
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const archiveDir = join(DATA_DIR, `migration-archive-cleanup-${stamp}`);
+
+if (APPLY) {
+  if (!CONFIRM) {
+    console.error(
+      JSON.stringify({
+        ok: false,
+        error: "CONFIRM_REQUIRED",
+        hint: "add --confirm-delete-legacy-data after the 14-day review",
+      }),
+    );
+    process.exit(1);
+  }
+  if (Date.now() < Date.parse(`${HOLD_UNTIL}T00:00:00Z`)) {
+    console.error(
+      JSON.stringify({
+        ok: false,
+        error: "LEGACY_CLEANUP_HOLD",
+        holdUntil: HOLD_UNTIL,
+      }),
+    );
+    process.exit(1);
+  }
+}
 
 if (!DATA_DIR || resolve(DATA_DIR) === resolve("/")) {
   console.error(JSON.stringify({ ok: false, error: "REFUSE_ROOT_DATA_DIR" }));

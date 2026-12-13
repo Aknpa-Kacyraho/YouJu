@@ -1,4 +1,5 @@
 import type { SaveState } from "./types";
+import { ensureBannerSave } from "./economy";
 import { RULES_VERSION } from "./version";
 
 /**
@@ -13,7 +14,7 @@ export function migrateSave(raw: unknown, now = Date.now()): SaveState {
   }
   const source = raw as Record<string, unknown>;
   if (source.version === 3 && typeof source.lastSettledAt === "number") {
-    return source as unknown as SaveState;
+    return ensureBannerSave(source as unknown as SaveState);
   }
   if (source.version !== 2) {
     throw new Error("存档版本不兼容");
@@ -23,7 +24,7 @@ export function migrateSave(raw: unknown, now = Date.now()): SaveState {
     typeof lastTickAt === "number" && Number.isFinite(lastTickAt)
       ? lastTickAt
       : now;
-  return {
+  return ensureBannerSave({
     ...(rest as Omit<SaveState, "version" | "lastSettledAt" | "rulesVersion">),
     version: 3,
     rulesVersion:
@@ -31,5 +32,5 @@ export function migrateSave(raw: unknown, now = Date.now()): SaveState {
         ? source.rulesVersion
         : RULES_VERSION,
     lastSettledAt,
-  };
+  });
 }

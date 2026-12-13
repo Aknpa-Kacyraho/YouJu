@@ -27,6 +27,20 @@ describe("存档迁移 v2 → v3", () => {
     expect(migrateSave(save, now)).toBe(save);
   });
 
+  it("旧 starlight 限定池保底并入常驻", () => {
+    const save = createNewSave(now);
+    const legacy = {
+      ...save,
+      banners: {
+        starlight: { pulls: 20, ssrPity: 59, srPity: 2, urPity: 0 },
+      },
+    };
+    const migrated = migrateSave(legacy, now);
+    expect(migrated.gacha.ssrPity).toBe(59);
+    expect(migrated.gacha.srPity).toBe(2);
+    expect(migrated.banners?.starlight).toBeUndefined();
+  });
+
   it("拒绝未知版本", () => {
     expect(() => migrateSave({ ...createNewSave(now), version: 4 }, now)).toThrow(
       "存档版本不兼容",

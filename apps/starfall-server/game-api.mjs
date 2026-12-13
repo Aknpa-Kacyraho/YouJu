@@ -129,6 +129,19 @@ export async function handleGameApi(req, res, url, deps) {
     isAllowedOrigin,
   } = deps;
 
+  const clientHeader = req.headers["x-starfall-client"];
+  if (typeof clientHeader === "string" && /^web\/0\./.test(clientHeader)) {
+    gameError(
+      res,
+      json,
+      426,
+      "CLIENT_UPGRADE_REQUIRED",
+      "当前客户端版本过旧，请刷新页面。",
+      { minimumVersion: "1.0.0" },
+    );
+    return;
+  }
+
   if (!session) {
     gameError(res, json, 401, "UNAUTHORIZED", "请先登录游局账号");
     return;

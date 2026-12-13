@@ -54,7 +54,7 @@ export function verifyRelease(rootDir) {
   } catch {
     return { ok: false, failures: ["manifest.json invalid"], warnings };
   }
-  if (manifest.release !== "v1.0.0") failures.push("release version mismatch");
+  if (!/^v1\.0\.\d+$/.test(manifest.release)) failures.push("release version mismatch");
   if (manifest.schema_version !== 1) failures.push("schema version mismatch");
   if (manifest.save_version !== 3) failures.push("save version mismatch");
   if (!Array.isArray(manifest.files)) {

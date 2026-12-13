@@ -1,5 +1,6 @@
 import {
   BANNER_BY_ID,
+  CHARACTER_STORIES,
   ITEMS,
   MONSTER_MILESTONES,
   PERSONAL_WEEKLY_TIERS,
@@ -66,6 +67,7 @@ export type Action =
   | { type: "affection.claim"; characterId: string }
   | { type: "story.complete"; storyId: string; chapterId: string }
   | { type: "story.claim"; storyId: string }
+  | { type: "character_story.view"; characterId: string }
   | {
       type: "expedition.start";
       locationId: string;
@@ -290,6 +292,26 @@ export function applyAction(
       const claimed = claimAffectionReward(next, action.characterId);
       if (!claimed) return reject("ACTION_REJECTED", "没有可领取的好感奖励");
       next = claimed;
+      result = { characterId: action.characterId };
+      break;
+    }
+
+    case "character_story.view": {
+      const story = CHARACTER_STORIES[action.characterId];
+      if (!story) return reject("ACTION_REJECTED", "角色剧情不存在");
+      const character = next.characters[action.characterId];
+      if (!character?.owned) {
+        return reject("ACTION_REJECTED", "尚未拥有该角色");
+      }
+      if ((character.affection ?? 0) < story.threshold) {
+        return reject("ACTION_REJECTED", "好感度不足");
+      }
+      const viewed = Array.isArray(next.viewedStories)
+        ? next.viewedStories
+        : [];
+      if (!viewed.includes(action.characterId)) {
+        next = { ...next, viewedStories: [...viewed, action.characterId] };
+      }
       result = { characterId: action.characterId };
       break;
     }

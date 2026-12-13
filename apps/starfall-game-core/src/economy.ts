@@ -617,8 +617,25 @@ export function bannerCurrency(
 }
 
 export function ensureBannerSave(save: SaveState): SaveState {
-  if (typeof save.starlightContracts === "number") return save;
-  return { ...save, starlightContracts: STARLIGHT_GIFT };
+  let next = save;
+  const legacy = next.banners?.starlight;
+  if (legacy) {
+    const banners = { ...(next.banners ?? {}) };
+    delete banners.starlight;
+    next = {
+      ...next,
+      gacha: {
+        ...next.gacha,
+        totalPulls: next.gacha.totalPulls + legacy.pulls,
+        ssrPity: Math.max(next.gacha.ssrPity, legacy.ssrPity),
+        srPity: Math.max(next.gacha.srPity, legacy.srPity),
+        urPity: Math.max(next.gacha.urPity ?? 0, legacy.urPity),
+      },
+      banners,
+    };
+  }
+  if (typeof next.starlightContracts === "number") return next;
+  return { ...next, starlightContracts: STARLIGHT_GIFT };
 }
 
 export function eventStoryViewedChapters(

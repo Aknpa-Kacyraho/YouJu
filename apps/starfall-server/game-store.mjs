@@ -81,6 +81,19 @@ CREATE TABLE IF NOT EXISTS operations (
 );
 CREATE INDEX IF NOT EXISTS idx_operations_user_time
   ON operations(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_operations_created_at
+  ON operations(created_at);
+
+CREATE TABLE IF NOT EXISTS action_receipts (
+  user_id TEXT NOT NULL,
+  operation_id TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  result_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, operation_id)
+);
+CREATE INDEX IF NOT EXISTS idx_action_receipts_created_at
+  ON action_receipts(created_at);
 
 CREATE TABLE IF NOT EXISTS migration_jobs (
   user_id TEXT PRIMARY KEY,
@@ -161,6 +174,13 @@ export class GameStore {
         )
         .run(SEASON_ID, this.now());
     }
+    // 把已有 operations 回填为独立幂等收据；之后清理 operations 不影响重放。
+    this.db.exec(
+      `INSERT OR IGNORE INTO action_receipts
+       (user_id, operation_id, request_hash, result_json, created_at)
+       SELECT user_id, operation_id, request_hash, result_json, created_at
+       FROM operations;`,
+    );
   }
 
   close() {
@@ -497,7 +517,7 @@ export class GameStore {
     return this.transaction(() => {
       const existing = this.db
         .prepare(
-          "SELECT action_type, request_hash, result_json FROM operations WHERE user_id=? AND operation_id=?",
+          "SELECT request_hash, result_json FROM action_receipts WHERE user_id=? AND operation_id=?",
         )
         .get(userId, operationId);
       if (existing) {
@@ -573,6 +593,14 @@ export class GameStore {
         report: outcome.report,
       };
       if (action.type !== "session.enter") {
+        const resultJson = JSON.stringify(resultPayload);
+        this.db
+          .prepare(
+            `INSERT INTO action_receipts
+             (user_id, operation_id, request_hash, result_json, created_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .run(userId, operationId, requestHash, resultJson, now);
         this.db
           .prepare(
             `INSERT INTO operations
@@ -584,7 +612,7 @@ export class GameStore {
             operationId,
             actionType,
             requestHash,
-            JSON.stringify(resultPayload),
+            resultJson,
             now,
           );
       }

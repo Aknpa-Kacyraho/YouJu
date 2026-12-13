@@ -28,10 +28,16 @@ writeFileSync(
 function run(apply = false) {
   return spawnSync(
     process.execPath,
-    apply ? ["cleanup-legacy.mjs", "--apply"] : ["cleanup-legacy.mjs"],
+    apply
+      ? ["cleanup-legacy.mjs", "--apply", "--confirm-delete-legacy-data"]
+      : ["cleanup-legacy.mjs"],
     {
       cwd: process.cwd(),
-      env: { ...process.env, STARFALL_DATA_DIR: dir },
+      env: {
+        ...process.env,
+        STARFALL_DATA_DIR: dir,
+        STARFALL_LEGACY_CLEANUP_HOLD_UNTIL: "2000-01-01",
+      },
       encoding: "utf8",
     },
   );

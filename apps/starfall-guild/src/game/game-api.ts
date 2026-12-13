@@ -58,10 +58,12 @@ async function request<T>(
   try {
     const response = await fetch(path, {
       method: options.method ?? "GET",
-      headers:
-        options.body === undefined
-          ? undefined
-          : { "Content-Type": "application/json" },
+      headers: {
+        "X-Starfall-Client": "web/1.0.0",
+        ...(options.body === undefined
+          ? {}
+          : { "Content-Type": "application/json" }),
+      },
       body:
         options.body === undefined ? undefined : JSON.stringify(options.body),
       credentials: "include",

@@ -844,6 +844,12 @@ export default function App() {
       return data;
     } catch (error) {
       if (error instanceof GameApiError) {
+        if (error.status === 426 || error.code === "CLIENT_UPGRADE_REQUIRED") {
+          if (window.confirm("客户端版本过旧，请刷新页面。现在刷新？")) {
+            window.location.reload();
+          }
+          return null;
+        }
         if (error.code === "STATE_CONFLICT" || error.status === 409) {
           try {
             const latest = await fetchGameState();
@@ -1587,6 +1593,14 @@ export default function App() {
 
   function handleOpenStory(character: CharacterDef) {
     setStoryCharacter(character);
+    if (accountRef.current?.loggedIn) {
+      if (!saveRef.current.viewedStories?.includes(character.id)) {
+        void dispatchAction("character_story.view", {
+          characterId: character.id,
+        });
+      }
+      return;
+    }
     const currentSave = current();
     if (!currentSave.viewedStories?.includes(character.id)) {
       apply({

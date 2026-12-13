@@ -896,7 +896,7 @@ export const PERSONAL_WEEKLY_TIERS: readonly WeeklyGoalTier[] = [
   { id: "personal-1800", label: "活跃 III", threshold: 1800, gold: 300, contracts: 3, starlight: 2 },
 ];
 
-export type BannerId = "standard" | "starlight" | "limited-ur";
+export type BannerId = "standard" | "limited-ur";
 
 export interface BannerDef {
   id: BannerId;
@@ -932,7 +932,7 @@ export function bannerIsEnded(banner: BannerDef, now: number): boolean {
 }
 
 const STANDARD_UR: string[] = [];
-const STANDARD_SSR = ["fina"];
+const STANDARD_SSR = ["fina", "evelyn"];
 const STANDARD_SR = ["lysia", "noelle", "coco"];
 
 export const BANNERS: readonly BannerDef[] = [
@@ -941,7 +941,7 @@ export const BANNERS: readonly BannerDef[] = [
     name: "星降的契约",
     subtitle: "常驻招募",
     description:
-      "所有非限定角色都在这里。常驻池不出 UR；UR 仅在限定 UR 池获取。招募契约可从每日登录、每日委托和图鉴奖励获得。",
+      "所有常驻角色都在这里。SSR 不分限定；常驻池不出 UR，UR 仅在限定 UR 池获取。招募契约可从每日登录、每日委托和图鉴奖励获得。",
     currency: "contract",
     costSingle: GACHA.singleCost,
     costTen: GACHA.tenCost,
@@ -951,24 +951,6 @@ export const BANNERS: readonly BannerDef[] = [
     urPool: STANDARD_UR,
     ssrPool: STANDARD_SSR,
     srPool: STANDARD_SR,
-  },
-  {
-    id: "starlight",
-    name: "星海邂逅",
-    subtitle: "限定招募 · 伊芙琳",
-    description:
-      "限定 SSR 伊芙琳登场，活动结束后不进入常驻池。本池不出 UR；UR 仅在限定 UR 池获取。SSR 若未命中 UP，下次 SSR 必为 UP。",
-    currency: "starlight",
-    costSingle: GACHA.singleCost,
-    costTen: GACHA.tenCost,
-    featuredCharacterId: "evelyn",
-    allowUR: false,
-    up: { ssrId: "evelyn" },
-    urPool: STANDARD_UR,
-    ssrPool: ["evelyn", "fina"],
-    srPool: STANDARD_SR,
-    period: "首发限定 · 3 周",
-    endsAt: "2027-01-02T23:59:59.000Z",
   },
   {
     id: "limited-ur",

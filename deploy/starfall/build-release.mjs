@@ -21,7 +21,7 @@ import {
 import { join, relative, resolve } from "node:path";
 
 const ROOT = resolve(process.cwd());
-const VERSION = "1.0.0";
+const VERSION = process.env.RELEASE_VERSION ?? "1.0.0";
 const TAG = `starfall-release-v${VERSION}`;
 const RELEASE_DIR = join(ROOT, "releases", `starfall-v${VERSION}`);
 const SERVER_SRC = join(ROOT, "apps", "starfall-server");
@@ -43,6 +43,7 @@ const SERVER_FILES = [
   "import-starfall-json.mjs",
   "verify-export.mjs",
   "verify-export-cli.mjs",
+  "cleanup-operations.mjs",
   "package.json",
 ];
 
@@ -50,6 +51,7 @@ const SCRIPT_FILES = [
   "verify-release.mjs",
   "production-preflight.mjs",
   "rehearsal.mjs",
+  "cleanup-operations.sh",
   "RUNBOOK.md",
   "ROLLBACK.md",
 ];
@@ -103,7 +105,7 @@ for (const file of SCRIPT_FILES) {
   cpSync(source, join(RELEASE_DIR, "scripts", file));
 }
 cpSync(
-  join(ROOT, "docs", "verification", "starfall-release-v1.0.0.md"),
+  join(ROOT, "docs", "verification", `starfall-release-v${VERSION}.md`),
   join(RELEASE_DIR, "RELEASE.md"),
 );
 

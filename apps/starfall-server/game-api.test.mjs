@@ -97,6 +97,18 @@ try {
   const empty = await request("/api/game/v1/state");
   assert(empty.status === 404, "state before import should be 404");
 
+  const oldClient = await request("/api/game/v1/state", {
+    headers: { "X-Starfall-Client": "web/0.9.0" },
+  });
+  assert(oldClient.status === 426, "old client should get 426");
+  assert(
+    oldClient.body.error.code === "CLIENT_UPGRADE_REQUIRED",
+    "old client error code",
+  );
+
+  const missingHeader = await request("/api/game/v1/state");
+  assert(missingHeader.status === 404, "missing client header should not 426");
+
   const v3 = createNewSave(1_800_000_000_000);
   const { lastSettledAt, rulesVersion: _rulesVersion, ...v2Fields } = v3;
   const localSave = {

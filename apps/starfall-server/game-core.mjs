@@ -764,14 +764,14 @@ function bannerIsEnded(banner, now) {
   return Boolean(banner.endsAt && now >= Date.parse(banner.endsAt));
 }
 var STANDARD_UR = [];
-var STANDARD_SSR = ["fina"];
+var STANDARD_SSR = ["fina", "evelyn"];
 var STANDARD_SR = ["lysia", "noelle", "coco"];
 var BANNERS = [
   {
     id: "standard",
     name: "\u661F\u964D\u7684\u5951\u7EA6",
     subtitle: "\u5E38\u9A7B\u62DB\u52DF",
-    description: "\u6240\u6709\u975E\u9650\u5B9A\u89D2\u8272\u90FD\u5728\u8FD9\u91CC\u3002\u5E38\u9A7B\u6C60\u4E0D\u51FA UR\uFF1BUR \u4EC5\u5728\u9650\u5B9A UR \u6C60\u83B7\u53D6\u3002\u62DB\u52DF\u5951\u7EA6\u53EF\u4ECE\u6BCF\u65E5\u767B\u5F55\u3001\u6BCF\u65E5\u59D4\u6258\u548C\u56FE\u9274\u5956\u52B1\u83B7\u5F97\u3002",
+    description: "\u6240\u6709\u5E38\u9A7B\u89D2\u8272\u90FD\u5728\u8FD9\u91CC\u3002SSR \u4E0D\u5206\u9650\u5B9A\uFF1B\u5E38\u9A7B\u6C60\u4E0D\u51FA UR\uFF0CUR \u4EC5\u5728\u9650\u5B9A UR \u6C60\u83B7\u53D6\u3002\u62DB\u52DF\u5951\u7EA6\u53EF\u4ECE\u6BCF\u65E5\u767B\u5F55\u3001\u6BCF\u65E5\u59D4\u6258\u548C\u56FE\u9274\u5956\u52B1\u83B7\u5F97\u3002",
     currency: "contract",
     costSingle: GACHA.singleCost,
     costTen: GACHA.tenCost,
@@ -781,23 +781,6 @@ var BANNERS = [
     urPool: STANDARD_UR,
     ssrPool: STANDARD_SSR,
     srPool: STANDARD_SR
-  },
-  {
-    id: "starlight",
-    name: "\u661F\u6D77\u9082\u9005",
-    subtitle: "\u9650\u5B9A\u62DB\u52DF \xB7 \u4F0A\u8299\u7433",
-    description: "\u9650\u5B9A SSR \u4F0A\u8299\u7433\u767B\u573A\uFF0C\u6D3B\u52A8\u7ED3\u675F\u540E\u4E0D\u8FDB\u5165\u5E38\u9A7B\u6C60\u3002\u672C\u6C60\u4E0D\u51FA UR\uFF1BUR \u4EC5\u5728\u9650\u5B9A UR \u6C60\u83B7\u53D6\u3002SSR \u82E5\u672A\u547D\u4E2D UP\uFF0C\u4E0B\u6B21 SSR \u5FC5\u4E3A UP\u3002",
-    currency: "starlight",
-    costSingle: GACHA.singleCost,
-    costTen: GACHA.tenCost,
-    featuredCharacterId: "evelyn",
-    allowUR: false,
-    up: { ssrId: "evelyn" },
-    urPool: STANDARD_UR,
-    ssrPool: ["evelyn", "fina"],
-    srPool: STANDARD_SR,
-    period: "\u9996\u53D1\u9650\u5B9A \xB7 3 \u5468",
-    endsAt: "2027-01-02T23:59:59.000Z"
   },
   {
     id: "limited-ur",
@@ -1477,8 +1460,25 @@ function bannerCurrency(save, banner) {
   return banner.currency === "starlight" ? save.starlightContracts ?? 0 : save.contracts;
 }
 function ensureBannerSave(save) {
-  if (typeof save.starlightContracts === "number") return save;
-  return { ...save, starlightContracts: STARLIGHT_GIFT };
+  let next = save;
+  const legacy = next.banners?.starlight;
+  if (legacy) {
+    const banners = { ...next.banners ?? {} };
+    delete banners.starlight;
+    next = {
+      ...next,
+      gacha: {
+        ...next.gacha,
+        totalPulls: next.gacha.totalPulls + legacy.pulls,
+        ssrPity: Math.max(next.gacha.ssrPity, legacy.ssrPity),
+        srPity: Math.max(next.gacha.srPity, legacy.srPity),
+        urPity: Math.max(next.gacha.urPity ?? 0, legacy.urPity)
+      },
+      banners
+    };
+  }
+  if (typeof next.starlightContracts === "number") return next;
+  return { ...next, starlightContracts: STARLIGHT_GIFT };
 }
 function eventStoryViewedChapters(save, storyId) {
   const story = EVENT_STORIES[storyId];
@@ -2273,6 +2273,23 @@ function applyAction(state, action, ctx) {
       result = { characterId: action.characterId };
       break;
     }
+    case "character_story.view": {
+      const story = CHARACTER_STORIES[action.characterId];
+      if (!story) return reject("ACTION_REJECTED", "\u89D2\u8272\u5267\u60C5\u4E0D\u5B58\u5728");
+      const character = next.characters[action.characterId];
+      if (!character?.owned) {
+        return reject("ACTION_REJECTED", "\u5C1A\u672A\u62E5\u6709\u8BE5\u89D2\u8272");
+      }
+      if ((character.affection ?? 0) < story.threshold) {
+        return reject("ACTION_REJECTED", "\u597D\u611F\u5EA6\u4E0D\u8DB3");
+      }
+      const viewed = Array.isArray(next.viewedStories) ? next.viewedStories : [];
+      if (!viewed.includes(action.characterId)) {
+        next = { ...next, viewedStories: [...viewed, action.characterId] };
+      }
+      result = { characterId: action.characterId };
+      break;
+    }
     case "story.complete": {
       const before = next;
       next = completeEventStoryChapter(
@@ -2380,19 +2397,19 @@ function migrateSave(raw, now = Date.now()) {
   }
   const source = raw;
   if (source.version === 3 && typeof source.lastSettledAt === "number") {
-    return source;
+    return ensureBannerSave(source);
   }
   if (source.version !== 2) {
     throw new Error("\u5B58\u6863\u7248\u672C\u4E0D\u517C\u5BB9");
   }
   const { lastTickAt, ...rest } = source;
   const lastSettledAt = typeof lastTickAt === "number" && Number.isFinite(lastTickAt) ? lastTickAt : now;
-  return {
+  return ensureBannerSave({
     ...rest,
     version: 3,
     rulesVersion: typeof source.rulesVersion === "string" ? source.rulesVersion : RULES_VERSION,
     lastSettledAt
-  };
+  });
 }
 export {
   AFFECTION_REWARDS,

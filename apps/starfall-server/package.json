@@ -1,11 +1,11 @@
 {
   "name": "starfall-server",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node auth.test.mjs && node cloud-save.test.mjs && node auth.api.test.mjs && node cloud-save.api.test.mjs && node game-store.test.mjs && node game-api.test.mjs && node game-api.http.test.mjs && node migrate-to-sqlite.test.mjs && node migration-rehearsal.test.mjs && node cleanup-legacy.test.mjs && node backup-db.test.mjs && node verify-export.test.mjs && node kill-recovery.test.mjs",
+    "test": "node auth.test.mjs && node cloud-save.test.mjs && node auth.api.test.mjs && node cloud-save.api.test.mjs && node game-store.test.mjs && node game-api.test.mjs && node game-api.http.test.mjs && node migrate-to-sqlite.test.mjs && node migration-rehearsal.test.mjs && node cleanup-legacy.test.mjs && node cleanup-operations.test.mjs && node backup-db.test.mjs && node verify-export.test.mjs && node kill-recovery.test.mjs",
     "test:cloud": "node cloud-save.test.mjs",
     "test:cloud-api": "node cloud-save.api.test.mjs",
     "test:auth": "node auth.test.mjs",
@@ -15,6 +15,7 @@
     "test:rehearsal": "node migration-rehearsal.test.mjs",
     "test:backup": "node backup-db.test.mjs",
     "test:export": "node verify-export.test.mjs",
+    "test:ops": "node cleanup-operations.test.mjs",
     "test:kill": "node kill-recovery.test.mjs"
   }
 }
