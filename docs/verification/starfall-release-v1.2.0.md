@@ -1,7 +1,8 @@
 # 星渡公会 v1.2.0 发布基线（2026-12-13）
 
-> 状态：Release Candidate，S1 收藏品 + 背包 + 星海委托结束时间
+> 状态：已部署生产（2026-12-13），S1 收藏品 + 背包 + 星海委托结束时间
 > 基于 v1.1.0
+> 部署记录：`docs/verification/starfall-v1.2.0-production-deploy-2026-12-13.md`
 
 ## 1. 变更
 
