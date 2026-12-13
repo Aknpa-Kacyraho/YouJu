@@ -5,9 +5,19 @@ import { EnterForm } from "@/components/auth/EnterForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function EnterPage() {
+export default async function EnterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
   const current = await getCurrentSession(await headers());
-  if (current) redirect("/rooms");
+  const params = await searchParams;
+  const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
+  const next =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : "/rooms";
+  if (current) redirect(next);
 
   return (
     <main className="mx-auto grid min-h-screen w-full max-w-6xl place-items-center px-5 py-10">
@@ -23,7 +33,7 @@ export default async function EnterPage() {
             游客可以直接创建或加入房间；注册玩家拥有稳定身份，后续可以进入长期游戏。
           </p>
         </section>
-        <EnterForm />
+        <EnterForm next={next} />
       </div>
     </main>
   );

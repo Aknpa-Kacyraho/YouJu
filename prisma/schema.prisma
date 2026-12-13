@@ -51,6 +51,7 @@ model User {
   settledDays         GameDay[]          @relation("DaySettler")
   gameSnapshots       GameSnapshot[]     @relation("SnapshotCreator")
   feedback            Feedback[]
+  integrationAuthorizationCodes IntegrationAuthorizationCode[]
 
   @@unique([email])
   @@index([role])
@@ -464,4 +465,22 @@ model Feedback {
   @@index([createdAt])
   @@index([userId, createdAt])
   @@index([gameType, createdAt])
+}
+
+model IntegrationAuthorizationCode {
+  id            String    @id @default(cuid())
+  codeHash      String    @unique @map("code_hash")
+  clientId      String    @map("client_id")
+  userId        String    @map("user_id")
+  redirectUri   String    @map("redirect_uri")
+  codeChallenge String    @map("code_challenge")
+  expiresAt     DateTime  @map("expires_at")
+  consumedAt    DateTime? @map("consumed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@map("integration_authorization_codes")
 }

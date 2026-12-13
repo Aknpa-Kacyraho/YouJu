@@ -40,6 +40,9 @@ export type AppErrorCode =
   | "CONFLICT"
   | "PAYLOAD_TOO_LARGE"
   | "RATE_LIMITED"
+  | "INVALID_AUTHORIZATION_REQUEST"
+  | "INVALID_REDIRECT_URI"
+  | "INVALID_GRANT"
   | "INTERNAL";
 
 export class AppError extends Error {

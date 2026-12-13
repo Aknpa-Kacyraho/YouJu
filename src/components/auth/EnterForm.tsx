@@ -11,8 +11,10 @@ type Mode = "guest" | "login";
 const COLOR_TRANSITION =
   "transition-[color,background-color,border-color,text-decoration-color,fill,stroke]";
 
-export function EnterForm() {
+export function EnterForm({ next }: { next?: string }) {
   const router = useRouter();
+  const safeNext =
+    next && next.startsWith("/") && !next.startsWith("//") ? next : "/rooms";
   const [mode, setMode] = useState<Mode>("guest");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -57,7 +59,7 @@ export function EnterForm() {
       // 读取身份失败不阻塞登录；管理 API 仍会在服务端强制 TOTP。
     }
 
-    router.push("/rooms");
+    router.push(safeNext);
     router.refresh();
   }
 
@@ -113,7 +115,9 @@ export function EnterForm() {
           data?: { nameUpdated?: boolean };
         } | null;
         if (payload?.data?.nameUpdated === false) {
-          router.push("/rooms?notice=guest-name-unsaved");
+          router.push(
+            safeNext === "/rooms" ? "/rooms?notice=guest-name-unsaved" : safeNext,
+          );
           router.refresh();
           return;
         }
