@@ -4,6 +4,7 @@ import { requireUser } from "@/platform/auth/guards";
 import { consumeRateLimit } from "@/platform/rate-limit/limiter";
 import { getGameView } from "@/platform/engine/game-view";
 import { GAME_LIMITS } from "@/platform/engine/constants";
+import { gameHub } from "@/platform/realtime/game-hub";
 import { gameIdSchema } from "@/platform/engine/schemas";
 import {
   getPersistentGameMode,
@@ -50,6 +51,8 @@ export async function GET(
     }
 
     const game = await getGameView(gameId, current.user.id);
+    // 轮询式对局没有 SSE；读取成功即视为在线，供生命周期清理判断。
+    gameHub.touchPresence(gameId, current.user.id);
     return apiOk({ game });
   } catch (error) {
     return apiError(error);

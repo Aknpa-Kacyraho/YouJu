@@ -35,6 +35,8 @@ type GameListener = {
 
 class GameHub {
   private readonly games = new Map<string, Set<GameListener>>();
+  /** 轮询式对局没有 SSE；记录最近一次读取时间，作为在线判定依据。 */
+  private readonly presence = new Map<string, Map<string, number>>();
 
   subscribe(
     gameId: string,
@@ -144,6 +146,43 @@ class GameHub {
       if (entry.userId === userId) count += 1;
     }
     return count;
+  }
+
+  /** 记录玩家最近一次通过轮询读取对局的时间。 */
+  touchPresence(gameId: string, userId: string, now = Date.now()): void {
+    let players = this.presence.get(gameId);
+    if (!players) {
+      players = new Map();
+      this.presence.set(gameId, players);
+    }
+    players.set(userId, now);
+  }
+
+  /** SSE 仍在连接，或最近 ttlMs 内轮询过对局，都算在线。 */
+  isUserPresent(
+    gameId: string,
+    userId: string,
+    now = Date.now(),
+    ttlMs = 30_000,
+  ): boolean {
+    if (this.userConnectionCount(gameId, userId) > 0) return true;
+    const seen = this.presence.get(gameId)?.get(userId);
+    return seen !== undefined && now - seen <= ttlMs;
+  }
+
+  /** 清理过期 presence，避免内存长期累积。 */
+  prunePresence(now = Date.now(), ttlMs = 30_000): void {
+    for (const [gameId, players] of this.presence) {
+      for (const [userId, seen] of players) {
+        if (now - seen > ttlMs) players.delete(userId);
+      }
+      if (players.size === 0) this.presence.delete(gameId);
+    }
+  }
+
+  /** 仅测试用：清空轮询 presence。 */
+  resetPresenceForTests(): void {
+    this.presence.clear();
   }
 
   roomConnectionCount(gameId: string): number {

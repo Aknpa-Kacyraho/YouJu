@@ -26,6 +26,7 @@ import {
   runGameCleanupOnce,
 } from "@/platform/engine/game-cleanup";
 import { GAME_LIFECYCLE } from "@/platform/engine/constants";
+import { gameHub } from "@/platform/realtime/game-hub";
 
 let ipSeed = 0;
 
@@ -37,6 +38,7 @@ function nextIp(): string {
 beforeEach(async () => {
   vi.stubEnv("TRUST_PROXY", "true");
   resetGameCleanupForTests();
+  gameHub.resetPresenceForTests();
   await resetDatabase();
 });
 
@@ -389,6 +391,65 @@ describe("game lifecycle", () => {
       endReason: "ALL_DISCONNECTED",
     });
     expect(game.room?.status).toBe("CLOSED");
+  });
+
+  it("keeps a polling game alive without SSE connections", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startGame(p1.headers, code, "cat-mouse");
+    const gameId = started.payload.data!.gameId;
+
+    // 炮术、拍卖等轮询式对局没有 SSE；持续轮询时必须被视为在线。
+    const start = Date.now();
+    for (
+      let elapsed = 0;
+      elapsed <= GAME_LIFECYCLE.allOfflineGraceMs * 3;
+      elapsed += 20_000
+    ) {
+      const now = start + elapsed;
+      gameHub.touchPresence(gameId, p1.userId, now);
+      gameHub.touchPresence(gameId, p2.userId, now);
+      await runGameCleanupOnce(now, true);
+    }
+
+    const game = await prisma.game.findUniqueOrThrow({
+      where: { id: gameId },
+      include: { room: true },
+    });
+    expect(game.status).toBe("ACTIVE");
+    expect(game.room?.status).toBe("IN_GAME");
+  });
+
+  it("cancels after polling stops and the presence window expires", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startGame(p1.headers, code, "cat-mouse");
+    const gameId = started.payload.data!.gameId;
+
+    const start = Date.now();
+    gameHub.touchPresence(gameId, p1.userId, start);
+    gameHub.touchPresence(gameId, p2.userId, start);
+    await runGameCleanupOnce(start + 5_000, true);
+
+    const offlineAt = start + GAME_LIFECYCLE.presenceTtlMs + 1;
+    await runGameCleanupOnce(offlineAt, true);
+    let game = await prisma.game.findUniqueOrThrow({ where: { id: gameId } });
+    expect(game.status).toBe("ACTIVE");
+
+    await runGameCleanupOnce(
+      offlineAt + GAME_LIFECYCLE.allOfflineGraceMs + 1,
+      true,
+    );
+    game = await prisma.game.findUniqueOrThrow({ where: { id: gameId } });
+    expect(game.status).toBe("FINISHED");
+    expect(game.outcome).toMatchObject({
+      result: "CANCELLED",
+      endReason: "ALL_DISCONNECTED",
+    });
   });
 
   it("does not list archived games in the lobby", async () => {

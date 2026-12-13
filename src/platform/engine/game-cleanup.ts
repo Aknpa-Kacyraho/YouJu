@@ -65,6 +65,8 @@ async function scan(now: number): Promise<void> {
   if (running || now < readyAt) return;
   running = true;
   try {
+    const presenceTtlMs = GAME_LIFECYCLE.presenceTtlMs;
+    gameHub.prunePresence(now, presenceTtlMs);
     const games: ActiveGame[] = await prisma.game.findMany({
       where: {
         status: "ACTIVE",
@@ -130,7 +132,12 @@ async function scan(now: number): Promise<void> {
       const online = game.players.filter(
         (player) =>
           !isPracticeBot(player.userId) &&
-          gameHub.userConnectionCount(game.id, player.userId) > 0,
+          gameHub.isUserPresent(
+            game.id,
+            player.userId,
+            now,
+            presenceTtlMs,
+          ),
       );
       const humans = game.players.filter(
         (player) => !isPracticeBot(player.userId),
@@ -151,9 +158,13 @@ async function scan(now: number): Promise<void> {
           : GAME_LIFECYCLE.allOfflineGraceMs;
         if (now - since >= graceMs) {
           // 结束前再确认一次：扫描期间可能刚好有人刷新或重连。
-          const reconnected = humans.some(
-            (player) =>
-              gameHub.userConnectionCount(game.id, player.userId) > 0,
+          const reconnected = humans.some((player) =>
+            gameHub.isUserPresent(
+              game.id,
+              player.userId,
+              now,
+              presenceTtlMs,
+            ),
           );
           if (reconnected) {
             emptySince.delete(game.id);
