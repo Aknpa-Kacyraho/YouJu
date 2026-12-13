@@ -252,6 +252,8 @@ export async function applySimultaneousAction(
           return {
             kind: "rule-error" as const,
             error: actionResult.error,
+            revision: game.revision,
+            status: game.status,
           };
         }
 
@@ -370,6 +372,15 @@ export async function applySimultaneousAction(
       });
 
       if (result.kind === "rule-error") {
+        // revision 未变，但提交表已清空；通知客户端刷新本轮提交状态。
+        gameHub.publish(gameId, {
+          type: "game.updated",
+          data: {
+            gameId,
+            revision: result.revision,
+            status: result.status,
+          },
+        });
         throw new AppError(
           "INVALID_ACTION",
           422,
