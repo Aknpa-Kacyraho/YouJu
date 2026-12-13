@@ -716,7 +716,7 @@ describe("远征材料兑换", () => {
 });
 
 describe("星海委托（付费远征）", () => {
-  const start = 1_000_000;
+  const start = Date.parse(PAID_EXPEDITION.startsAt) + 1_000;
 
   function fundedSave() {
     const save = createNewSave(start);

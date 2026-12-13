@@ -22,6 +22,7 @@ import { CharacterCard } from "./components/CharacterCard";
 import { DailyTasksPanel } from "./components/DailyTasksPanel";
 import { ExpeditionPanel } from "./components/ExpeditionPanel";
 import { GachaPanel } from "./components/GachaPanel";
+import { InventoryPanel } from "./components/InventoryPanel";
 import { LeaderboardPanel } from "./components/LeaderboardPanel";
 import { MonsterCard } from "./components/MonsterCard";
 import { GuildReview } from "./components/GuildReview";
@@ -124,7 +125,7 @@ import { clearCloudSyncKey } from "./game/cloud-save";
 import { getPlayerId, setPlayerId } from "./game/leaderboard";
 import type { ItemType, OfflineReport, PullResult, SaveState } from "./game/types";
 
-type Tab = "guild" | "gacha" | "characters" | "expedition";
+type Tab = "guild" | "gacha" | "characters" | "expedition" | "inventory";
 type Filter = "all" | ItemType;
 
 interface ExpeditionReport {
@@ -2166,6 +2167,7 @@ export default function App() {
                     ["gacha", "招募"],
                     ["characters", "角色"],
                     ["expedition", "远征"],
+                    ["inventory", "背包"],
                   ] as Array<[Tab, string]>
                 ).map(([id, label]) => (
                   <button
@@ -2389,6 +2391,10 @@ export default function App() {
                   onRename={handleRenamePlayer}
                 />
               </>
+            )}
+
+            {tab === "inventory" && (
+              <InventoryPanel save={save} now={now} />
             )}
 
             {tab === "characters" && (

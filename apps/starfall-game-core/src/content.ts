@@ -1207,11 +1207,26 @@ export const EXPEDITION_CHARACTER_BONUS: Record<string, number> = {
  * 付费远征「星海委托」：金币开启、固定时长、固定徽记。
  * 1% 彩蛋留到第二版；MVP 只保证 12 徽记保底兑换。
  */
+/** 每个版本的活动窗口；进行中的委托按开始时间归属版本，不依赖存档新字段。 */
+export const PAID_EXPEDITION_VERSIONS = [
+  {
+    version: "S1",
+    startsAt: "2026-12-13T00:00:00.000Z",
+    endsAt: "2027-01-18T23:59:59.000Z",
+  },
+] as const;
+
+const CURRENT_PAID_VERSION =
+  PAID_EXPEDITION_VERSIONS[PAID_EXPEDITION_VERSIONS.length - 1];
+
 export const PAID_EXPEDITION = {
   id: "star-sea-commission",
   name: "星海委托",
   description:
     "以公会金币向星海商路支付委托费，两小时后带回星海徽记。徽记可在本期收藏册兑换限定纪念品。",
+  version: CURRENT_PAID_VERSION.version,
+  startsAt: CURRENT_PAID_VERSION.startsAt,
+  endsAt: CURRENT_PAID_VERSION.endsAt,
   costGold: 20_000,
   durationHours: 2,
   tokensPerRun: 3,
@@ -1222,23 +1237,53 @@ export interface PaidCollectibleDef {
   id: string;
   name: string;
   description: string;
+  version: string;
+  art: string;
 }
 
-/** 每版本一件核心收藏品；无属性，只用于收藏与展示。 */
+/** 每版本的核心收藏品；无属性，只用于收藏与展示。 */
 export const PAID_COLLECTIBLES: readonly PaidCollectibleDef[] = [
   {
     id: "star-bridge-echo",
     name: "星桥残响",
     description:
       "星桥合拢时落下的光屑，收在小小的玻璃瓶里。没有属性，只属于这个版本。",
+    version: "S1",
+    art: "/art/items/star-bridge-echo.webp",
   },
   {
     id: "star-sea-stamp",
     name: "星海邮戳",
     description:
       "商路尽头寄回的一枚旧邮戳，背面写着「下次也来看看」。没有属性，只做纪念。",
+    version: "S1",
+    art: "/art/items/star-sea-stamp.webp",
   },
 ];
+
+export function paidCollectiblesForVersion(
+  version: string,
+): readonly PaidCollectibleDef[] {
+  return PAID_COLLECTIBLES.filter((entry) => entry.version === version);
+}
+
+export function isPaidExpeditionOpen(now: number): boolean {
+  return (
+    now >= Date.parse(PAID_EXPEDITION.startsAt) &&
+    now < Date.parse(PAID_EXPEDITION.endsAt)
+  );
+}
+
+/** 按开始时间找到委托所属版本；未知开始时间回退到当前版本，保护旧存档。 */
+export function paidExpeditionVersionAt(startedAt: number) {
+  return (
+    PAID_EXPEDITION_VERSIONS.find(
+      (entry) =>
+        startedAt >= Date.parse(entry.startsAt) &&
+        startedAt < Date.parse(entry.endsAt),
+    ) ?? CURRENT_PAID_VERSION
+  );
+}
 
 export const MONSTER_EVOLUTION = {
   maxStage: 3,

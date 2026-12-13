@@ -2833,10 +2833,21 @@ var EXPEDITION_CHARACTER_BONUS = {
   evelyn: 15,
   coco: 5
 };
+var PAID_EXPEDITION_VERSIONS = [
+  {
+    version: "S1",
+    startsAt: "2026-12-13T00:00:00.000Z",
+    endsAt: "2027-01-18T23:59:59.000Z"
+  }
+];
+var CURRENT_PAID_VERSION = PAID_EXPEDITION_VERSIONS[PAID_EXPEDITION_VERSIONS.length - 1];
 var PAID_EXPEDITION = {
   id: "star-sea-commission",
   name: "\u661F\u6D77\u59D4\u6258",
   description: "\u4EE5\u516C\u4F1A\u91D1\u5E01\u5411\u661F\u6D77\u5546\u8DEF\u652F\u4ED8\u59D4\u6258\u8D39\uFF0C\u4E24\u5C0F\u65F6\u540E\u5E26\u56DE\u661F\u6D77\u5FBD\u8BB0\u3002\u5FBD\u8BB0\u53EF\u5728\u672C\u671F\u6536\u85CF\u518C\u5151\u6362\u9650\u5B9A\u7EAA\u5FF5\u54C1\u3002",
+  version: CURRENT_PAID_VERSION.version,
+  startsAt: CURRENT_PAID_VERSION.startsAt,
+  endsAt: CURRENT_PAID_VERSION.endsAt,
   costGold: 2e4,
   durationHours: 2,
   tokensPerRun: 3,
@@ -2846,14 +2857,29 @@ var PAID_COLLECTIBLES = [
   {
     id: "star-bridge-echo",
     name: "\u661F\u6865\u6B8B\u54CD",
-    description: "\u661F\u6865\u5408\u62E2\u65F6\u843D\u4E0B\u7684\u5149\u5C51\uFF0C\u6536\u5728\u5C0F\u5C0F\u7684\u73BB\u7483\u74F6\u91CC\u3002\u6CA1\u6709\u5C5E\u6027\uFF0C\u53EA\u5C5E\u4E8E\u8FD9\u4E2A\u7248\u672C\u3002"
+    description: "\u661F\u6865\u5408\u62E2\u65F6\u843D\u4E0B\u7684\u5149\u5C51\uFF0C\u6536\u5728\u5C0F\u5C0F\u7684\u73BB\u7483\u74F6\u91CC\u3002\u6CA1\u6709\u5C5E\u6027\uFF0C\u53EA\u5C5E\u4E8E\u8FD9\u4E2A\u7248\u672C\u3002",
+    version: "S1",
+    art: "/art/items/star-bridge-echo.webp"
   },
   {
     id: "star-sea-stamp",
     name: "\u661F\u6D77\u90AE\u6233",
-    description: "\u5546\u8DEF\u5C3D\u5934\u5BC4\u56DE\u7684\u4E00\u679A\u65E7\u90AE\u6233\uFF0C\u80CC\u9762\u5199\u7740\u300C\u4E0B\u6B21\u4E5F\u6765\u770B\u770B\u300D\u3002\u6CA1\u6709\u5C5E\u6027\uFF0C\u53EA\u505A\u7EAA\u5FF5\u3002"
+    description: "\u5546\u8DEF\u5C3D\u5934\u5BC4\u56DE\u7684\u4E00\u679A\u65E7\u90AE\u6233\uFF0C\u80CC\u9762\u5199\u7740\u300C\u4E0B\u6B21\u4E5F\u6765\u770B\u770B\u300D\u3002\u6CA1\u6709\u5C5E\u6027\uFF0C\u53EA\u505A\u7EAA\u5FF5\u3002",
+    version: "S1",
+    art: "/art/items/star-sea-stamp.webp"
   }
 ];
+function paidCollectiblesForVersion(version) {
+  return PAID_COLLECTIBLES.filter((entry) => entry.version === version);
+}
+function isPaidExpeditionOpen(now) {
+  return now >= Date.parse(PAID_EXPEDITION.startsAt) && now < Date.parse(PAID_EXPEDITION.endsAt);
+}
+function paidExpeditionVersionAt(startedAt) {
+  return PAID_EXPEDITION_VERSIONS.find(
+    (entry) => startedAt >= Date.parse(entry.startsAt) && startedAt < Date.parse(entry.endsAt)
+  ) ?? CURRENT_PAID_VERSION;
+}
 var MONSTER_EVOLUTION = {
   maxStage: 3,
   shardCosts: [10, 20, 30],
@@ -3577,6 +3603,9 @@ function startPaidExpedition(save, now = Date.now()) {
   if (state.active) {
     return { ok: false, error: "\u661F\u6D77\u59D4\u6258\u6B63\u5728\u8FDB\u884C\u4E2D" };
   }
+  if (!isPaidExpeditionOpen(now)) {
+    return { ok: false, error: "\u661F\u6D77\u59D4\u6258\u5DF2\u7ED3\u675F\uFF0C\u65E0\u6CD5\u5F00\u542F\u65B0\u7684\u8FDC\u5F81" };
+  }
   if (current.gold < PAID_EXPEDITION.costGold) {
     return { ok: false, error: "\u91D1\u5E01\u4E0D\u8DB3\uFF0C\u65E0\u6CD5\u652F\u4ED8\u59D4\u6258\u8D39" };
   }
@@ -3604,7 +3633,8 @@ function claimPaidExpedition(save, now = Date.now(), random = Math.random) {
   if (now < state.active.endsAt) {
     return { ok: false, error: "\u661F\u6D77\u59D4\u6258\u5C1A\u672A\u5F52\u6765" };
   }
-  const target = PAID_COLLECTIBLES.find(
+  const version = paidExpeditionVersionAt(state.active.startedAt).version;
+  const target = paidCollectiblesForVersion(version).find(
     (collectible) => !state.collectibles.includes(collectible.id)
   );
   const early = target && random() < 0.01 ? target : null;
@@ -3624,10 +3654,13 @@ function claimPaidExpedition(save, now = Date.now(), random = Math.random) {
     }
   };
 }
-function exchangePaidCollectible(save) {
+function exchangePaidCollectible(save, now = Date.now()) {
   const current = ensurePaidExpedition(save);
   const state = current.paidExpedition;
-  const target = PAID_COLLECTIBLES.find(
+  if (!isPaidExpeditionOpen(now)) {
+    return { ok: false, error: "\u661F\u6D77\u59D4\u6258\u5151\u6362\u671F\u9650\u5DF2\u7ED3\u675F" };
+  }
+  const target = paidCollectiblesForVersion(PAID_EXPEDITION.version).find(
     (collectible) => !state.collectibles.includes(collectible.id)
   );
   if (!target) {
@@ -4431,7 +4464,7 @@ function applyAction(state, action, ctx) {
       break;
     }
     case "paidExpedition.exchange": {
-      const exchanged = exchangePaidCollectible(next);
+      const exchanged = exchangePaidCollectible(next, now);
       if (!exchanged.ok) return reject("ACTION_REJECTED", exchanged.error ?? "\u65E0\u6CD5\u5151\u6362\u6536\u85CF\u54C1");
       next = exchanged.save;
       result = { collectibleId: exchanged.collectibleId };
@@ -4545,6 +4578,7 @@ export {
   NEW_PLAYER_GOLD,
   PAID_COLLECTIBLES,
   PAID_EXPEDITION,
+  PAID_EXPEDITION_VERSIONS,
   PERSONAL_WEEKLY_TIERS,
   RULES_VERSION,
   STARLIGHT_GIFT,
@@ -4601,6 +4635,7 @@ export {
   formatPercent,
   globalBonusRate,
   h,
+  isPaidExpeditionOpen,
   itemLevel,
   itemOwned,
   l,
@@ -4612,6 +4647,8 @@ export {
   offlineCapSeconds,
   offlineEfficiency,
   p,
+  paidCollectiblesForVersion,
+  paidExpeditionVersionAt,
   postBonusFor,
   pull,
   ratePerSecond,

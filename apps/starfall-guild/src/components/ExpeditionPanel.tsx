@@ -8,6 +8,8 @@ import {
   MONSTER_FAMILY,
   PAID_COLLECTIBLES,
   PAID_EXPEDITION,
+  isPaidExpeditionOpen,
+  paidCollectiblesForVersion,
 } from "../game/content";
 import {
   bestExpeditionTeam,
@@ -108,7 +110,11 @@ export function ExpeditionPanel({
   const paidCanClaim = Boolean(paidActive && now >= paidActive.endsAt);
   const paidTokens = paid?.tokens ?? 0;
   const paidCollectibles = paid?.collectibles ?? [];
-  const nextCollectible = PAID_COLLECTIBLES.find(
+  const paidOpen = isPaidExpeditionOpen(now);
+  const paidVersionCollectibles = paidCollectiblesForVersion(
+    PAID_EXPEDITION.version,
+  );
+  const nextCollectible = paidVersionCollectibles.find(
     (collectible) => !paidCollectibles.includes(collectible.id),
   );
   const paidRuns = paid?.totalRuns ?? 0;
@@ -400,7 +406,9 @@ export function ExpeditionPanel({
               星海委托 · 付费远征
             </p>
             <p className="mt-1 max-w-xl text-[10px] leading-4 text-parchment/40">
-              金币开启，{PAID_EXPEDITION.durationHours} 小时后带回{" "}
+              {PAID_EXPEDITION.version} 限定 · 截至{" "}
+              {PAID_EXPEDITION.endsAt.slice(0, 10)}。金币开启，
+              {PAID_EXPEDITION.durationHours} 小时后带回{" "}
               {PAID_EXPEDITION.tokensPerRun} 枚星海徽记；{" "}
               {PAID_EXPEDITION.exchangeCost} 枚兑换本期收藏品。收藏品无属性，只做纪念。
             </p>
@@ -431,7 +439,7 @@ export function ExpeditionPanel({
               </button>
             </div>
           </div>
-        ) : (
+        ) : paidOpen ? (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-300/15 bg-ink/50 px-3 py-3">
             <p className="text-[11px] text-parchment/55">
               支付 {formatNumber(PAID_EXPEDITION.costGold)} 金币 ·{" "}
@@ -447,24 +455,39 @@ export function ExpeditionPanel({
               开启星海委托
             </button>
           </div>
+        ) : (
+          <div className="mt-3 rounded-xl border border-white/5 bg-ink/50 px-3 py-3">
+            <p className="text-[11px] text-parchment/45">
+              本期星海委托已结束。已拥有的收藏品仍保留在背包；不会再开启新的委托或兑换。
+            </p>
+          </div>
         )}
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-parchment/35">
-            已收集 {paidCollectibles.length}/{PAID_COLLECTIBLES.length} · 完成{" "}
-            {paidRuns} 次
+            已收集{" "}
+            {
+              paidVersionCollectibles.filter((collectible) =>
+                paidCollectibles.includes(collectible.id),
+              ).length
+            }
+            /{paidVersionCollectibles.length} · 完成 {paidRuns} 次
           </p>
           <button
             type="button"
             disabled={
-              paidTokens < PAID_EXPEDITION.exchangeCost || !nextCollectible
+              !paidOpen ||
+              paidTokens < PAID_EXPEDITION.exchangeCost ||
+              !nextCollectible
             }
             onClick={onPaidExchange}
             className="min-h-10 rounded-xl border border-violet-300/25 bg-violet-300/5 px-4 text-xs text-violet-100/80 transition enabled:hover:bg-violet-300/15 disabled:opacity-35"
           >
-            {nextCollectible
-              ? `兑换 ${nextCollectible.name} · ${PAID_EXPEDITION.exchangeCost} 徽记`
-              : "本期已收集"}
+            {!paidOpen
+              ? "本期已结束"
+              : nextCollectible
+                ? `兑换 ${nextCollectible.name} · ${PAID_EXPEDITION.exchangeCost} 徽记`
+                : "本期已收集"}
           </button>
         </div>
 

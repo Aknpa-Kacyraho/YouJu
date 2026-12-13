@@ -441,7 +441,7 @@ export function applyAction(
     }
 
     case "paidExpedition.exchange": {
-      const exchanged = exchangePaidCollectible(next);
+      const exchanged = exchangePaidCollectible(next, now);
       if (!exchanged.ok) return reject("ACTION_REJECTED", exchanged.error ?? "无法兑换收藏品");
       next = exchanged.save;
       result = { collectibleId: exchanged.collectibleId };

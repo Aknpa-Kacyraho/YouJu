@@ -96,6 +96,26 @@ expectCode(
   "no duplicate collectible",
 );
 
+// 活动结束后：不能新开、不能兑换；已经开始且完成的委托仍可领取。
+const afterExchangeNow = now;
+act("paidExpedition.start", "paid-after-end-start");
+now = Date.parse(PAID_EXPEDITION.endsAt) + 1000;
+const lateClaim = act("paidExpedition.claim", "paid-after-end-claim");
+assert(lateClaim.state.paidExpedition.active === null, "after-end claim clears active");
+assert(lateClaim.state.paidExpedition.tokens === 3, "after-end claim still pays tokens");
+
+expectCode(
+  () => act("paidExpedition.start"),
+  "ACTION_REJECTED",
+  "after-end start rejected",
+);
+expectCode(
+  () => act("paidExpedition.exchange"),
+  "ACTION_REJECTED",
+  "after-end exchange rejected",
+);
+now = afterExchangeNow;
+
 store.close();
 rmSync(dir, { recursive: true, force: true });
 console.log("paid-expedition tests passed");

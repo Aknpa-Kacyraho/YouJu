@@ -12,10 +12,12 @@ import {
   ITEMS,
   MONSTER_FAMILY,
   MONSTER_EVOLUTION,
-  PAID_COLLECTIBLES,
   PAID_EXPEDITION,
   bannerCharacters,
   bannerIsEnded,
+  isPaidExpeditionOpen,
+  paidCollectiblesForVersion,
+  paidExpeditionVersionAt,
   type BannerDef,
   type BannerId,
   type Rarity,
@@ -963,6 +965,9 @@ export function startPaidExpedition(
   if (state.active) {
     return { ok: false, error: "星海委托正在进行中" };
   }
+  if (!isPaidExpeditionOpen(now)) {
+    return { ok: false, error: "星海委托已结束，无法开启新的远征" };
+  }
   if (current.gold < PAID_EXPEDITION.costGold) {
     return { ok: false, error: "金币不足，无法支付委托费" };
   }
@@ -1004,7 +1009,8 @@ export function claimPaidExpedition(
   if (now < state.active.endsAt) {
     return { ok: false, error: "星海委托尚未归来" };
   }
-  const target = PAID_COLLECTIBLES.find(
+  const version = paidExpeditionVersionAt(state.active.startedAt).version;
+  const target = paidCollectiblesForVersion(version).find(
     (collectible) => !state.collectibles.includes(collectible.id),
   );
   // 1% 彩蛋只提前带回收藏品，不替代 12 徽记保底。
@@ -1034,10 +1040,14 @@ export type PaidCollectibleExchangeResult =
 
 export function exchangePaidCollectible(
   save: SaveState,
+  now = Date.now(),
 ): PaidCollectibleExchangeResult {
   const current = ensurePaidExpedition(save);
   const state = current.paidExpedition!;
-  const target = PAID_COLLECTIBLES.find(
+  if (!isPaidExpeditionOpen(now)) {
+    return { ok: false, error: "星海委托兑换期限已结束" };
+  }
+  const target = paidCollectiblesForVersion(PAID_EXPEDITION.version).find(
     (collectible) => !state.collectibles.includes(collectible.id),
   );
   if (!target) {
