@@ -80,7 +80,11 @@ export async function fetchLeaderboard(
   try {
     const response = await fetch(
       `${API_BASE}/api/game/v1/leaderboard${query}`,
-      { cache: "no-store", credentials: "include" },
+      {
+        cache: "no-store",
+        credentials: "include",
+        signal: AbortSignal.timeout(10_000),
+      },
     );
     if (response.status === 429) {
       const retry = Number(response.headers.get("Retry-After"));
