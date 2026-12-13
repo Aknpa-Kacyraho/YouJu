@@ -463,6 +463,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("guild");
   const [activeFeature, setActiveFeature] = useState<FeaturePanel | null>(null);
+  const [pendingFacilityScroll, setPendingFacilityScroll] = useState(false);
   const [bannerId, setBannerId] = useState<BannerId>("standard");
   const [leaderboardVersion, setLeaderboardVersion] = useState(0);
   const [characterFilter, setCharacterFilter] = useState<
@@ -509,6 +510,7 @@ export default function App() {
   const dialogWasOpenRef = useRef(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastVoiceRef = useRef(0);
+  const clickLock = useRef(false);
 
   function reactMood(next: Mood) {
     setMood(next);
@@ -519,6 +521,17 @@ export default function App() {
   useEffect(() => {
     saveRef.current = save;
   }, [save]);
+
+  useEffect(() => {
+    if (!pendingFacilityScroll) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById("facilities-panel");
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+      target?.focus({ preventScroll: true });
+      setPendingFacilityScroll(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingFacilityScroll, tab]);
 
   useEffect(() => {
     return () => {
@@ -1106,23 +1119,29 @@ export default function App() {
   }
 
   async function handleClick() {
-    if (accountRef.current?.loggedIn) {
-      const data = await dispatchAction("click.batch", { count: 1 });
-      if (!data) return;
-      const gain = (data.result as { gain?: number } | null)?.gain ?? 0;
+    if (clickLock.current) return;
+    clickLock.current = true;
+    try {
+      if (accountRef.current?.loggedIn) {
+        const data = await dispatchAction("click.batch", { count: 1 });
+        if (!data) return;
+        const gain = (data.result as { gain?: number } | null)?.gain ?? 0;
+        reactMood("happy");
+        sfx.click();
+        playClickVoice();
+        notify(`整理委托 +${formatNumber(gain)} 金币`);
+        return;
+      }
+      const result = clickReward(current());
+      if (!result) return;
+      apply(markDailyTask(addAffection(result.save), "click"));
       reactMood("happy");
       sfx.click();
       playClickVoice();
-      notify(`整理委托 +${formatNumber(gain)} 金币`);
-      return;
+      notify(`整理委托 +${formatNumber(result.gain)} 金币`);
+    } finally {
+      clickLock.current = false;
     }
-    const result = clickReward(current());
-    if (!result) return;
-    apply(markDailyTask(addAffection(result.save), "click"));
-    reactMood("happy");
-    sfx.click();
-    playClickVoice();
-    notify(`整理委托 +${formatNumber(result.gain)} 金币`);
   }
 
   async function handlePull(count: 1 | 10) {
@@ -1645,12 +1664,8 @@ export default function App() {
       setTab("characters");
       return;
     }
-    window.setTimeout(() => {
-      document.getElementById("facilities-panel")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 120);
+    setTab("guild");
+    setPendingFacilityScroll(true);
   }
 
   async function handleClaimDailyTask(id: string) {
@@ -2094,7 +2109,11 @@ export default function App() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-ink/70 via-ink/85 to-ink" />
       </div>
-      <main className="mx-auto max-w-6xl">
+      <main
+        className="mx-auto max-w-6xl"
+        inert={activeFeature ? true : undefined}
+        aria-hidden={activeFeature ? true : undefined}
+      >
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[10px] tracking-[0.35em] text-gold/55">
@@ -2327,7 +2346,8 @@ export default function App() {
                 />
                 <div
                   id="facilities-panel"
-                  className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+                  tabIndex={-1}
+                  className="mt-4 grid gap-3 outline-none sm:grid-cols-2 xl:grid-cols-3"
                 >
                   {visibleItems.map((item) => (
                     <ItemCard

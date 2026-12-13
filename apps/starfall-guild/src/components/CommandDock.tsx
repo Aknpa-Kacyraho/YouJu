@@ -84,7 +84,9 @@ export function CommandDock({
             key={feature}
             type="button"
             onClick={() => onOpen(feature)}
-            aria-pressed={active === feature}
+            aria-haspopup="dialog"
+            aria-expanded={active === feature}
+            aria-controls={`feature-panel-${feature}`}
             className={`group flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[10px] transition ${
               active === feature
                 ? "border-gold/35 bg-gold/10 text-gold"

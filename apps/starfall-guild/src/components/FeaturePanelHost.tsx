@@ -80,6 +80,7 @@ export function FeaturePanelHost({
     >
       <div
         ref={panelRef}
+        id={`feature-panel-${feature}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -101,7 +102,10 @@ export function FeaturePanelHost({
             ×
           </button>
         </header>
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div
+          key={feature}
+          className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
           {children}
         </div>
       </div>

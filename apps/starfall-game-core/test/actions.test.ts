@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { applyAction } from "../src/actions";
-import { createNewSave, weekKey } from "../src/economy";
+import {
+  CLICK_COOLDOWN_MS,
+  createNewSave,
+  weekKey,
+} from "../src/economy";
 
 const now = 1_800_000_000_000;
 const ctx = {
@@ -41,6 +45,23 @@ describe("服务器动作", () => {
     if (!result.ok) return;
     expect((result.result as { accepted: number }).accepted).toBe(1);
     expect(result.state.stats.totalClicks).toBe(1);
+  });
+
+  it("历史冷却不能一次性连续点完", () => {
+    const save = {
+      ...createNewSave(now),
+      lastClickAt: now - CLICK_COOLDOWN_MS * 10,
+    };
+    const first = applyAction(save, { type: "click.batch", count: 1 }, ctx);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.state.lastClickAt).toBe(now);
+    const second = applyAction(
+      first.state,
+      { type: "click.batch", count: 1 },
+      ctx,
+    );
+    expect(second.ok).toBe(false);
   });
 
   it("改名需要 2-16 字", () => {

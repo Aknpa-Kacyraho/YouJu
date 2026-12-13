@@ -109,7 +109,7 @@ export function LeaderboardPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-[10px] tracking-[0.3em] text-gold/55">
-            全服探索榜
+            赛季信息
           </p>
           <p className="mt-1 text-[11px] text-parchment/45">
             远征评级会转化为探索积分，和全服玩家一起推进本周目标。

@@ -37,14 +37,15 @@ export function InventoryPanel({
   ];
   const open = isPaidExpeditionOpen(now);
   const ownedCollectibles = collectibles.filter((entry) => owned.has(entry.id));
+  const knownIds = new Set(PAID_COLLECTIBLES.map((entry) => entry.id));
+  const unknownOwned = [...owned].filter((id) => !knownIds.has(id));
 
   return (
     <div className="space-y-4">
       <section className="rounded-2xl border border-gold/15 bg-ink/40 p-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-[10px] tracking-[0.3em] text-gold/55">背包</p>
-            <h2 className="mt-1 font-display text-xl text-parchment">
+            <h2 className="font-display text-xl text-parchment">
               你拥有的东西
             </h2>
             <p className="mt-1 text-[11px] leading-5 text-parchment/40">
@@ -126,6 +127,30 @@ export function InventoryPanel({
             );
           })}
         </div>
+
+        {unknownOwned.length > 0 && (
+          <div className="mt-3 rounded-xl border border-white/8 bg-ink/30 p-3">
+            <p className="text-[10px] tracking-[0.2em] text-parchment/45">
+              旧版本收藏品
+            </p>
+            <p className="mt-1 text-[9px] leading-4 text-parchment/30">
+              这些记录来自已下架或未知版本，存档中仍保留，不会自动删除。
+            </p>
+            <ul className="mt-2 space-y-1">
+              {unknownOwned.map((id) => (
+                <li
+                  key={id}
+                  className="flex items-center justify-between gap-3 rounded-lg bg-ink/50 px-2.5 py-1.5 text-[10px] text-parchment/55"
+                >
+                  <span>旧版本收藏品</span>
+                  <span className="font-mono text-[9px] text-parchment/30">
+                    {id}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-gold/15 bg-ink/40 p-4">

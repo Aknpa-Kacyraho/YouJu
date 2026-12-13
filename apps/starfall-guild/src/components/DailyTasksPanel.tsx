@@ -22,7 +22,7 @@ export function DailyTasksPanel({
     >
       <div className="flex items-center justify-between">
         <p className="text-[11px] tracking-[0.2em] text-violet-200/70">
-          每日委托
+          今日进度
         </p>
         <p className="text-[10px] text-parchment/30">每日 0 点刷新</p>
       </div>

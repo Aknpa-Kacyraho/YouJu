@@ -175,8 +175,8 @@ export function applyAction(
       next = {
         ...next,
         gold: next.gold + gain,
-        lastClickAt:
-          last <= 0 ? now : last + accepted * CLICK_COOLDOWN_MS,
+        // 一次领取后从当前时刻重新计时，避免玩家把历史冷却一次性点完。
+        lastClickAt: now,
         stats: {
           ...next.stats,
           totalEarned: next.stats.totalEarned + gain,
