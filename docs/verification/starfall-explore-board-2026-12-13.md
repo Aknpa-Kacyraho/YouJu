@@ -1,10 +1,11 @@
 # 星渡全服探索榜 S1 · 本地验证记录（2026-12-13）
 
-> 状态：本地实现、测试、构建和浏览器 QA 完成；生产部署暂停。
-> 基线：`b70466d`（v1.0.1 生产版本 + cleanup 修复）+ 探索榜改动。
+> 状态：已合并角色剧情/Build 并部署 v1.1.0（2026-12-13）。
+> 基线：`b70466d`（v1.0.1 生产版本 + cleanup 修复）+ 探索榜 + 并行窗口角色剧情/Build。
 > 外部讨论：`docs/reviews/starfall-explore-board/`。
+> 生产部署：`docs/verification/starfall-v1.1.0-production-deploy-2026-12-13.md`。
 >
-> 2026-12-13 16:25 部署暂停：生产 `dist` 被另一个窗口替换为包含「角色专属剧情」/Build 的前端构建（`index-nbAmT2aJ.js`），`release-state.json` 仍为 v1.0.1。主工作区仍有 9 个修改文件与 `BuildPanel`、`CharacterStoryModal`、`story-arcs.ts`、`story/`、`build.ts` 等未提交文件；生产前端包含 `characterStory.completeAct`，但生产 server 没有该 action。为避免回退或替对方验收未完成功能，等待该窗口提交代码并补齐服务端后，再合并同一基线、重构建包含探索榜与角色剧情的 `dist` 上线。
+> 2026-12-13 17:09 已部署：集成分支 `feat/starfall-integration`，tag `starfall-release-v1.1.0`，commit `8c5461c`。旧匿名榜 410、匿名新榜 200、角色剧情/Build 服务端补齐；生产备份与回滚资产见部署记录。
 
 ## 1. 上线范围
 
