@@ -3,6 +3,7 @@
 > 状态：Release Candidate，本地提交完成，未推送、未部署生产
 > 日期：2026-12-13
 > 对应设计：`docs/design/starfall-authoritative-architecture.md` 等五份
+> GPT Round 3 结论：有条件通过，暂缓生产变更；先完成可恢复性、隔离演练和版本冻结。
 
 ## 1. 版本
 
@@ -40,6 +41,7 @@
 - [x] SQLite → JSON 导出、回灌、再导出哈希一致
 - [x] 隔离环境 SQLite kill 恢复测试（已提交、未提交事务）
 - [x] 迁移脚本、cleanup dry-run、备份脚本测试
+- [x] 合成 24 账号的隔离迁移演练（20 个有云档、4 个缺失、重复迁移幂等、导出回灌一致）
 - [ ] 生产数据脱敏副本演练（需要生产备份）
 - [ ] 生产配置预检（Node/SQLite 版本、8787、bind mount、Caddy）
 - [ ] 维护窗口、外部冷备、生产迁移

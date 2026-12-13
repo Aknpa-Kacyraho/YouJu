@@ -56,6 +56,26 @@
 - `docs/design/starfall-game-core.md`
 - `docs/design/starfall-p0-implementation-constraints.md`（冲突时以此为准）
 
+## Round 3
+
+- 时间：2026-12-13
+- 会话：https://chatgpt.com/c/6b1e441b-2770-83ee-9835-0c2082b1e32a
+- 讨论包：`discussion-round3.md`
+- 原始回复：`round-3-response.md`
+- 执行记录：`round-3-run.json`
+- 结论：**有条件通过，暂缓生产变更**。
+
+必须前置：
+
+1. SQLite → JSON 导出、回灌、再导出，业务数据哈希一致。
+2. 隔离环境完整迁移演练（含中断迁移）。
+3. 隔离环境 SQLite 强制 kill 恢复测试。
+4. 生产配置/版本冻结；独立 `starfall-release-v1.0.0`。
+5. 生产备份、维护窗口、外部冷备。
+6. 旧数据 cleanup 延后至少 30 天，默认 dry-run。
+
+已执行：commit C1–C5、tag `starfall-release-v1.0.0`、导出回灌验证、kill 恢复测试、24 账号迁移演练、cleanup dry-run。未执行生产切换。
+
 ## P0 实现进度
 
 - 2026-12-13：本地实现完成（game-core、SQLite、game API、前端 account 模式、迁移/预检/备份）。
