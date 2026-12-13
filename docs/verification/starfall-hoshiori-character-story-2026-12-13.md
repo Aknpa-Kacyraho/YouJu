@@ -108,6 +108,8 @@ GPT 判断“方向对了”，团长采访者问题明显改善，星织句句�
 
 ## 3. 浏览器实测
 
+> 以下为旧“剧场式播放器”的第一版实测记录。2026-12-13 晚间已改为章节阅读器，新实测见第 6 节。
+
 本地 Vite（`127.0.0.1:5173`），临时导入含星织的存档，验证：
 
 - 角色详情显示「角色专属剧情 · 永久开放 · 已完成 4/5 幕」。
@@ -141,3 +143,49 @@ GPT 判断“方向对了”，团长采访者问题明显改善，星织句句�
 - 旧 `EVENT_STORIES` 与 `story.complete` / `story.claim` 动作保留兼容；星织卡池页不再显示旧五章入口。
 - 旧存档无 `characterStories` 时按空进度读取，不会清空或回滚其他字段。
 - 五幕总奖励与旧活动剧情一致（100 金币 + 2 星缘契约），未新增经济产出。
+
+## 6. 2026-12-13 阅读器改版实测
+
+改版原因与设计见 `docs/design/starfall-hoshiori-character-story.md` 第 8 节。旧播放器的逐句点击、居中竖版插画与单一背景不再使用，改为章首彩页 + 整幕连续滚动阅读。
+
+代码：
+
+- 新增 `apps/starfall-guild/src/components/StoryReader.tsx`（阅读器外壳、旁白/对白、场景分隔、滚动进度、回跳选择）。
+- 重写 `CharacterStoryModal.tsx` 的阅读态；目录态保留。
+- `EventStoryModal.tsx`、`ShortStoryModal.tsx` 复用阅读器；`App.tsx` 的好感短事件改为 `ShortStoryModal`。
+- `index.css` 增加阅读进度/滚动在 `prefers-reduced-motion` 下的关闭规则。
+
+命令与结果：
+
+| 命令 | 工作目录 | 结果 |
+|---|---|---|
+| `npx.cmd tsc --noEmit` | `apps/starfall-guild` | 通过 |
+| `npm.cmd run build` | `apps/starfall-guild` | 通过，dist JS 487.95 KB / gzip 150.34 KB；CSS 85.35 KB / gzip 12.83 KB |
+| `npm.cmd run test` | `apps/starfall-guild` | 3 个测试文件，70 项通过 |
+
+浏览器实测（本地 Vite，`localhost:5173`，桌面 1897×896 + 375×812 触控模拟）：
+
+- 卡池限定池 → 星织专属剧情 → 试读第一幕：章首彩页、标题/幕次/场景、连续正文正常。
+- 连续旁白已合并为段落；对白显示为「星织：……」，场景切换显示细线分隔。
+- 阅读进度条随滚动更新；顶部返回/页首「跳过并结算」可用。
+- 轻量互动与核心选择均内嵌正文；选择后按钮保持可见并高亮，回应与共通后续接排，`aria-live` 提示已记录。
+- 未完成核心选择时，文末只显示「回到核心选择」；完成核心、未完成日常互动时，显示「回到日常互动」+「完成本幕并领取首通奖励」。
+- 完成第一幕后金币 1250 → 1270；存档写入 `characterStories.hoshiori` 的 `completedActs` / `viewedActs` / `claimedActs` / `choices`。
+- 返回目录显示 1/5；重看已完成幕显示「本幕已完成 · 不重复发放奖励」。
+- 好感 60 的莉西亚角色事件使用同一阅读器，章首彩页与正文排版一致。
+- 375px：正文 15px、行高 1.9、按钮高度 ≥48px；无横向滚动；顶栏与返回按钮可见。
+- 键盘：阅读器打开后焦点进入正文滚动区；Tab/Shift+Tab 在「返回/关闭」「正文」「文末按钮」之间循环，不逃出对话框；Esc 关闭后焦点回到打开它的按钮（好感事件、卡池剧情入口均验证）。
+- 修复了 App 层焦点陷阱的可见性判断：固定定位弹窗的 `offsetParent` 为 `null`，旧判断会把所有弹窗过滤掉；改为 `getClientRects().length > 0` 后 Tab 陷阱生效。
+
+未验证：
+
+- 活动剧情 `EventStoryModal` 当前没有入口，只做了 typecheck/build 覆盖，未做浏览器实测。
+- 真机 iPhone/Safari 的软键盘、动态地址栏与安全区。
+- 不同角色 `stage` 图在章首 `50% 16%` 裁切下的构图是否都合适。
+- 生产部署：本次只改 `starfall-guild` 前端，不涉及 `game-core` / `starfall-server`；部署时只需替换 `dist`，但仍需按发布流程打 tag、跑发布包校验并留回滚资产。
+
+独立评审：
+
+- `docs/reviews/starfall-story-reader/packet-round1.md`（评审包）
+- `docs/reviews/starfall-story-reader/round-1-response.md`（ChatGPT 原始回复）
+- 评审结论：方向成立；已按评审修复滚动进度触发、选项/结算语义、旁白成段、焦点与 reduced motion 相关问题。评审不是发布门禁，真实玩家反馈仍待收集。

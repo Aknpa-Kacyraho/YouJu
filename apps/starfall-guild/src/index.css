@@ -62,6 +62,14 @@ body {
   .ur-burst {
     display: none;
   }
+
+  .story-progress {
+    transition: none !important;
+  }
+
+  .story-scroll {
+    scroll-behavior: auto !important;
+  }
 }
 
 .panel-grain {

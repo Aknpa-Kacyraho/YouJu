@@ -61,7 +61,7 @@
 
 五幕文本分别放在 `src/story/hoshiori-act1.ts` 至 `act5.ts`；`story-arcs.ts` 只负责注册与组合。这样后续重写单幕不会牵动其他文本。
 
-演出约束不变：不做战斗、副本、分支剧情树、实时 AI 对话；不新增战斗数值。现有资源：星织 `stage` / `main` / `avatar` / `card`，`guild-hall` 背景，表情字段（星织暂无表情差分，回退 stage）。场景用背景图 + 色调区分。未来可补屋顶 / 档案室 / 街道背景图、透明立绘与表情差分、关键句使用现有 `story_01` 语音；补素材不改变剧情结构。
+演出约束不变：不做战斗、副本、分支剧情树、实时 AI 对话；不新增战斗数值。现有资源：星织 `stage` / `main` / `avatar` / `card`，`guild-hall` 背景，表情字段（星织暂无表情差分）。改版后阅读器只使用章首彩页 + 纯文字，不再依赖场景背景和透明立绘；未来可补场景插图、透明立绘与表情差分、关键句使用现有 `story_01` 语音，补素材不改变剧情结构。
 
 ## 5. 系统设计
 
@@ -129,12 +129,14 @@ CharacterStoryProgress {
 
 ### 前端
 
-- `CharacterStoryModal.tsx`：剧情档案 + 剧场式播放器。
+- `CharacterStoryModal.tsx`：剧情档案 + 章节阅读器。
 - 角色详情（已拥有）：显示「角色专属剧情 · 永久开放」，进入档案。
 - 卡池页（限定 UR 池、活动未结束）：未拥有可试读第一幕；已拥有进入正式档案。
 - 档案支持章节跳转、已读/完成标记、随时重看；重看不发奖。
-- 播放器：场景色调、立绘、旁白/对白、选项、共通后续台词、跳过并结算、完成奖励、返回目录。
-- 375px 可完整操作；按钮 ≥44px；支持键盘焦点与 Esc 关闭（App 层）。
+- 阅读器（`StoryReader.tsx`）：固定顶栏、阅读进度条、章首彩页（现有 `stage` 横裁）、整幕连续滚动正文、旁白成段、对白「角色名：台词」接排、场景分隔、内嵌选项、文末结算、页首「跳过并结算」。
+- 选项在正文流中展开回应；核心选择未完成时只显示「回到核心选择」，日常互动未完成时允许直接结算，同时提供「回到日常互动」。
+- 活动剧情 `EventStoryModal.tsx` 与好感短事件 `ShortStoryModal.tsx` 复用同一阅读器，不再各有独立弹窗排版。
+- 375px 可完整操作；按钮 ≥44px；键盘可聚焦正文滚动；支持 `prefers-reduced-motion`；Esc 关闭由 App 层统一处理。
 
 ### 旧内容迁移
 
@@ -150,7 +152,7 @@ CharacterStoryProgress {
 - 解锁/完成/奖励：`apps/starfall-game-core/src/economy.ts`
 - 动作：`apps/starfall-game-core/src/actions.ts`
 - 服务端产物：`apps/starfall-server/game-core.mjs`（由 `npm.cmd run build` 生成，不手改）
-- 档案/播放器：`apps/starfall-guild/src/components/CharacterStoryModal.tsx`
+- 档案/阅读器：`apps/starfall-guild/src/components/CharacterStoryModal.tsx`
 - 入口：`apps/starfall-guild/src/App.tsx`、`GachaPanel.tsx`、`GuildReview.tsx`
 - 测试：`apps/starfall-game-core/test/character-story.test.ts`
 
@@ -164,6 +166,8 @@ CharacterStoryProgress {
 - 服务端动作成功 / 拒绝 / 幂等。
 - `starfall-game-core` typecheck + test + build；`starfall-guild` typecheck + test + build；`starfall-server` `test:game`。
 - 浏览器实测：档案列表、五幕进度、选项、完成结算、5/5 标记、重看不发奖；375px 布局。
+- 阅读器改版实测：第一幕试读连续滚动、章首彩页、旁白合段、核心/日常选项、金币 +20、`characterStories` 写入、核心选择未完成时禁止结算、日常互动可跳过、重看显示「本幕已完成」；375×812 可读。
+- 活动剧情 `EventStoryModal` 已复用阅读器但当前无入口，只有 typecheck/build 覆盖；好感短事件已实测。
 
 未验证：
 
@@ -171,3 +175,20 @@ CharacterStoryProgress {
 - 真实玩家对五幕文本的接受度；需要试玩反馈。
 - 新美术素材（场景背景、透明立绘、表情差分）尚未制作。
 - 生产部署与云存档迁移未执行。
+- 现有 `stage` 图是单张不透明插画，章首裁切位置按通用 `50% 16%` 处理；不同角色构图是否合适仍需逐角色目检。
+
+## 8. 2026-12-13 阅读器改版
+
+用户试玩后反馈旧“剧场式播放器”不可接受：唯一背景是 `guild-hall`、`stage` 图不是透明立绘、没有表情差分，全屏暗背景中央贴一张竖版插画边缘生硬；第一幕约 389 行台词、逐句点「继续」，阅读被切成几百次点击。
+
+改版决策：
+
+1. 放弃视觉小说布局，改为章首彩页 + 纯文字连续滚动的一章小说。
+2. 对白「角色名：台词」接排，连续旁白合并为段落，场景切换用细线分隔。
+3. 选项内嵌正文流；选择后在原位展开回应，不再弹底部浮层。
+4. 核心选择未完成时禁止领取首通奖励；日常互动可跳过，但提供回跳入口；页首保留「跳过并结算」。
+5. 角色剧情、活动剧情、好感短事件统一到 `StoryReader.tsx`；阅读进度用 `ResizeObserver` + `rAF`，不再每次 render 计算；章节切换用 `useLayoutEffect` 在绘制前回到顶部。
+6. App 层焦点陷阱的可见性判断从 `offsetParent` 改为 `getClientRects()`，修复固定定位弹窗无法参与 Tab 循环的问题；关闭阅读器后焦点回到触发按钮。
+7. 不修改 `game-core` 数据结构、服务端动作、奖励或存档字段。
+
+独立评审：`docs/reviews/starfall-story-reader/`（ChatGPT 网页一轮设计/代码评审，原始回复与评审包已保存）。评审确认方向成立，主要修复项为滚动进度触发、选项结算语义、旁白/对白层级、焦点与 reduced motion；均已落入实现或记录为未验证项。

@@ -33,6 +33,7 @@ import { MonsterCard } from "./components/MonsterCard";
 import { GuildReview } from "./components/GuildReview";
 import { CharacterStoryModal } from "./components/CharacterStoryModal";
 import { MovieOverlay } from "./components/MovieOverlay";
+import { ShortStoryModal } from "./components/ShortStoryModal";
 import { RARITY_STYLE } from "./components/rarity";
 import {
   BANNERS,
@@ -508,9 +509,38 @@ export default function App() {
   const moodTimer = useRef<number | null>(null);
   const dialogTriggerRef = useRef<HTMLElement | null>(null);
   const dialogWasOpenRef = useRef(false);
+  const storyTriggerRef = useRef<HTMLElement | null>(null);
+  const storyArcTriggerRef = useRef<HTMLElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastVoiceRef = useRef(0);
   const clickLock = useRef(false);
+
+  function restoreFocus(
+    trigger: HTMLElement | null,
+    fallbackText: string,
+  ) {
+    window.requestAnimationFrame(() => {
+      if (trigger?.isConnected) {
+        trigger.focus();
+        return;
+      }
+      const fallback = [
+        ...document.querySelectorAll<HTMLElement>('[role="dialog"] button'),
+      ].find((button) => button.innerText.includes(fallbackText));
+      fallback?.focus();
+    });
+  }
+
+  function closeStory() {
+    setStoryCharacter(null);
+    restoreFocus(storyTriggerRef.current, "角色事件");
+  }
+
+  function closeStoryArc() {
+    setStoryArcCharacter(null);
+    setStoryArcPreview(false);
+    restoreFocus(storyArcTriggerRef.current, "专属剧情");
+  }
 
   function reactMood(next: Mood) {
     setMood(next);
@@ -559,12 +589,11 @@ export default function App() {
         return;
       }
       if (storyArcCharacter) {
-        setStoryArcCharacter(null);
-        setStoryArcPreview(false);
+        closeStoryArc();
         return;
       }
       if (storyCharacter) {
-        setStoryCharacter(null);
+        closeStory();
         return;
       }
       if (selectedCharacter) {
@@ -596,9 +625,11 @@ export default function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Tab") return;
+      const isVisible = (element: HTMLElement) =>
+        element.getClientRects().length > 0;
       const dialogs = [
         ...document.querySelectorAll<HTMLElement>('[role="dialog"]'),
-      ].filter((dialog) => dialog.offsetParent !== null);
+      ].filter(isVisible);
       const dialog = dialogs[dialogs.length - 1];
       if (!dialog) return;
       const focusables = [
@@ -607,7 +638,7 @@ export default function App() {
         ),
       ].filter(
         (element) =>
-          !element.hasAttribute("disabled") && element.offsetParent !== null,
+          !element.hasAttribute("disabled") && isVisible(element),
       );
       if (focusables.length === 0) return;
       const first = focusables[0];
@@ -1710,7 +1741,15 @@ export default function App() {
     notify("魔兽进化成功");
   }
 
-  function handleOpenStory(character: CharacterDef) {
+  function handleOpenStory(
+    character: CharacterDef,
+    trigger?: HTMLElement | null,
+  ) {
+    storyTriggerRef.current =
+      trigger ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     setStoryCharacter(character);
     if (accountRef.current?.loggedIn) {
       if (!saveRef.current.viewedStories?.includes(character.id)) {
@@ -1729,7 +1768,16 @@ export default function App() {
     }
   }
 
-  function handleOpenStoryArc(character: CharacterDef, preview = false) {
+  function handleOpenStoryArc(
+    character: CharacterDef,
+    preview = false,
+    trigger?: HTMLElement | null,
+  ) {
+    storyArcTriggerRef.current =
+      trigger ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     setStoryArcCharacter(character);
     setStoryArcPreview(preview);
   }
@@ -3172,8 +3220,12 @@ export default function App() {
                           {storyArc ? (
                             <button
                               type="button"
-                              onClick={() =>
-                                handleOpenStoryArc(selectedCharacter)
+                              onClick={(event) =>
+                                handleOpenStoryArc(
+                                  selectedCharacter,
+                                  false,
+                                  event.currentTarget,
+                                )
                               }
                               className="w-full rounded-2xl border border-fuchsia-300/25 bg-fuchsia-300/10 px-4 py-3 text-left transition hover:bg-fuchsia-300/15"
                             >
@@ -3193,8 +3245,11 @@ export default function App() {
                             (affection >= story.threshold ? (
                               <button
                                 type="button"
-                                onClick={() =>
-                                  handleOpenStory(selectedCharacter)
+                                onClick={(event) =>
+                                  handleOpenStory(
+                                    selectedCharacter,
+                                    event.currentTarget,
+                                  )
                                 }
                                 className="w-full rounded-2xl border border-fuchsia-300/25 bg-fuchsia-300/10 px-4 py-3 text-left transition hover:bg-fuchsia-300/15"
                               >
@@ -3264,55 +3319,11 @@ export default function App() {
       )}
 
       {storyCharacter && CHARACTER_STORIES[storyCharacter.id] && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${storyCharacter.name}角色事件`}
-        >
-          <div className="gold-frame max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-panel">
-            <div className="relative h-40 overflow-hidden">
-              <img
-                src={storyCharacter.art.stage}
-                alt={storyCharacter.name}
-                className="absolute inset-0 h-full w-full object-cover object-[50%_12%]"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-panel via-ink/40 to-transparent" />
-              <div className="absolute bottom-3 left-4 flex items-center gap-2">
-                <img
-                  src={storyCharacter.art.avatar}
-                  alt=""
-                  className="h-10 w-10 rounded-full border border-gold/30 object-cover"
-                />
-                <div>
-                  <p className="text-[9px] tracking-[0.25em] text-gold/60">
-                    角色事件 · 好感 {CHARACTER_STORIES[storyCharacter.id].threshold}
-                  </p>
-                  <p className="font-display text-xl text-parchment">
-                    {CHARACTER_STORIES[storyCharacter.id].title}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="space-y-3 p-5 text-[12px] leading-7 text-parchment/70">
-              {CHARACTER_STORIES[storyCharacter.id].paragraphs.map(
-                (paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
-                ),
-              )}
-            </div>
-            <div className="border-t border-white/5 p-4">
-              <button
-                type="button"
-                autoFocus
-                onClick={() => setStoryCharacter(null)}
-                className="min-h-11 w-full rounded-xl border border-gold/30 bg-gold/10 text-sm font-medium text-gold transition hover:bg-gold/20"
-              >
-                收下记录
-              </button>
-            </div>
-          </div>
-        </div>
+        <ShortStoryModal
+          character={storyCharacter}
+          story={CHARACTER_STORIES[storyCharacter.id]}
+          onClose={closeStory}
+        />
       )}
 
       {storyArcCharacter && (
@@ -3320,10 +3331,7 @@ export default function App() {
           save={save}
           character={storyArcCharacter}
           preview={storyArcPreview}
-          onClose={() => {
-            setStoryArcCharacter(null);
-            setStoryArcPreview(false);
-          }}
+          onClose={closeStoryArc}
           onCompleteAct={handleCompleteStoryAct}
         />
       )}
