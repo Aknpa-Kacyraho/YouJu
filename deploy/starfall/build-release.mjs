@@ -42,6 +42,7 @@ const SERVER_FILES = [
   "export-starfall-json.mjs",
   "import-starfall-json.mjs",
   "verify-export.mjs",
+  "verify-export-cli.mjs",
   "package.json",
 ];
 

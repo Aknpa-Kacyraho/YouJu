@@ -124,7 +124,7 @@ cp -a app/dist /opt/starfall/dist
 cd /opt/starfall/server
 STARFALL_DATA_DIR=/opt/starfall/data node migration-preflight.mjs
 STARFALL_DATA_DIR=/opt/starfall/data node migrate-to-sqlite.mjs
-STARFALL_DATA_DIR=/opt/starfall/data node verify-export.mjs
+STARFALL_DATA_DIR=/opt/starfall/data node verify-export-cli.mjs
 ```
 
 验收：
