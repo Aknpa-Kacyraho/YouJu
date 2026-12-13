@@ -40,6 +40,14 @@
 
 现有所有者 Session 已通过新服务验证；**全新游局 OAuth 登录、双设备并发**尚未执行，`release-state.json` 中 `fresh_oauth_verified=false`、`cross_device_verified=false`。
 
+## 3.1 后续验证
+
+- 真实点击「整理委托」：revision 8 → 9，金币 +87；刷新后读取 revision 11，`lastClickAt` 不变，数据从 SQLite 恢复。
+- 新 SQLite 备份：`/opt/starfall/backups/post-v1.0.0`；`integrity_check=ok`，`players=2`。
+- 健康检查 cron：`*/5 * * * * /opt/starfall/health-check.sh`，日志 `/opt/starfall/logs/health.log`。
+- 旧云存档写接口：`register=410`、`legacy_put=410`。
+- 仍未验证：全新 OAuth 登录、第二设备并发。
+
 ## 4. 旧数据与回滚
 
 - `cloud-saves.json`、`auth.json` 原样保留在 `/opt/starfall/data`；未执行 `cleanup-legacy.mjs`。

@@ -1,16 +1,23 @@
 #!/bin/bash
-set -euo pipefail
-mkdir -p /opt/starfall/backups
+# 星渡每日备份：SQLite 使用容器内 backup-db.mjs，旧 JSON 继续复制。
+set -u
 
-# SQLite 是服务器权威存档；WAL 模式下必须用 backup-db.mjs 做一致性快照。
+mkdir -p /opt/starfall/backups /opt/starfall/logs
+
+IMAGE=$(grep '^YOUJU_IMAGE=' /opt/youju/.env 2>/dev/null | cut -d= -f2)
+IMAGE=${IMAGE:-youju:0.9.19}
+
 if [ -f /opt/starfall/data/starfall.db ]; then
-  cd /opt/starfall/server
-  STARFALL_DATA_DIR=/opt/starfall/data \
-    BACKUP_DIR=/opt/starfall/backups \
-    node backup-db.mjs || echo "starfall db backup failed" >&2
+  docker run --rm \
+    --entrypoint node \
+    -e STARFALL_DATA_DIR=/opt/starfall/data \
+    -e BACKUP_DIR=/opt/starfall/backups \
+    -v /opt/starfall:/opt/starfall \
+    -w /opt/starfall/server \
+    "$IMAGE" backup-db.mjs >> /opt/starfall/logs/backup.log 2>&1 \
+    || echo "$(date -u +%FT%TZ) sqlite backup failed" >> /opt/starfall/logs/backup.log
 fi
 
-# 迁移前的旧 JSON（cloud-saves/auth/leaderboard）继续按旧规则保留。
 cp /opt/starfall/data/leaderboard.json "/opt/starfall/backups/leaderboard-$(date +%Y%m%d).json" 2>/dev/null || true
 cp /opt/starfall/data/cloud-saves.json "/opt/starfall/backups/cloud-saves-$(date +%Y%m%d).json" 2>/dev/null || true
 cp /opt/starfall/data/cloud-saves.json.bak "/opt/starfall/backups/cloud-saves-$(date +%Y%m%d).bak.json" 2>/dev/null || true

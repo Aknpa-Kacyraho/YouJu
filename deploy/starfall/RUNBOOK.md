@@ -1,5 +1,9 @@
 # 星渡 v1.0.0 生产 Runbook
 
+> 生产 host **没有 Node**；所有 `node` 命令必须通过 youju 容器执行：
+> `docker run --rm --env-file /opt/starfall/starfall.env -e STARFALL_DATA_DIR=/opt/starfall/data -v /opt/starfall:/opt/starfall -w /opt/starfall/server --entrypoint node youju:0.9.19 <script>`
+> 下文命令按逻辑书写；实际操作时套用上面的容器前缀。
+
 > 只由具备 VPS 管理权限的操作者执行。严禁把私钥、`.env`、同步码或真实存档放进发布包。
 > 本 runbook 的目标是：窗口前完成演练，窗口内冻结 → 备份 → 迁移 → 验证 → 切换；旧数据至少保留 30 天。
 
