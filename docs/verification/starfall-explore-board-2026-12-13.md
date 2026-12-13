@@ -4,7 +4,7 @@
 > 基线：`b70466d`（v1.0.1 生产版本 + cleanup 修复）+ 探索榜改动。
 > 外部讨论：`docs/reviews/starfall-explore-board/`。
 >
-> 2026-12-13 16:25 部署暂停：生产 `dist` 被另一个窗口替换为包含「角色专属剧情」的前端构建（`index-nbAmT2aJ.js`），`release-state.json` 仍为 v1.0.1。为避免回退对方功能，等待该窗口收尾后合并同一代码基线，再重新构建包含探索榜与角色剧情的 `dist` 上线。
+> 2026-12-13 16:25 部署暂停：生产 `dist` 被另一个窗口替换为包含「角色专属剧情」/Build 的前端构建（`index-nbAmT2aJ.js`），`release-state.json` 仍为 v1.0.1。主工作区仍有 9 个修改文件与 `BuildPanel`、`CharacterStoryModal`、`story-arcs.ts`、`story/`、`build.ts` 等未提交文件；生产前端包含 `characterStory.completeAct`，但生产 server 没有该 action。为避免回退或替对方验收未完成功能，等待该窗口提交代码并补齐服务端后，再合并同一基线、重构建包含探索榜与角色剧情的 `dist` 上线。
 
 ## 1. 上线范围
 
