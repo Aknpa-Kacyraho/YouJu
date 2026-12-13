@@ -9,7 +9,7 @@
 - P4-1 备份/恢复、P4-2 认证/权限/TOTP/限流、P4-3 P0/P1 是冻结范围；修改前说明理由并重新验收。UI 基础建设已收尾：只修实际 bug，不重开视觉规范重构。
 - 快速游戏：`artillery`、`auction`、`reverse-tavern`。`/api/games` 只列无 `internal`/`archived` 标签的定义，注册进 `registry.ts` 不等于公开；`night-rampart` 规则与测试已完成但刻意未注册、未接 UI，不要自行开放。长期游戏只有 internal `persistent-fixture`，生产“没有可创建的长期游戏”是预期。当前主推《落槌》《逆页酒馆》，炮术 v3 已上线但仍缺真实试玩；维护期新增游戏/玩法必须先提案、外部评审并经用户确认。
 - 总排行榜只聚合已结束且带 `ranked` 标签的快速游戏，只统计注册玩家；游客、机器人、练习局、取消局不计入。不要为了排行榜改各游戏的结束路径。
-- 《星渡公会》是独立部署：`apps/starfall-guild`（Vite SPA）+ `apps/starfall-server`（Node 原生 HTTP + SQLite）。登录游局账号后是**服务器权威存档**：每个有效操作一个事务，客户端只提交意图，禁用本地导入/恢复/重置；未登录仍是 localStorage 游客档，不进排行榜、不保证跨设备。旧同步码云存档已退役：写接口固定 410，GET 仅作旧数据兼容，不要恢复。账号只走一次性授权码接入，不共享游局 Cookie、Session、Prisma、房间制或总排行榜；数据/密钥在 `/opt/starfall/data/`，不要写进游局 `data/` 或数据库。架构见 `docs/design/starfall-authoritative-architecture.md`，部署见 `deploy/starfall/RUNBOOK.md`。
+- 《星渡公会》是独立部署：`apps/starfall-guild`（Vite SPA）+ `apps/starfall-server`（Node 原生 HTTP + SQLite）。登录游局账号后是**服务器权威存档**：每个有效操作一个事务，客户端只提交意图，禁用本地导入/恢复/重置；未登录仍是 localStorage 游客档，不进排行榜、不保证跨设备。旧同步码云存档已退役：写接口固定 410，GET 仅作旧数据兼容，不要恢复。账号只走一次性授权码接入，不共享游局 Cookie、Session、Prisma、房间制或总排行榜；数据/密钥在 `/opt/starfall/data/`，不要写进游局 `data/` 或数据库。架构见 `docs/design/starfall-authoritative-architecture.md`，部署见第 6 节。
 - `reverse-tavern` 是原创 IP，不得引入已出版原作的角色、地名、剧情或设定。六章已按 `docs/design/reverse-tavern-writing-bible.md` 定稿；保持日轻叙事、角色声音分开、选择有代价，禁止机械天降/设定说明会/纯中文网文腔。它是 `lifecycle: "daily"`：全员离线 5 分钟关闭，不按 60 分钟无行动/单玩家离线清理；玩家不能认输，管理员仍可强制结束。
 - Studio M2 媒体库仍为 Pending Production Acceptance；不开发 M2.1、不重构媒体存储，三项验收完成前不得标 `DONE / Production Accepted`。
 - 备份与联系方式范围已定：不做异地/离线副本和专用联系邮箱；`D:\YouJu-Backups` 只是同机 VPS 外副本，不要重新列为待办。
@@ -26,7 +26,7 @@
 - `data/youju.db` 是有状态开发库；跑 `dev` 前 `npx.cmd prisma migrate status`，需要时 `npm.cmd run db:migrate`，不要删除。禁止对真实库执行 `prisma migrate reset`、`prisma db push` 或直接编辑 SQLite；禁止 `docker compose down -v`、删除 `data`/`backups` 卷。
 - 改中文文件用 `edit`/`write` 工具；不要用 PowerShell `Get-Content -Raw`/`Set-Content` 写回，本机控制台编码会把 UTF-8 中文变成乱码。
 - 依赖固定版本：不要 `npm install <pkg>@latest`，不要 `npm audit fix --force`；认证固定 `better-auth@1.7.27`。升级 Next/React/Prisma/Tailwind/Better Auth 需单独立项并跑通完整验证。
-- 星渡：`cd apps/starfall-guild && npm.cmd run dev`（5173，strictPort）/ `npm.cmd run build`（tsc + vite）/ `npm.cmd run test`；`cd apps/starfall-game-core && npm.cmd run test`、`npm.cmd run build`（esbuild 生成 `apps/starfall-server/game-core.mjs`，改共享规则后必须重新 build）；`cd apps/starfall-server && npm.cmd test` 串行跑全部 mjs 套件，单套用 `test:game`、`test:ops`、`test:migrate`、`test:rehearsal`、`test:backup`、`test:kill`。本地 `node server.mjs`（8787）；Vite 把 `/api/auth`、`/api/cloud`、`/api/game` 代理到 8787，生产同源 `/api`。子应用测试脚本复用根 `node_modules`；主数据 `starfall.db`，Session 在 `auth.json`。
+- 星渡：`cd apps/starfall-guild && npm.cmd run dev`（5173，strictPort）/ `npm.cmd run build`（tsc + vite）/ `npm.cmd run test`；`cd apps/starfall-game-core && npm.cmd run test`、`npm.cmd run build`（esbuild 生成 `apps/starfall-server/game-core.mjs`，改共享规则后必须重新 build）；`cd apps/starfall-server && npm.cmd test` 串行跑全部 mjs 套件，单套用 `test:game`、`test:ops`、`test:migrate`、`test:rehearsal`、`test:backup`、`test:kill`。本地联调先 `node server.mjs`（8787）再起 guild，否则 Vite 代理 `/api/auth`、`/api/cloud`、`/api/game` 会 502；生产同源 `/api`。子应用测试脚本复用根 `node_modules`；主数据 `starfall.db`，Session 在 `auth.json`。
 - 本机 `D:\Ai Talk` 可直接用于美术/配音/剧情辅助（WanGP2/ComfyUI、AivisSpeech、SillyTavern/LMstudio），但不要修改其安装、模型和配置；生成物只作候选，采用后复制进仓库，并人工检查版权、一致性和体积。
 
 ## 2. 目录与依赖方向
@@ -37,7 +37,7 @@
 - `src/app/site/**`：个人站只读页面；不得 import `@/platform/*`、`@prisma/*`，不接数据库/Cookie/游局认证。ESLint 尚未强制该边界，但仍必须遵守。
 - `src/app/studio/**`：根域 Studio；媒体上传在 `/studio/api/media`，必须保持 `requireStudioAdmin` + 同源校验，不要改成公开或 Server Action。
 - `src/proxy.ts`：Next 16 Host 路由（不是 `middleware.ts`）；纯规则在 `src/lib/host-routing.ts`。
-- `deploy/`、`Caddyfile`、`docker-compose.yml`：生产部署；修改前读 `docs/ops.md`、`deploy/README.md`（6.1–6.4 是早期模板）和 `docs/decisions/p4-hub-routing.md`。星渡部署以 `deploy/starfall/RUNBOOK.md`/`ROLLBACK.md` 为准；`deploy/starfall/deploy.sh`、`deploy/starfall/starfall.service`、`deploy/starfall/Caddyfile` 是早期模板（生产 host 无 Node），不要按它们部署。
+- `deploy/`、`Caddyfile`、`docker-compose.yml`：生产部署；修改前读 `docs/ops.md`、`deploy/README.md`（6.1–6.4 是早期模板）和 `docs/decisions/p4-hub-routing.md`。`deploy/starfall/deploy.sh`、`starfall.service`、`Caddyfile` 是早期模板（生产 host 无 Node），不要按它们部署；实际流程见第 6 节。
 - `tools/coop-prototype/**`：独立本地规则原型，不接入 `src/**`、不当正式实现。
 - `apps/starfall-guild/**` 与 `apps/starfall-server/**`：独立构建/部署，不要塞进 `src/games`、`platform` 或游局 API。首页卡片由 `src/content/starfall-guild.ts` 和 `NEXT_PUBLIC_STARFALL_GUILD_URL` 控制；文案要与账号模式一致（服务器权威），不要写死“进度只保存在本机”。
 - `apps/starfall-game-core/**`：星渡共享纯规则/内容，guild 与 server 都引用它。改卡池/数值/角色只改这里，然后 `cd apps/starfall-game-core && npm.cmd run build` 重新生成 `apps/starfall-server/game-core.mjs`；不要直接改 guild 的 re-export 或手改生成物。
@@ -76,7 +76,7 @@
 - 音乐：`music.json` version 1；`sortOrder` 是唯一排序；`moment` 只显示「推荐」，不置顶；封面 URL、外链 Apple Music；站内不加载 audio/iframe。未确认删除由服务端拒绝，不要只依赖 checkbox。
 - 媒体：`data/media/<uuid>.<jpg|png|webp>`，索引 `data/studio/media.json`；上传走 `/studio/api/media` 原始 body（5 MiB，JPEG/PNG/WebP，禁 SVG/GIF），公开读取 `/media/:id`；删除被 Games/Music 引用时 409，旧 URL 继续有效。新增字段/格式必须同步 `MediaItem` schema、公开路由和备份 manifest 白名单。
 - 生产认证地址只用 `https://play.kacyraho.site`；Studio 用根域 `/studio/api/auth`，两套 Better Auth 共享 DB/secret，但 Cookie 不跨子域。星渡 Session 只在 `starfall.kacyraho.site`，不要设父域 Domain。`APP_URL` 必须与浏览器地址一致；生产 Cookie 必须 `Secure`、`HttpOnly`、`SameSite=Lax`；根域不得访问游局 `/api`。
-- `.env`、数据库、备份、`*.pem`/`*.key` 不提交；不读取、不回显、不复制私钥（含 `D:\YouJu-Secrets`）。发现泄露立即停止并报告；轮换 `BETTER_AUTH_SECRET` 会使全部 Session 失效，并要求 `admin:reset-2fa` 后重新绑定 TOTP。
+- `.env`、数据库、备份、`*.pem`/`*.key` 不提交；不复制、不回显私钥内容（含 `D:\YouJu-Secrets`）；SSH 部署只使用用户明确给出的 key 路径（如 `D:\Game\Opencode.pem`）并在授权范围内操作。发现泄露立即停止并报告；轮换 `BETTER_AUTH_SECRET` 会使全部 Session 失效，并要求 `admin:reset-2fa` 后重新绑定 TOTP。
 
 ## 5. 测试与 DoD
 
@@ -95,14 +95,13 @@
 - SSH/scp 偶发 `Connection closed`；scp 报错后先 `ls -lh` 确认远端文件。**VPS 上不要运行 `docker compose config` / `--format json`**：会明文输出 `BETTER_AUTH_SECRET`、数据库 URL 等 env；查状态用 `docker compose ps`、`docker inspect`、`docker exec`，必须看 env 时先脱敏。Windows 打星渡 `dist` 用 `tar.exe -a`；`Compress-Archive` 会写反斜杠，Linux `unzip` 拒绝。
 - 生产 Caddy 预演不要直接改 bind-mount 的 `/etc/caddy/Caddyfile`：把临时配置 `docker cp` 到容器 `/tmp`，`caddy reload --config /tmp/...`；测完 reload 原 `/etc/caddy/Caddyfile`。临时 app 必须用独立 DB/volume，不能写生产库。
 - 生产备份：DB `db:backup` cron 03:00；Studio `/opt/youju/studio-backup.sh` cron 03:20；星渡 `/opt/starfall/backup-leaderboard.sh` cron 03:30：先用容器内 `backup-db.mjs` 备份 `starfall.db`，再复制旧 JSON；`leaderboard-*` 14 天，`cloud-saves`/`auth`/`starfall-*.db` 30 天。`/opt/youju/studio-tools` 是只读源码挂载，改脚本后同步 VPS 源文件，不重建 app 镜像。
-- 星渡生产：外层 Caddy 在 `/opt/youju/Caddyfile` 的 `starfall.kacyraho.site` 块，经 `youju_default` 网络反代 `starfall-web:80` 与 `starfall-api:8787`。`starfall-web` 是独立 Caddy 容器，`/opt/starfall/dist` bind 到 `/srv`；`starfall-api` 复用 youju 镜像的 Node + `/opt/starfall/server` bind mount，数据 `/opt/starfall/data`，不发布端口。host 无 Node，所有 node 命令走 `docker run --rm --entrypoint node ...`；改 `.mjs` 后重建/重启 `starfall-api`，重建加 `--no-healthcheck`（继承的 healthcheck 查 3000 会误报）；`starfall.env` 必须 `600 ubuntu:ubuntu`。改静态站替换 `dist` 内容并重启/重载 `starfall-web`，不要替换目录（bind mount 绑定 inode）。发布包 `deploy/starfall/build-release.mjs` 的版本默认值不会跟 `package.json` 同步，必须显式传 `RELEASE_VERSION=X.Y.Z`；版本/阶段记录在 `/opt/starfall/release-state.json`，部署/回滚读 `RUNBOOK.md`、`ROLLBACK.md`，部署记录在 `docs/verification/starfall-v*.md`。
+- 星渡生产：外层 Caddy 在 `/opt/youju/Caddyfile` 的 `starfall.kacyraho.site` 块，经 `youju_default` 网络反代 `starfall-web:80` 与 `starfall-api:8787`。`starfall-web` 是独立 Caddy 容器，`/opt/starfall/dist` bind 到 `/srv`；`starfall-api` 复用 youju 镜像的 Node + `/opt/starfall/server` bind mount，数据 `/opt/starfall/data`，不发布端口。host 无 Node，所有 node 命令走 `docker run --rm --entrypoint node ...`；改 `.mjs` 后重建/重启 `starfall-api`，重建加 `--no-healthcheck`（继承的 healthcheck 查 3000 会误报）；`starfall.env` 必须 `600 ubuntu:ubuntu`。改静态站替换 `dist` 内容并重启/重载 `starfall-web`，不要替换目录（bind mount 绑定 inode）。发布包 `deploy/starfall/build-release.mjs` 的版本默认值不会跟 `package.json` 同步，必须显式传 `RELEASE_VERSION=X.Y.Z`；版本/阶段记录在 `/opt/starfall/release-state.json`，部署/回滚读 `RUNBOOK.md`、`ROLLBACK.md`，部署记录在 `docs/verification/starfall-v*.md`；发布包解压后先在容器内跑 `node scripts/verify-release.mjs .`，要求 `ok:true`。**发布范围必须与改动层一致**：`apps/starfall-game-core/**` 或 `apps/starfall-server/**` 有改动时，必须同时替换 `app/server` 并重启 `starfall-api`，不能只换 `dist`（v1.3.1 的点击冷却修复就因此晚了一版）；验收必须覆盖本次改动的行为，不能只看 health/静态入口。
 - 星渡迁移/清理：旧 `/api/cloud` 写接口保持 410，旧客户端 426 是刻意拦截策略，不要恢复。`cleanup-legacy.mjs --apply` 只允许不早于 2026-12-27（UTC），且必须同时满足基线 SHA-256 匹配 + `--confirm-delete-legacy-data` + 负责人批准；基线在 `/opt/starfall/legacy-cleanup-baseline.json`。`cleanup-operations.mjs` 每日 cron 清理 operations；幂等由独立 `action_receipts` 承担，不要给 receipts 贸然加 TTL。
-- **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，星渡发布必须有 `starfall-release-vX.Y.Z`，且 tag 指向实际部署的提交；只部署不打 tag 视为未完成。提交时只纳入本批部署相关文件，不要把其他任务的未提交改动混进来。回滚镜像也保留对应 tag。远端是 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
+- **版本对应**：生产镜像 `youju:X.Y.Z` 必须有同版本 Git tag `youju-X.Y.Z`，星渡发布必须有 `starfall-release-vX.Y.Z`，且 tag 指向实际部署的提交，`release-state.json` 的 `deploy_scope`/`server_version` 与实际部署文件一致（server-only 补丁也要单独记录）；只部署不打 tag 视为未完成。提交时只纳入本批部署相关文件，不要把其他任务的未提交改动混进来。回滚镜像也保留对应 tag。远端是 `Aknpa-Kacyraho/YouJu`，不要改成公开或强推。
 - Studio E2E 按 `docs/team/E2E-GUIDE.md`：不要向所有者索要生产密码/TOTP，不在生产建临时管理员；隔离库 + 临时 ADMIN + 正常 TOTP 绑定；Server Action 要等 POST 响应，不能只等 URL。
 - 协作流程见 `docs/team/PROTOCOL.md`，恢复/交接见 `docs/team/START.md`、`HANDOFF.md`；任务真相在 `docs/team/BOARD.md`（只放活跃任务，DONE 在 `docs/team/archive/`），会话注册在 `docs/team/sessions.json`，设计规范在 `docs/design/DESIGN-SYSTEM.md`；新窗口先读 BOARD。`/team` 默认只读状态检查，`/team-recover` 才续接下属。
 - `.opencode/` 被 gitignore：`team/*` subagent 与本地命令不会随 clone 存在；新环境需重建，不能假设子 agent 一定可用。
-- 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认。不擅自扩大范围；不静默修改已确认规则；不新增运行时依赖（先说明用途、替代方案、体积/维护风险并获确认）。
-- 不自动 commit/push；提交信息用 Conventional Commits；提交前 `npm.cmd run verify`。交付报告写清：改动、原因、影响范围、验证命令/结果、未验证部分、风险，以及是否涉及迁移/权限/投影/规则。
+- 讨论 vs 执行：分析/评审/诊断不自动改代码；明确要求实现才动手。重大决策（数据模型、认证、实时方案、部署形态、游戏规则、平台契约）先提案等确认；不擅自扩大范围、不静默修改已确认规则、不新增运行时依赖（先说明用途/替代方案/体积与维护风险）。不自动 commit/push；提交用 Conventional Commits，提交前 `npm.cmd run verify`；交付报告写清改动、原因、影响范围、验证命令/结果、未验证部分、风险，以及是否涉及迁移/权限/投影/规则。
 
 <!-- BEGIN:nextjs-agent-rules -->
 
