@@ -39,6 +39,10 @@
 /prisma/*.db-wal
 /prisma/*.db-shm
 
+# release artifacts
+/releases/
+/reports/
+
 # prisma generated client
 /src/generated/
 

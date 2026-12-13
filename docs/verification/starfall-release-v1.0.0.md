@@ -48,7 +48,15 @@
 - [ ] 真实 OAuth / 双设备验证
 - [ ] 旧数据 cleanup（至少延后 30 天，且需 dry-run）
 
-## 5. 生产切换摘要
+## 5. 生产交付状态
+
+- GPT Round 4 结论：生产切换 **NO-GO**。当前执行环境没有 VPS SSH 凭证（`Permission denied (publickey)`），也没有生产备份/隔离演练。
+- 已完成：自包含发布包、发布包校验器、生产只读 preflight、生产数据隔离演练脚本、RUNBOOK / ROLLBACK、本地测试报告。
+- 发布包位置：`releases/starfall-v1.0.0/` 与 `releases/starfall-v1.0.0.tar.gz`（不提交 Git）。
+- 下一步：由具备 VPS 权限的操作者执行 `RUNBOOK.md` 的窗口前演练；演练通过后再安排维护窗口。
+- 本次不 push 部署结果；旧数据 cleanup 不执行。
+
+## 6. 生产切换摘要
 
 1. 维护窗口；停止旧写入。
 2. 备份 `cloud-saves.json`、`auth.json`、`leaderboard.json`、`starfall.db`（如已存在），计算哈希并复制到 VPS 外。
@@ -58,7 +66,7 @@
 6. 部署 `dist`；smoke：登录、读档、点击、刷新、换设备。
 7. 观察 7 天；旧数据冻结，30 天内不 cleanup。
 
-## 6. 回滚
+## 7. 回滚
 
 - 代码回滚只适用于旧代码能读当前数据库 schema 的窗口；SQLite 上线并产生新数据后不能直接切回旧 JSON。
 - 数据回滚：停写 → 留档故障库 → 恢复部署前冷备 → `integrity_check` → 启动兼容版本。
