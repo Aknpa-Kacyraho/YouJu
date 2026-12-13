@@ -15,6 +15,7 @@ const child = spawn(process.execPath, ["server.mjs"], {
     PORT: String(port),
     STARFALL_DATA_DIR: dir,
     STARFALL_RATE_LIMIT: "1000",
+    STARFALL_LEGACY_CLOUD_WRITE: "1",
   },
   stdio: "ignore",
 });

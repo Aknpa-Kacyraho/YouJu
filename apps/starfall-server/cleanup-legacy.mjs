@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+/**
+ * 迁移后清理旧云存档（用户确认：迁移成功后立即删除活动数据）。
+ *
+ * - 先把 cloud-saves.json 复制到 migration-archive-<ts>/；
+ * - 清空 cloud-saves.json 的 accounts（账号云存档 + 同步码全部下线）；
+ * - 同时重写 .bak，防止被删账户从备份复活；
+ * - 不删除 auth.json（Session 仍需要）。
+ *
+ * 只应在 migrate-to-sqlite.mjs 成功、integrity_check 通过、冷备可读后运行。
+ */
+
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+
+const DATA_DIR = process.env.STARFALL_DATA_DIR ?? join(process.cwd(), "data");
+const CLOUD_FILE = join(DATA_DIR, "cloud-saves.json");
+const BACKUP_FILE = `${CLOUD_FILE}.bak`;
+const APPLY = process.argv.includes("--apply");
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+const archiveDir = join(DATA_DIR, `migration-archive-cleanup-${stamp}`);
+
+if (!DATA_DIR || resolve(DATA_DIR) === resolve("/")) {
+  console.error(JSON.stringify({ ok: false, error: "REFUSE_ROOT_DATA_DIR" }));
+  process.exit(1);
+}
+
+if (!existsSync(CLOUD_FILE)) {
+  console.log(JSON.stringify({ ok: true, removed: 0, reason: "FILE_MISSING" }));
+  process.exit(0);
+}
+
+function readAccounts(file) {
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    return parsed && typeof parsed === "object" && parsed.accounts
+      ? parsed.accounts
+      : {};
+  } catch {
+    return null;
+  }
+}
+
+const accounts = readAccounts(CLOUD_FILE);
+if (accounts === null) {
+  console.error(JSON.stringify({ ok: false, error: "CLOUD_FILE_CORRUPT" }));
+  process.exit(1);
+}
+const removed = Object.keys(accounts).length;
+
+if (!APPLY) {
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        dryRun: true,
+        wouldRemove: removed,
+        cloudFile: CLOUD_FILE,
+        hint: "确认后加 --apply 执行删除；执行前会写冷备。",
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
+
+mkdirSync(archiveDir, { recursive: true });
+copyFileSync(CLOUD_FILE, join(archiveDir, "cloud-saves-before-cleanup.json"));
+if (existsSync(BACKUP_FILE)) {
+  copyFileSync(BACKUP_FILE, join(archiveDir, "cloud-saves-before-cleanup.bak.json"));
+}
+
+const empty = JSON.stringify({ schemaVersion: 1, accounts: {} }, null, 2);
+function atomicWrite(target, text) {
+  const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(tmp, text, "utf8");
+  renameSync(tmp, target);
+}
+atomicWrite(BACKUP_FILE, empty);
+atomicWrite(CLOUD_FILE, empty);
+
+console.log(
+  JSON.stringify(
+    {
+      ok: true,
+      removed,
+      archiveDir,
+      cloudFile: CLOUD_FILE,
+      at: new Date().toISOString(),
+    },
+    null,
+    2,
+  ),
+);

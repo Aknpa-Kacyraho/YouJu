@@ -27,18 +27,45 @@ import {
   isSyncKey,
   validateSave,
 } from "./cloud-save.mjs";
+import { GameStore } from "./game-store.mjs";
+import { handleGameApi } from "./game-api.mjs";
+import {
+  AuthStore,
+  OAUTH_COOKIE,
+  OAUTH_TTL_MS,
+  SESSION_COOKIE,
+  SESSION_TTL_MS,
+  buildAuthorizeUrl,
+  createOAuthState,
+  deriveCloudKey,
+  exchangeAuthorizationCode,
+  parseCookies,
+  readOAuthState,
+  resolveAuthConfig,
+  resolveAuthSecret,
+  resolveCloudSecret,
+  safeCompare,
+  serializeCookie,
+} from "./auth.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 8787);
 const DATA_DIR = process.env.STARFALL_DATA_DIR ?? join(ROOT, "data");
 const DATA_FILE = join(DATA_DIR, "leaderboard.json");
 const cloudSaves = new CloudSaveStore();
+const gameStore = new GameStore({ file: join(DATA_DIR, "starfall.db") });
+const AUTH_CONFIG = resolveAuthConfig();
+const AUTH_SECRET = resolveAuthSecret(process.env, DATA_DIR);
+const CLOUD_SECRET = resolveCloudSecret(process.env, DATA_DIR);
+const authStore = new AuthStore({ dataDir: DATA_DIR, secret: AUTH_SECRET });
 const WEEK_TARGET = 20_000;
 const DAILY_LIMIT = 720;
 const DAILY_SUBMITS = 6;
 const MAX_SCORE = 150;
 const RATE_LIMIT = Number(process.env.STARFALL_RATE_LIMIT ?? 30);
 const RATE_WINDOW_MS = 60_000;
+// 同步码云存档已下线；默认拒绝写接口。仅本地旧接口测试显式开启。
+const LEGACY_CLOUD_WRITE = process.env.STARFALL_LEGACY_CLOUD_WRITE === "1";
 
 function defaultData() {
   return { players: {}, weeks: {} };
@@ -73,7 +100,7 @@ function dayKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-function json(res, status, body) {
+function json(res, status, body, extraHeaders = {}) {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
@@ -82,8 +109,24 @@ function json(res, status, body) {
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Content-Length": Buffer.byteLength(text),
+    ...extraHeaders,
   });
   res.end(text);
+}
+
+function redirect(res, location, cookies = []) {
+  const headers = {
+    Location: location,
+    "Cache-Control": "no-store",
+    "Content-Length": "0",
+  };
+  if (cookies.length > 0) headers["Set-Cookie"] = cookies;
+  res.writeHead(302, headers);
+  res.end();
+}
+
+function authError(res, status, code, message, extraHeaders = {}) {
+  json(res, status, { ok: false, error: { code, message } }, extraHeaders);
 }
 
 function readBody(req, limit = 4096) {
@@ -156,6 +199,184 @@ function windowLimited(map, key, limit, windowMs) {
   return entry.count > limit;
 }
 
+const authWindows = new Map();
+
+function sessionCookieOptions(maxAgeSeconds = SESSION_TTL_MS / 1000) {
+  return {
+    maxAge: maxAgeSeconds,
+    secure: AUTH_CONFIG.secureCookies,
+    path: "/",
+  };
+}
+
+function oauthCookieOptions(maxAgeSeconds = OAUTH_TTL_MS / 1000) {
+  return {
+    maxAge: maxAgeSeconds,
+    secure: AUTH_CONFIG.secureCookies,
+    path: "/api/auth/youju",
+  };
+}
+
+function currentSession(req) {
+  const cookies = parseCookies(req.headers.cookie);
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return null;
+  return authStore.getSession(token);
+}
+
+function isAllowedOrigin(req) {
+  const origin = req.headers.origin;
+  // 同源 fetch 通常带 Origin；少数客户端/隐私模式可能不带。
+  // Cookie 仍受 SameSite=Lax 保护，跨站 POST 不会携带，因此缺失时放行。
+  if (typeof origin !== "string" || !origin) return true;
+  return AUTH_CONFIG.allowedOrigins.includes(origin);
+}
+
+function sessionSetCookie(token) {
+  return serializeCookie(
+    SESSION_COOKIE,
+    token,
+    sessionCookieOptions(),
+  );
+}
+
+function clearSessionCookie() {
+  return serializeCookie(SESSION_COOKIE, "", {
+    ...sessionCookieOptions(0),
+  });
+}
+
+async function handleAuthApi(req, res, url) {
+  const ip = getClientIp(req);
+  const path = url.pathname;
+
+  if (path === "/api/auth/youju/start" && req.method === "GET") {
+    if (!AUTH_CONFIG.clientSecret) {
+      authError(res, 503, "AUTH_NOT_CONFIGURED", "账号登录尚未配置");
+      return;
+    }
+    if (windowLimited(authWindows, `start:${ip}`, 20, 60_000)) {
+      authError(res, 429, "RATE_LIMITED", "登录请求过于频繁，请稍后重试");
+      return;
+    }
+    const oauth = createOAuthState(AUTH_SECRET, {
+      redirectUri: AUTH_CONFIG.redirectUri,
+    });
+    const authorizeUrl = buildAuthorizeUrl({
+      youjuBaseUrl: AUTH_CONFIG.youjuBaseUrl,
+      redirectUri: AUTH_CONFIG.redirectUri,
+      state: oauth.state,
+      codeChallenge: oauth.challenge,
+    });
+    redirect(res, authorizeUrl, [
+      serializeCookie(OAUTH_COOKIE, oauth.cookie, oauthCookieOptions()),
+    ]);
+    return;
+  }
+
+  if (path === "/api/auth/youju/callback" && req.method === "GET") {
+    const clearOauth = serializeCookie(OAUTH_COOKIE, "", oauthCookieOptions(0));
+    if (windowLimited(authWindows, `callback:${ip}`, 20, 60_000)) {
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=error&reason=rate`, [
+        clearOauth,
+      ]);
+      return;
+    }
+    const cookies = parseCookies(req.headers.cookie);
+    const oauth = readOAuthState(AUTH_SECRET, cookies[OAUTH_COOKIE]);
+    const code = url.searchParams.get("code") ?? "";
+    const state = url.searchParams.get("state") ?? "";
+    if (
+      !oauth ||
+      !code ||
+      !state ||
+      !safeCompare(state, oauth.state) ||
+      oauth.redirectUri !== AUTH_CONFIG.redirectUri
+    ) {
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=error&reason=state`, [
+        clearOauth,
+      ]);
+      return;
+    }
+    if (!AUTH_CONFIG.clientSecret) {
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=error&reason=config`, [
+        clearOauth,
+      ]);
+      return;
+    }
+
+    const exchanged = await exchangeAuthorizationCode({
+      youjuBaseUrl: AUTH_CONFIG.youjuBaseUrl,
+      clientSecret: AUTH_CONFIG.clientSecret,
+      code,
+      redirectUri: AUTH_CONFIG.redirectUri,
+      codeVerifier: oauth.verifier,
+    });
+    if (!exchanged) {
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=error&reason=exchange`, [
+        clearOauth,
+      ]);
+      return;
+    }
+
+    try {
+      authStore.upsertAccount({
+        userId: exchanged.userId,
+        displayName: exchanged.displayName,
+      });
+      const session = authStore.createSession(exchanged.userId);
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=linked`, [
+        clearOauth,
+        sessionSetCookie(session.token),
+      ]);
+      console.log("starfall auth: account linked");
+    } catch (error) {
+      console.error("starfall auth: link failed", error?.message ?? error);
+      redirect(res, `${AUTH_CONFIG.appOrigin}/?account=error&reason=link`, [
+        clearOauth,
+      ]);
+    }
+    return;
+  }
+
+  if (path === "/api/auth/me" && req.method === "GET") {
+    const session = currentSession(req);
+    const configured = Boolean(AUTH_CONFIG.clientSecret);
+    json(res, 200, {
+      ok: true,
+      data: session
+        ? {
+            loggedIn: true,
+            configured,
+            playerId: session.playerId,
+            displayName: session.displayName,
+            expiresAt: session.expiresAt,
+          }
+        : { loggedIn: false, configured },
+    });
+    return;
+  }
+
+  if (path === "/api/auth/logout" && req.method === "POST") {
+    if (!isAllowedOrigin(req)) {
+      authError(res, 403, "FORBIDDEN", "来源无效");
+      return;
+    }
+    const cookies = parseCookies(req.headers.cookie);
+    const token = cookies[SESSION_COOKIE];
+    if (token) authStore.deleteSession(token);
+    json(
+      res,
+      200,
+      { ok: true, data: { loggedOut: true } },
+      { "Set-Cookie": clearSessionCookie() },
+    );
+    return;
+  }
+
+  authError(res, 404, "NOT_FOUND", "not found");
+}
+
 function cloudAuth(req) {
   const header = req.headers.authorization;
   if (typeof header !== "string") return null;
@@ -163,6 +384,23 @@ function cloudAuth(req) {
   if (!match) return null;
   const key = match[1];
   return isSyncKey(key) ? { key, hash: hashSyncKey(key) } : null;
+}
+
+function resolveCloudAuth(req) {
+  const bearer = cloudAuth(req);
+  if (bearer) return bearer;
+  const session = currentSession(req);
+  if (!session) return null;
+  const key = deriveCloudKey(CLOUD_SECRET, session.userId);
+  const hash = hashSyncKey(key);
+  // 账号云存档首次访问时自动建空存档，复用现有版本/校验/历史逻辑。
+  cloudSaves.ensure(hash);
+  return { key, hash, account: session };
+}
+
+function cloudMutationAllowed(req, auth) {
+  if (!auth?.account) return true;
+  return isAllowedOrigin(req);
 }
 
 function cloudError(res, status, code, message, extra = {}) {
@@ -306,6 +544,10 @@ function submit(week, body) {
 async function handleCloudApi(req, res, url) {
   try {
     if (req.method === "POST" && url.pathname === "/api/cloud/v1/register") {
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
       if (
         windowLimited(registerWindows, getClientIp(req), 10, 60 * 60 * 1000)
       ) {
@@ -318,7 +560,7 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/cloud/v1/save") {
-      const auth = cloudAuth(req);
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
         return;
@@ -337,9 +579,17 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "PUT" && url.pathname === "/api/cloud/v1/save") {
-      const auth = cloudAuth(req);
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
         return;
       }
       if (cloudRate(auth.hash, "upload", 10, 60 * 60 * 1000)) {
@@ -380,9 +630,17 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "DELETE" && url.pathname === "/api/cloud/v1/save") {
-      const auth = cloudAuth(req);
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
         return;
       }
       if (cloudRate(auth.hash, "delete", 3, 60 * 60 * 1000)) {
@@ -395,7 +653,7 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "GET" && url.pathname === "/api/cloud/v1/history") {
-      const auth = cloudAuth(req);
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
         return;
@@ -414,9 +672,13 @@ async function handleCloudApi(req, res, url) {
     }
 
     if (req.method === "POST" && url.pathname === "/api/cloud/v1/restore") {
-      const auth = cloudAuth(req);
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
         return;
       }
       if (cloudRate(auth.hash, "restore", 20, 60 * 60 * 1000)) {
@@ -462,9 +724,21 @@ async function handleCloudApi(req, res, url) {
       req.method === "POST" &&
       url.pathname === "/api/cloud/v1/rotate/prepare"
     ) {
-      const auth = cloudAuth(req);
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
+        return;
+      }
+      if (auth.account) {
+        cloudError(res, 400, "ACCOUNT_MODE", "账号云存档不支持更换同步码");
         return;
       }
       if (cloudRate(auth.hash, "rotate", 5, 60 * 60 * 1000)) {
@@ -484,9 +758,21 @@ async function handleCloudApi(req, res, url) {
       req.method === "POST" &&
       url.pathname === "/api/cloud/v1/rotate/confirm"
     ) {
-      const auth = cloudAuth(req);
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
+        return;
+      }
+      if (auth.account) {
+        cloudError(res, 400, "ACCOUNT_MODE", "账号云存档不支持更换同步码");
         return;
       }
       if (cloudRate(auth.hash, "rotate-confirm", 10, 60 * 60 * 1000)) {
@@ -521,9 +807,21 @@ async function handleCloudApi(req, res, url) {
 
     // 兼容旧前端：立即换码。新前端使用 prepare + confirm 两阶段流程。
     if (req.method === "POST" && url.pathname === "/api/cloud/v1/rotate") {
-      const auth = cloudAuth(req);
+      if (!LEGACY_CLOUD_WRITE) {
+        cloudError(res, 410, "CLOUD_SAVE_DISABLED", "同步码云存档已停用");
+        return;
+      }
+      const auth = resolveCloudAuth(req);
       if (!auth) {
         cloudError(res, 401, "UNAUTHORIZED", "同步码无效");
+        return;
+      }
+      if (!cloudMutationAllowed(req, auth)) {
+        cloudError(res, 403, "FORBIDDEN", "来源无效");
+        return;
+      }
+      if (auth.account) {
+        cloudError(res, 400, "ACCOUNT_MODE", "账号云存档不支持更换同步码");
         return;
       }
       if (cloudRate(auth.hash, "rotate", 5, 60 * 60 * 1000)) {
@@ -578,7 +876,9 @@ const server = createServer(async (req, res) => {
   }
   if (req.method === "GET" && url.pathname === "/api/leaderboard") {
     const week = url.searchParams.get("week") ?? weekKey();
-    const playerId = url.searchParams.get("playerId") ?? "";
+    const session = currentSession(req);
+    const playerId =
+      session?.playerId ?? url.searchParams.get("playerId") ?? "";
     json(res, 200, { ok: true, data: leaderboard(week, playerId) });
     return;
   }
@@ -586,6 +886,14 @@ const server = createServer(async (req, res) => {
     try {
       const body = JSON.parse(await readBody(req));
       const week = body.week ?? weekKey();
+      const session = currentSession(req);
+      if (session) {
+        if (!isAllowedOrigin(req)) {
+          json(res, 403, { ok: false, error: "来源无效" });
+          return;
+        }
+        body.playerId = session.playerId;
+      }
       const result = submit(week, body);
       if (result.error) {
         json(res, 400, { ok: false, error: result.error });
@@ -598,8 +906,29 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname.startsWith("/api/auth/")) {
+    await handleAuthApi(req, res, url);
+    return;
+  }
+
   if (url.pathname.startsWith("/api/cloud/")) {
     await handleCloudApi(req, res, url);
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/game/")) {
+    await handleGameApi(req, res, url, {
+      store: gameStore,
+      session: currentSession(req),
+      json,
+      readBody,
+      cloudSaves,
+      cloudSecret: CLOUD_SECRET,
+      deriveCloudKey,
+      hashSyncKey,
+      validateSave,
+      isAllowedOrigin,
+    });
     return;
   }
 

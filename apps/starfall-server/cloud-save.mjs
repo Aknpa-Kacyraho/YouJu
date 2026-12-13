@@ -24,7 +24,7 @@ const MAX_ACCOUNTS = 5000;
 const SYNC_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 const ROTATION_TTL_MS = 10 * 60 * 1000;
 const STORE_SCHEMA_VERSION = 1;
-const SUPPORTED_SAVE_VERSIONS = new Set([2]);
+const SUPPORTED_SAVE_VERSIONS = new Set([2, 3]);
 
 export class CloudStoreError extends Error {
   constructor(code, message) {
@@ -190,16 +190,44 @@ function validateSaveShape(save) {
   if (!isPlainObject(save)) return "存档格式无效";
   if (!SUPPORTED_SAVE_VERSIONS.has(save.version)) return "存档版本不兼容";
 
+  const timeKey = save.version === 3 ? "lastSettledAt" : "lastTickAt";
   for (const key of [
     "gold",
     "contracts",
     "memoryShards",
-    "lastTickAt",
+    timeKey,
     "lastClickAt",
     "lastDailyAt",
     "createdAt",
   ]) {
     if (!inRange(save[key], 0, 1e15)) return `存档字段 ${key} 无效`;
+  }
+
+  if (save.version === 3) {
+    if (
+      save.rulesVersion !== undefined &&
+      !isShortString(save.rulesVersion, 40)
+    ) {
+      return "规则版本无效";
+    }
+    if (
+      save.importedFrom !== undefined &&
+      !["local", "sync-code", "account-cloud"].includes(save.importedFrom)
+    ) {
+      return "导入来源无效";
+    }
+    if (
+      save.importedAt !== undefined &&
+      !inRange(save.importedAt, 0, 1e15)
+    ) {
+      return "导入时间无效";
+    }
+    if (
+      save.leaderboardResetAt !== undefined &&
+      !inRange(save.leaderboardResetAt, 0, 1e15)
+    ) {
+      return "排行榜重置时间无效";
+    }
   }
 
   if (!isPlainObject(save.items) || Object.keys(save.items).length > 500) {
@@ -686,6 +714,27 @@ export class CloudSaveStore {
     };
     atomicPersist(data);
     return { syncKey, revision: 0, createdAt: now };
+  }
+
+  ensure(keyHash) {
+    const data = load();
+    if (data.accounts[keyHash]) return;
+    if (accountCount(data) >= this.maxAccounts) {
+      throw new CloudStoreError("STORAGE_FULL", "云存档账户数量已达上限");
+    }
+    const now = Date.now();
+    data.accounts[keyHash] = {
+      id: randomUUID(),
+      createdAt: now,
+      updatedAt: now,
+      revision: 0,
+      checksum: null,
+      saveSize: 0,
+      save: null,
+      history: [],
+      pendingRotation: null,
+    };
+    atomicPersist(data);
   }
 
   get(keyHash) {

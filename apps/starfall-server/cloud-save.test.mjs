@@ -162,8 +162,17 @@ assert.equal(
   "存档角色条目无效",
 );
 assert.equal(
-  validateSave(makeSave({ version: 3 })),
+  validateSave(makeSave({ version: 4 })),
   "存档版本不兼容",
+);
+assert.equal(
+  validateSave({
+    ...makeSave(),
+    version: 3,
+    lastSettledAt: 1_000,
+    rulesVersion: "3.0.0",
+  }),
+  null,
 );
 assert.equal(
   validateSave(makeSave({ items: { desk: -1 } })),
