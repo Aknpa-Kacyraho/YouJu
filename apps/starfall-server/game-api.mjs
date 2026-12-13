@@ -16,10 +16,21 @@ import {
   GameStoreError,
   SEASON_ID,
 } from "./game-store.mjs";
-import { RULES_VERSION, migrateSave, ratePerSecond, weekKey } from "./game-core.mjs";
+import {
+  RULES_VERSION,
+  WEEKLY_GOAL_TIERS,
+  migrateSave,
+  ratePerSecond,
+  weekKey,
+} from "./game-core.mjs";
 
 const MAX_ACTION_BODY = 32 * 1024;
 const MAX_IMPORT_BODY = 300 * 1024;
+const WEEKLY_GLOBAL_TARGET =
+  WEEKLY_GOAL_TIERS[WEEKLY_GOAL_TIERS.length - 1].threshold;
+const LEADERBOARD_PUBLIC_LIMIT = 60;
+const LEADERBOARD_USER_LIMIT = 120;
+const LEADERBOARD_WINDOW_MS = 60 * 60 * 1000;
 
 const windows = new Map();
 
@@ -115,6 +126,60 @@ function parseAction(body) {
   return { ...payload, type: body.type };
 }
 
+function isValidWeekKey(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return false;
+  return weekKey(date.getTime()) === value;
+}
+
+function rankEntries(entries) {
+  let previous = null;
+  let rank = 0;
+  return entries.map((entry, index) => {
+    if (previous === null || entry.score !== previous) rank = index + 1;
+    previous = entry.score;
+    return { rank, name: entry.name, score: entry.score };
+  });
+}
+
+function leaderboardPayload(store, session, week) {
+  const board = store.getLeaderboard(week);
+  const weekly = rankEntries(
+    board.weekly.map((entry) => ({
+      name: entry.display_name,
+      score: entry.week_score,
+    })),
+  );
+  const overall = rankEntries(
+    board.overall.map((entry) => ({
+      name: entry.display_name,
+      score: entry.total,
+    })),
+  );
+  // me 始终表示当前周的个人状态；week 参数只影响公开榜单。
+  const me = session
+    ? store.getPlayerRank(weekKey(store.now()), session.playerId)
+    : null;
+  return {
+    week,
+    season: SEASON_ID,
+    target: WEEKLY_GLOBAL_TARGET,
+    progress: board.progress,
+    weekly,
+    overall,
+    me: me
+      ? {
+          name: me.name ?? session.displayName,
+          weekScore: me.weekScore,
+          total: me.total,
+          weeklyRank: me.weeklyRank,
+          overallRank: me.overallRank,
+        }
+      : null,
+  };
+}
+
 export async function handleGameApi(req, res, url, deps) {
   const {
     store,
@@ -127,6 +192,7 @@ export async function handleGameApi(req, res, url, deps) {
     hashSyncKey,
     validateSave,
     isAllowedOrigin,
+    getClientIp,
   } = deps;
 
   const clientHeader = req.headers["x-starfall-client"];
@@ -142,7 +208,11 @@ export async function handleGameApi(req, res, url, deps) {
     return;
   }
 
-  if (!session) {
+  const anonymousLeaderboard =
+    !session &&
+    req.method === "GET" &&
+    url.pathname === "/api/game/v1/leaderboard";
+  if (!session && !anonymousLeaderboard) {
     gameError(res, json, 401, "UNAUTHORIZED", "请先登录游局账号");
     return;
   }
@@ -156,7 +226,7 @@ export async function handleGameApi(req, res, url, deps) {
     return;
   }
 
-  const userId = session.userId;
+  const userId = session?.userId ?? null;
 
   if (req.method === "GET" && url.pathname === "/api/game/v1/state") {
     if (windowLimited(`state:${userId}`, 120, 60_000)) {
@@ -458,49 +528,33 @@ export async function handleGameApi(req, res, url, deps) {
   }
 
   if (req.method === "GET" && url.pathname === "/api/game/v1/leaderboard") {
-    if (windowLimited(`leaderboard:${userId}`, 60, 60 * 60 * 1000)) {
-      gameError(res, json, 429, "RATE_LIMITED", "读取排行榜过于频繁");
+    const clientIp =
+      typeof getClientIp === "function" ? getClientIp(req) : "unknown";
+    const limiterKey = session
+      ? `leaderboard:user:${session.userId}`
+      : `leaderboard:ip:${clientIp}`;
+    const limit = session ? LEADERBOARD_USER_LIMIT : LEADERBOARD_PUBLIC_LIMIT;
+    if (windowLimited(limiterKey, limit, LEADERBOARD_WINDOW_MS)) {
+      res.setHeader("Retry-After", "300");
+      gameError(res, json, 429, "RATE_LIMITED", "读取排行榜过于频繁", {
+        retryAfterSeconds: 300,
+      });
       return;
     }
-    const week = url.searchParams.get("week") ?? weekKey(store.now());
-    const board = store.getLeaderboard(week);
-    const weekly = board.weekly.map((entry, index) => ({
-      rank: index + 1,
-      name: entry.display_name,
-      score: entry.week_score,
-    }));
-    const overall = board.overall.map((entry, index) => ({
-      rank: index + 1,
-      name: entry.display_name,
-      score: entry.total,
-    }));
-    const weeklyRank =
-      board.weekly.findIndex((entry) => entry.player_id === session.playerId) + 1 || null;
-    const overallRank =
-      board.overall.findIndex((entry) => entry.player_id === session.playerId) + 1 || null;
-    const meRow = store.db
-      .prepare(
-        "SELECT week, week_score, total FROM leaderboard_scores WHERE season_id=? AND player_id=?",
-      )
-      .get(SEASON_ID, session.playerId);
+
+    const weekParam = url.searchParams.get("week");
+    let week = weekKey(store.now());
+    if (weekParam !== null) {
+      if (!isValidWeekKey(weekParam)) {
+        gameError(res, json, 400, "INVALID_WEEK", "周标识无效");
+        return;
+      }
+      week = weekParam;
+    }
+
     json(res, 200, {
       ok: true,
-      data: {
-        week,
-        target: 20_000,
-        progress: board.progress,
-        weekly,
-        overall,
-        me: meRow
-          ? {
-              name: session.displayName,
-              weekScore: meRow.week === week ? meRow.week_score : 0,
-              total: meRow.total,
-              weeklyRank,
-              overallRank,
-            }
-          : null,
-      },
+      data: leaderboardPayload(store, session, week),
     });
     return;
   }

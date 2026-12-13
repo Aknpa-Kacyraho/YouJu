@@ -68,6 +68,18 @@ async function request(path, options = {}) {
   return { status: response.status, body };
 }
 
+async function requestAnonymous(path, options = {}) {
+  const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers ?? {}),
+    },
+  });
+  const body = await response.json();
+  return { status: response.status, body };
+}
+
 try {
   const empty = await request("/api/game/v1/state");
   assert(empty.status === 404, `state before import ${empty.status}`);
@@ -99,6 +111,25 @@ try {
 
   const board = await request("/api/game/v1/leaderboard");
   assert(board.status === 200, "leaderboard");
+  assert(board.body.data.target === 1200, "S1 target");
+  assert(board.body.data.season === "S1", "S1 season");
+  assert(board.body.data.me?.name, "logged-in leaderboard me");
+
+  const anonymousBoard = await requestAnonymous("/api/game/v1/leaderboard");
+  assert(anonymousBoard.status === 200, "anonymous leaderboard");
+  assert(anonymousBoard.body.data.me === null, "anonymous me is null");
+  assert(anonymousBoard.body.data.target === 1200, "anonymous target");
+
+  const anonymousState = await requestAnonymous("/api/game/v1/state");
+  assert(anonymousState.status === 401, "anonymous state stays protected");
+
+  const retiredGet = await requestAnonymous("/api/leaderboard");
+  assert(retiredGet.status === 410, "legacy leaderboard GET retired");
+  const retiredPost = await requestAnonymous("/api/leaderboard/submit", {
+    method: "POST",
+    body: "{}",
+  });
+  assert(retiredPost.status === 410, "legacy leaderboard POST retired");
 
   const ack = await request("/api/game/v1/import/cleanup-ack", {
     method: "POST",

@@ -246,22 +246,8 @@ try {
   assert.equal(rotate.status, 400);
   assert.equal(rotate.body.error.code, "ACCOUNT_MODE");
 
-  // 排行榜使用账号身份，忽略客户端提交的 playerId。
-  const evilSubmit = await request("/api/leaderboard/submit", {
-    method: "POST",
-    headers: jsonHeaders({
-      Cookie: `sg_session=${session}`,
-      Origin: "https://evil.example",
-    }),
-    body: JSON.stringify({
-      playerId: "attacker-12345678",
-      name: "测试团长",
-      score: 12,
-    }),
-  });
-  assert.equal(evilSubmit.status, 403);
-
-  const submitted = await request("/api/leaderboard/submit", {
+  // 旧匿名排行榜已退役，客户端不能再直接提交分数。
+  const retiredSubmit = await request("/api/leaderboard/submit", {
     method: "POST",
     headers: jsonHeaders({
       Cookie: `sg_session=${session}`,
@@ -273,16 +259,20 @@ try {
       score: 12,
     }),
   });
-  assert.equal(submitted.status, 200);
-  const board = await request("/api/leaderboard", {
+  assert.equal(retiredSubmit.status, 410);
+  assert.equal(retiredSubmit.body.error.code, "LEADERBOARD_RETIRED");
+
+  const retiredBoard = await request("/api/leaderboard", {
+    headers: { Cookie: `sg_session=${session}` },
+  });
+  assert.equal(retiredBoard.status, 410);
+
+  const board = await request("/api/game/v1/leaderboard", {
     headers: { Cookie: `sg_session=${session}` },
   });
   assert.equal(board.status, 200);
-  assert.equal(board.body.data.me.weekScore, 12);
-  const attackerBoard = await request(
-    "/api/leaderboard?playerId=attacker-12345678",
-  );
-  assert.equal(attackerBoard.body.data.me, null);
+  assert.equal(board.body.data.me.weekScore, 0);
+  assert.equal(board.body.data.me.total, 0);
 
   // 第二次登录复用同一 playerId。
   const second = await login();

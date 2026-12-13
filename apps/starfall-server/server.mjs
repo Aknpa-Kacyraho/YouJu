@@ -8,13 +8,6 @@
  */
 
 import { createServer } from "node:http";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -51,54 +44,16 @@ import {
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT ?? 8787);
 const DATA_DIR = process.env.STARFALL_DATA_DIR ?? join(ROOT, "data");
-const DATA_FILE = join(DATA_DIR, "leaderboard.json");
 const cloudSaves = new CloudSaveStore();
 const gameStore = new GameStore({ file: join(DATA_DIR, "starfall.db") });
 const AUTH_CONFIG = resolveAuthConfig();
 const AUTH_SECRET = resolveAuthSecret(process.env, DATA_DIR);
 const CLOUD_SECRET = resolveCloudSecret(process.env, DATA_DIR);
 const authStore = new AuthStore({ dataDir: DATA_DIR, secret: AUTH_SECRET });
-const WEEK_TARGET = 20_000;
-const DAILY_LIMIT = 720;
-const DAILY_SUBMITS = 6;
-const MAX_SCORE = 150;
 const RATE_LIMIT = Number(process.env.STARFALL_RATE_LIMIT ?? 30);
 const RATE_WINDOW_MS = 60_000;
 // 同步码云存档已下线；默认拒绝写接口。仅本地旧接口测试显式开启。
 const LEGACY_CLOUD_WRITE = process.env.STARFALL_LEGACY_CLOUD_WRITE === "1";
-
-function defaultData() {
-  return { players: {}, weeks: {} };
-}
-
-function load() {
-  try {
-    if (!existsSync(DATA_FILE)) return defaultData();
-    return JSON.parse(readFileSync(DATA_FILE, "utf8"));
-  } catch {
-    return defaultData();
-  }
-}
-
-function save(data) {
-  mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = `${DATA_FILE}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2));
-  renameSync(tmp, DATA_FILE);
-}
-
-function weekKey(date = new Date()) {
-  const d = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()),
-  );
-  const day = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() - (day - 1));
-  return d.toISOString().slice(0, 10);
-}
-
-function dayKey(date = new Date()) {
-  return date.toISOString().slice(0, 10);
-}
 
 function json(res, status, body, extraHeaders = {}) {
   const text = JSON.stringify(body);
@@ -153,19 +108,6 @@ function readBody(req, limit = 4096) {
     });
     req.on("error", reject);
   });
-}
-
-function cleanName(value) {
-  if (typeof value !== "string") return null;
-  const name = value
-    .replace(/[\u0000-\u001f\u007f<>]/g, "")
-    .trim()
-    .slice(0, 16);
-  return name.length >= 2 ? name : null;
-}
-
-function safePlayerId(value) {
-  return typeof value === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(value);
 }
 
 const rate = new Map();
@@ -439,106 +381,6 @@ function cloudStoreFailure(res, error) {
   }
   console.error("starfall cloud save: unexpected error", error);
   cloudError(res, 500, "INTERNAL_ERROR", "云存档服务暂时不可用");
-}
-
-function rankPlayers(players, scoreKey) {
-  return Object.entries(players)
-    .map(([id, player]) => ({
-      id,
-      name: player.name,
-      score: player[scoreKey] ?? 0,
-      total: player.total ?? 0,
-    }))
-    .filter((player) => player.score > 0)
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-}
-
-function leaderboard(week, playerId) {
-  const data = load();
-  const weekly = rankPlayers(data.players, "weekScore");
-  const overall = rankPlayers(data.players, "total");
-  const me = playerId && data.players[playerId] ? data.players[playerId] : null;
-  const weekEntry = data.weeks[week] ?? { progress: 0 };
-  return {
-    week,
-    target: WEEK_TARGET,
-    progress: weekEntry.progress ?? 0,
-    weekly: weekly.slice(0, 50).map((player, index) => ({
-      rank: index + 1,
-      name: player.name,
-      score: player.score,
-    })),
-    overall: overall.slice(0, 50).map((player, index) => ({
-      rank: index + 1,
-      name: player.name,
-      score: player.score,
-    })),
-    me: me
-      ? {
-          name: me.name,
-          weekScore: me.weekScore ?? 0,
-          total: me.total ?? 0,
-          weeklyRank:
-            weekly.findIndex((player) => player.id === playerId) + 1 || null,
-          overallRank:
-            overall.findIndex((player) => player.id === playerId) + 1 || null,
-        }
-      : null,
-  };
-}
-
-function submit(week, body) {
-  if (!safePlayerId(body.playerId)) {
-    return { error: "playerId 无效" };
-  }
-  const name = cleanName(body.name);
-  if (!name) return { error: "昵称需要 2-16 个字符" };
-  const score = Number(body.score);
-  if (!Number.isInteger(score) || score < 1 || score > MAX_SCORE) {
-    return { error: "探索积分无效" };
-  }
-  if (week !== weekKey()) {
-    return { error: "只能提交本周探索积分" };
-  }
-
-  const data = load();
-  const player = data.players[body.playerId] ?? {
-    name,
-    total: 0,
-    week,
-    weekScore: 0,
-    daily: dayKey(),
-    dailyScore: 0,
-    dailySubmits: 0,
-    updatedAt: Date.now(),
-  };
-  if (player.daily !== dayKey()) {
-    player.daily = dayKey();
-    player.dailyScore = 0;
-    player.dailySubmits = 0;
-  }
-  if (player.week !== week) {
-    player.week = week;
-    player.weekScore = 0;
-  }
-  if (
-    player.dailyScore + score > DAILY_LIMIT ||
-    player.dailySubmits >= DAILY_SUBMITS
-  ) {
-    return { error: "今日探索积分已达上限" };
-  }
-  player.name = name;
-  player.week = week;
-  player.weekScore = (player.weekScore ?? 0) + score;
-  player.total = (player.total ?? 0) + score;
-  player.dailyScore += score;
-  player.dailySubmits += 1;
-  player.updatedAt = Date.now();
-  data.players[body.playerId] = player;
-  data.weeks[week] = data.weeks[week] ?? { progress: 0 };
-  data.weeks[week].progress = (data.weeks[week].progress ?? 0) + score;
-  save(data);
-  return { ok: true, score, weekScore: player.weekScore, total: player.total };
 }
 
 async function handleCloudApi(req, res, url) {
@@ -874,35 +716,17 @@ const server = createServer(async (req, res) => {
     json(res, 200, { ok: true, service: "starfall-leaderboard" });
     return;
   }
-  if (req.method === "GET" && url.pathname === "/api/leaderboard") {
-    const week = url.searchParams.get("week") ?? weekKey();
-    const session = currentSession(req);
-    const playerId =
-      session?.playerId ?? url.searchParams.get("playerId") ?? "";
-    json(res, 200, { ok: true, data: leaderboard(week, playerId) });
-    return;
-  }
-  if (req.method === "POST" && url.pathname === "/api/leaderboard/submit") {
-    try {
-      const body = JSON.parse(await readBody(req));
-      const week = body.week ?? weekKey();
-      const session = currentSession(req);
-      if (session) {
-        if (!isAllowedOrigin(req)) {
-          json(res, 403, { ok: false, error: "来源无效" });
-          return;
-        }
-        body.playerId = session.playerId;
-      }
-      const result = submit(week, body);
-      if (result.error) {
-        json(res, 400, { ok: false, error: result.error });
-        return;
-      }
-      json(res, 200, { ok: true, data: result });
-    } catch {
-      json(res, 400, { ok: false, error: "请求格式无效" });
-    }
+  if (
+    url.pathname === "/api/leaderboard" ||
+    url.pathname === "/api/leaderboard/submit"
+  ) {
+    json(res, 410, {
+      ok: false,
+      error: {
+        code: "LEADERBOARD_RETIRED",
+        message: "旧排行榜接口已退役，请刷新页面使用新版本",
+      },
+    });
     return;
   }
 
@@ -928,6 +752,7 @@ const server = createServer(async (req, res) => {
       hashSyncKey,
       validateSave,
       isAllowedOrigin,
+      getClientIp,
     });
     return;
   }
@@ -937,6 +762,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`starfall leaderboard listening on http://127.0.0.1:${PORT}`);
-  console.log(`data: ${DATA_FILE}`);
-  console.log(`week: ${weekKey()}, target: ${WEEK_TARGET}`);
+  console.log(`data: ${join(DATA_DIR, "starfall.db")}`);
 });

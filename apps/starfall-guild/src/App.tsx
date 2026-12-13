@@ -62,7 +62,6 @@ import {
   claimEventStoryReward,
   claimExpedition,
   claimMonsterMilestone as claimMonsterMilestoneSave,
-  claimWeeklyGoalReward,
   clickReward,
   createNewSave,
   completeEventStoryChapter,
@@ -111,13 +110,7 @@ import {
 } from "./game/save";
 import { sfx } from "./game/sound";
 import { clearCloudSyncKey } from "./game/cloud-save";
-import {
-  getPlayerId,
-  getPlayerName,
-  leaderboardEnabled,
-  setPlayerId,
-  submitExploreScore,
-} from "./game/leaderboard";
+import { getPlayerId, setPlayerId } from "./game/leaderboard";
 import type { ItemType, OfflineReport, PullResult, SaveState } from "./game/types";
 
 type Tab = "guild" | "gacha" | "characters" | "expedition";
@@ -1496,34 +1489,36 @@ export default function App() {
     });
   }
 
-  async function handleClaimWeeklyGoal(
-    tierId: string,
-    week: string,
-    progress: number,
-  ) {
-    const tier =
-      WEEKLY_GOAL_TIERS.find((entry) => entry.id === tierId) ??
-      PERSONAL_WEEKLY_TIERS.find((entry) => entry.id === tierId);
+  async function handleClaimWeeklyGoal(tierId: string) {
+    const personal = PERSONAL_WEEKLY_TIERS.some(
+      (entry) => entry.id === tierId,
+    );
+    const tier = (personal ? PERSONAL_WEEKLY_TIERS : WEEKLY_GOAL_TIERS).find(
+      (entry) => entry.id === tierId,
+    );
     if (!tier) return;
-    if (accountRef.current?.loggedIn) {
-      const kind = WEEKLY_GOAL_TIERS.some((entry) => entry.id === tierId)
-        ? "weekly"
-        : "personal";
-      const data = await dispatchAction("weekly.claim", { tierId, kind });
-      if (!data) return;
-      sfx.reveal();
-      notify(
-        `「${tier.label}」奖励：+${tier.gold} 金币 · +${tier.contracts} 契约 · +${tier.starlight} 星缘`,
-      );
+    if (!accountRef.current?.loggedIn) {
+      notify("登录游局账号后才能领取周目标奖励");
       return;
     }
-    const next = claimWeeklyGoalReward(current(), tier, week, progress);
-    if (!next) return;
-    apply(next);
+    const data = await dispatchAction("weekly.claim", {
+      tierId,
+      kind: personal ? "personal" : "weekly",
+    });
+    if (!data) return;
     sfx.reveal();
     notify(
       `「${tier.label}」奖励：+${tier.gold} 金币 · +${tier.contracts} 契约 · +${tier.starlight} 星缘`,
     );
+  }
+
+  async function handleRenamePlayer(name: string): Promise<boolean> {
+    if (!accountRef.current?.loggedIn) return false;
+    const data = await dispatchAction("profile.rename", { name });
+    if (!data) return false;
+    setLeaderboardVersion((version) => version + 1);
+    notify("昵称已更新，榜单将同步显示");
+    return true;
   }
 
   function handleDailyTaskAction(id: string) {
@@ -1727,18 +1722,6 @@ export default function App() {
       notify(
         `远征归来：+${formatNumber(result.reward.gold)} 金币 · +${result.reward.medals} 勋章 · ${result.reward.materialName} ×${result.reward.materialAmount} · +${result.reward.explorePoints} 探索积分`,
       );
-    }
-    if (leaderboardEnabled()) {
-      void submitExploreScore({
-        playerId: result.save.profileId ?? getPlayerId(),
-        name: getPlayerName(),
-        score: result.reward.explorePoints,
-      }).then((ok) => {
-        if (ok) setLeaderboardVersion((version) => version + 1);
-      });
-      window.setTimeout(() => {
-        window.dispatchEvent(new Event("starfall:leaderboard-refresh"));
-      }, 1000);
     }
   }
 
@@ -2156,7 +2139,9 @@ export default function App() {
                 <LeaderboardPanel
                   save={save}
                   refreshKey={leaderboardVersion}
+                  accountLoggedIn={accountLoggedIn}
                   onClaimWeekly={handleClaimWeeklyGoal}
+                  onRename={handleRenamePlayer}
                 />
               </>
             )}

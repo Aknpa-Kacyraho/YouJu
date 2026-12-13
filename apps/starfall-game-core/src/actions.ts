@@ -6,7 +6,6 @@ import {
   PERSONAL_WEEKLY_TIERS,
   WEEKLY_GOAL_TIERS,
   type BannerId,
-  type WeeklyGoalTier,
 } from "./content";
 import {
   CLICK_COOLDOWN_MS,
@@ -46,8 +45,10 @@ const MAX_CLICK_BATCH = 10;
 export interface RuleContext {
   now: number;
   random: () => number;
-  /** 全服周目标进度，由 API 层从排行榜表读取；规则包不访问数据库。 */
+  /** 全服周目标进度，由服务端从排行榜表读取；规则包不访问数据库。 */
   weeklyProgress?: number;
+  /** 玩家本周探索积分，与排行榜同源；缺省时回退到存档 exploreWeek。 */
+  personalWeekScore?: number;
   rulesVersion?: string;
 }
 
@@ -120,13 +121,6 @@ function cleanName(value: unknown): string | null {
     .trim()
     .slice(0, 16);
   return name.length >= 2 ? name : null;
-}
-
-function findWeeklyTier(tierId: string): WeeklyGoalTier | undefined {
-  return (
-    WEEKLY_GOAL_TIERS.find((entry) => entry.id === tierId) ??
-    PERSONAL_WEEKLY_TIERS.find((entry) => entry.id === tierId)
-  );
 }
 
 export function applyAction(
@@ -254,13 +248,25 @@ export function applyAction(
     }
 
     case "weekly.claim": {
-      const tier = findWeeklyTier(action.tierId);
+      const personalTier = PERSONAL_WEEKLY_TIERS.find(
+        (entry) => entry.id === action.tierId,
+      );
+      const globalTier = WEEKLY_GOAL_TIERS.find(
+        (entry) => entry.id === action.tierId,
+      );
+      const tier = personalTier ?? globalTier;
       if (!tier) return reject("ACTION_REJECTED", "周目标不存在");
       const week = weekKey(now);
-      const personal =
-        next.exploreWeek?.week === week ? next.exploreWeek.score : 0;
-      const progress =
-        action.kind === "personal" ? personal : (ctx.weeklyProgress ?? 0);
+      const personal = Number.isFinite(ctx.personalWeekScore)
+        ? (ctx.personalWeekScore as number)
+        : next.exploreWeek?.week === week
+          ? next.exploreWeek.score
+          : 0;
+      // 全服阶段是参与奖励：本周至少完成一次远征领取才可领取。
+      if (!personalTier && personal < 1) {
+        return reject("ACTION_REJECTED", "本周完成一次远征后才能领取全服奖励");
+      }
+      const progress = personalTier ? personal : (ctx.weeklyProgress ?? 0);
       const claimed = claimWeeklyGoalReward(next, tier, week, progress);
       if (!claimed) return reject("ACTION_REJECTED", "条件未达成或已领取");
       next = claimed;

@@ -751,9 +751,9 @@ var GACHA = {
   rShards: 10
 };
 var WEEKLY_GOAL_TIERS = [
-  { id: "spark", label: "\u661F\u706B", threshold: 5e3, gold: 200, contracts: 2, starlight: 2 },
-  { id: "tide", label: "\u661F\u6F6E", threshold: 12e3, gold: 300, contracts: 3, starlight: 3 },
-  { id: "sea", label: "\u661F\u6D77", threshold: 2e4, gold: 500, contracts: 5, starlight: 5 }
+  { id: "spark", label: "\u661F\u706B", threshold: 300, gold: 200, contracts: 2, starlight: 2 },
+  { id: "tide", label: "\u661F\u6F6E", threshold: 700, gold: 300, contracts: 3, starlight: 3 },
+  { id: "sea", label: "\u661F\u6D77", threshold: 1200, gold: 500, contracts: 5, starlight: 5 }
 ];
 var PERSONAL_WEEKLY_TIERS = [
   { id: "personal-300", label: "\u6D3B\u8DC3 I", threshold: 300, gold: 100, contracts: 1, starlight: 0 },
@@ -2128,9 +2128,6 @@ function cleanName(value) {
   const name = value.replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, 16);
   return name.length >= 2 ? name : null;
 }
-function findWeeklyTier(tierId) {
-  return WEEKLY_GOAL_TIERS.find((entry) => entry.id === tierId) ?? PERSONAL_WEEKLY_TIERS.find((entry) => entry.id === tierId);
-}
 function applyAction(state, action, ctx) {
   const now = Math.max(ctx.now, state.lastSettledAt);
   if (!action || typeof action !== "object" || typeof action.type !== "string") {
@@ -2237,11 +2234,20 @@ function applyAction(state, action, ctx) {
       break;
     }
     case "weekly.claim": {
-      const tier = findWeeklyTier(action.tierId);
+      const personalTier = PERSONAL_WEEKLY_TIERS.find(
+        (entry) => entry.id === action.tierId
+      );
+      const globalTier = WEEKLY_GOAL_TIERS.find(
+        (entry) => entry.id === action.tierId
+      );
+      const tier = personalTier ?? globalTier;
       if (!tier) return reject("ACTION_REJECTED", "\u5468\u76EE\u6807\u4E0D\u5B58\u5728");
       const week = weekKey(now);
-      const personal = next.exploreWeek?.week === week ? next.exploreWeek.score : 0;
-      const progress = action.kind === "personal" ? personal : ctx.weeklyProgress ?? 0;
+      const personal = Number.isFinite(ctx.personalWeekScore) ? ctx.personalWeekScore : next.exploreWeek?.week === week ? next.exploreWeek.score : 0;
+      if (!personalTier && personal < 1) {
+        return reject("ACTION_REJECTED", "\u672C\u5468\u5B8C\u6210\u4E00\u6B21\u8FDC\u5F81\u540E\u624D\u80FD\u9886\u53D6\u5168\u670D\u5956\u52B1");
+      }
+      const progress = personalTier ? personal : ctx.weeklyProgress ?? 0;
       const claimed = claimWeeklyGoalReward(next, tier, week, progress);
       if (!claimed) return reject("ACTION_REJECTED", "\u6761\u4EF6\u672A\u8FBE\u6210\u6216\u5DF2\u9886\u53D6");
       next = claimed;
