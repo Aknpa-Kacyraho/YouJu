@@ -84,13 +84,18 @@ async function startAuction(headers: Headers, code: string) {
   return { response, payload };
 }
 
-async function bid(headers: Headers, gameId: string, amount: number) {
+async function bid(
+  headers: Headers,
+  gameId: string,
+  amount: number,
+  actionId: string = crypto.randomUUID(),
+) {
   return gameActionRoute(
     request(`/api/games/${gameId}/actions`, {
       method: "POST",
       headers,
       body: {
-        actionId: crypto.randomUUID(),
+        actionId,
         type: "bid",
         payload: { amount },
       },
@@ -179,5 +184,100 @@ describe("auction simultaneous bids", () => {
     expect(own.game.view.players[0]).not.toHaveProperty("contract");
     expect(own.game.view.players[1]).not.toHaveProperty("contract");
     expect(own.game.view.players[2]).not.toHaveProperty("contract");
+  });
+
+  it("rejects an over-cash bid before it enters the submission table", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startAuction(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+
+    const rejected = await bid(p1.headers, gameId, 101);
+    expect(rejected.status).toBe(422);
+    const rejectedPayload = (await rejected.json()) as {
+      error: { code: string; details?: { ruleCode?: string } };
+    };
+    expect(rejectedPayload.error.code).toBe("INVALID_ACTION");
+    expect(rejectedPayload.error.details?.ruleCode).toBe("BID_EXCEEDS_CASH");
+    expect(
+      await prisma.gameActionSubmission.count({ where: { gameId } }),
+    ).toBe(0);
+
+    const valid = await bid(p2.headers, gameId, 10);
+    expect(valid.status).toBe(200);
+    expect(
+      ((await valid.json()) as { data: { pending: boolean } }).data.pending,
+    ).toBe(true);
+  });
+
+  it("keeps pending=true when the same actionId is retried before settlement", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startAuction(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+    const actionId = crypto.randomUUID();
+
+    const first = await bid(p1.headers, gameId, 10, actionId);
+    expect(first.status).toBe(200);
+
+    const retry = await bid(p1.headers, gameId, 10, actionId);
+    expect(retry.status).toBe(200);
+    const retryPayload = (await retry.json()) as {
+      data: { idempotent: boolean; pending: boolean; submittedSeats: number[] };
+    };
+    expect(retryPayload.data.idempotent).toBe(true);
+    expect(retryPayload.data.pending).toBe(true);
+    expect(retryPayload.data.submittedSeats).toEqual([0]);
+  });
+
+  it("does not deadlock when a previous round's actionId is replayed", async () => {
+    const p1 = await signInGuest();
+    const p2 = await signInGuest();
+    const code = await createRoom(p1.headers, 2);
+    await joinRoom(p2.headers, code);
+    const started = await startAuction(p1.headers, code);
+    const gameId = started.payload.data!.gameId;
+    const reused = crypto.randomUUID();
+
+    const roundOneA = await bid(p1.headers, gameId, 10, reused);
+    expect(roundOneA.status).toBe(200);
+    const roundOneB = await bid(p2.headers, gameId, 20);
+    expect(roundOneB.status).toBe(200);
+    expect((await view(p1.headers, gameId)).game.revision).toBe(1);
+
+    // 第二轮重放上一轮 actionId：按幂等处理，不能重新进入提交表。
+    const replay = await bid(p1.headers, gameId, 30, reused);
+    expect(replay.status).toBe(200);
+    const replayPayload = (await replay.json()) as {
+      data: { idempotent: boolean; revision: number; pending: boolean };
+    };
+    expect(replayPayload.data.idempotent).toBe(true);
+    expect(replayPayload.data.revision).toBe(1);
+    expect(replayPayload.data.pending).toBe(false);
+    expect(
+      await prisma.gameAction.count({ where: { gameId } }),
+    ).toBe(2);
+    expect(
+      await prisma.gameActionSubmission.count({ where: { gameId } }),
+    ).toBe(0);
+
+    // 对手照常提交仍会等待本轮；p1 用新 actionId 补交后正常结算。
+    const roundTwoB = await bid(p2.headers, gameId, 5);
+    expect(roundTwoB.status).toBe(200);
+    expect(
+      ((await roundTwoB.json()) as { data: { pending: boolean } }).data.pending,
+    ).toBe(true);
+
+    const roundTwoA = await bid(p1.headers, gameId, 30);
+    expect(roundTwoA.status).toBe(200);
+    const roundTwoPayload = (await roundTwoA.json()) as {
+      data: { pending: boolean; revision: number };
+    };
+    expect(roundTwoPayload.data.pending).toBe(false);
+    expect(roundTwoPayload.data.revision).toBe(2);
   });
 });

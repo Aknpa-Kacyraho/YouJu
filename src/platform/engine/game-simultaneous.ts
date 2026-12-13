@@ -8,6 +8,7 @@ import { roomHub } from "@/platform/realtime/room-hub";
 import { assertJsonSerializable } from "@/games/shared/json";
 import { isPracticeBot } from "./bots";
 import {
+  normalizeGameOutcome,
   parseGameState,
   readRuntimeStatus,
   requireGameDefinition,
@@ -74,6 +75,40 @@ export async function applySimultaneousAction(
             select: { revision: true, status: true },
           });
           if (!current) throw new AppError("NOT_FOUND", 404, "对局不存在");
+          const seats = await pendingSeats(tx, gameId, current.revision);
+          return {
+            gameId,
+            revision: current.revision,
+            status: current.status,
+            finished: current.status === "FINISHED",
+            idempotent: true,
+            // 重复提交只可能发生在结算之前：仍要等未提交的座位。
+            pending: seats.length < game.players.length,
+            submittedSeats: seats,
+            roomEvent: null,
+          };
+        }
+
+        // 本轮已结算时提交记录会转入 gameAction 审计表。旧 actionId 不能再
+        // 进入新轮，否则结算写审计时会撞 (gameId, actionId) 唯一约束，
+        // 整个结算事务回滚，对局会永久卡住。这里把命中历史行动的请求按
+        // 幂等处理，返回当前最新状态而不是重复写入。
+        const archived = await tx.gameAction.findUnique({
+          where: { gameId_actionId: { gameId, actionId: input.actionId } },
+          select: { actorId: true, type: true },
+        });
+        if (archived) {
+          if (
+            archived.actorId !== input.actorId ||
+            archived.type !== input.type
+          ) {
+            throw new AppError("CONFLICT", 409, "actionId 已被其他行动使用");
+          }
+          const current = await tx.game.findUnique({
+            where: { id: gameId },
+            select: { revision: true, status: true },
+          });
+          if (!current) throw new AppError("NOT_FOUND", 404, "对局不存在");
           return {
             gameId,
             revision: current.revision,
@@ -103,6 +138,30 @@ export async function applySimultaneousAction(
         });
         if (existing) {
           throw new AppError("CONFLICT", 409, "本轮已提交，不能重复提交");
+        }
+
+        const state = parseGameState(
+          definition,
+          game.state,
+          game.schemaVersion,
+        );
+        const validation = definition.validateAction?.(
+          state,
+          { actionId: input.actionId, type: input.type, payload: input.payload },
+          { now, actor: { userId: input.actorId, seat: actor.seat } },
+        );
+        if (validation) {
+          throw new AppError(
+            "INVALID_ACTION",
+            422,
+            validation.message,
+            {
+              ruleCode: validation.code,
+              ...(validation.details === undefined
+                ? {}
+                : { details: validation.details }),
+            },
+          );
         }
 
         await tx.gameActionSubmission.create({
@@ -147,7 +206,6 @@ export async function applySimultaneousAction(
           orderBy: { seat: "asc" },
         });
 
-        const state = parseGameState(definition, game.state);
         const botActions = botAction
           ? botSeats.map((player) => {
               const action = botAction(state, player.seat, { now });
@@ -213,6 +271,7 @@ export async function applySimultaneousAction(
           },
           data: {
             state: change.state as Prisma.InputJsonValue,
+            schemaVersion: definition.stateVersion,
             revision: nextRevision,
             status: finished ? "FINISHED" : "ACTIVE",
             phase: runtime.phase,
@@ -220,7 +279,9 @@ export async function applySimultaneousAction(
               ? new Date(runtime.deadlineAt)
               : null,
             outcome: change.outcome
-              ? (change.outcome as unknown as Prisma.InputJsonValue)
+              ? (normalizeGameOutcome(
+                  change.outcome,
+                ) as unknown as Prisma.InputJsonValue)
               : undefined,
             finishedAt: finished ? new Date(now) : undefined,
           },
@@ -337,6 +398,32 @@ export async function applySimultaneousAction(
       if (error instanceof AppError) throw error;
 
       if ((error as { code?: string }).code === "P2002") {
+        // 可能是结算写审计时撞到历史 actionId，也可能是并发重复提交。
+        // 已完成结算的同一行动按幂等返回，避免玩家永久卡在冲突上。
+        const archived = await prisma.gameAction.findUnique({
+          where: { gameId_actionId: { gameId, actionId: input.actionId } },
+          select: { actorId: true, type: true },
+        });
+        if (
+          archived &&
+          archived.actorId === input.actorId &&
+          archived.type === input.type
+        ) {
+          const game = await prisma.game.findUnique({
+            where: { id: gameId },
+            select: { revision: true, status: true },
+          });
+          if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
+          return {
+            gameId,
+            revision: game.revision,
+            status: game.status,
+            finished: game.status === "FINISHED",
+            idempotent: true,
+            pending: false,
+            submittedSeats: [],
+          };
+        }
         throw new AppError("CONFLICT", 409, "行动冲突，请重试");
       }
 

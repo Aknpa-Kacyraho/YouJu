@@ -64,15 +64,24 @@ export function createGameState(
 export function parseGameState(
   definition: AnyGameDefinition,
   input: unknown,
+  storedVersion?: number,
 ): unknown {
   let state: unknown;
   try {
-    // 状态自带的 version 是游戏自己的 schema 版本。平台在读取时负责
-    // 把旧版本状态迁到当前版本，避免升级后进行中的对局直接不可用。
-    const savedVersion =
+    // 版本优先级：state 内部 version 是结构真实版本；旧数据缺少该字段时
+    // 才回退到数据库 Game.schemaVersion。迁移逻辑保持幂等。
+    const internalVersion =
       input && typeof input === "object" && "version" in input
         ? (input as { version?: unknown }).version
         : undefined;
+    const savedVersion =
+      typeof internalVersion === "number"
+        ? internalVersion
+        : typeof storedVersion === "number" &&
+            Number.isInteger(storedVersion) &&
+            storedVersion > 0
+          ? storedVersion
+          : undefined;
     if (
       typeof savedVersion === "number" &&
       savedVersion !== definition.stateVersion &&
@@ -114,6 +123,22 @@ export function readRuntimeStatus(
     throw new AppError("INTERNAL", 500, "对局状态不可用");
   }
   return status;
+}
+
+/**
+ * 游戏自然结束时通常只写 winnerSeats/reason/summary；平台补上统一的
+ * endReason/result，保证新旧对局的赛后数据形状一致。旧字段原样保留。
+ */
+export function normalizeGameOutcome(outcome: unknown): unknown {
+  if (!outcome || typeof outcome !== "object" || Array.isArray(outcome)) {
+    return outcome;
+  }
+  const record = outcome as Record<string, unknown>;
+  return {
+    ...record,
+    endReason: record.endReason ?? "NORMAL",
+    result: record.result ?? "COMPLETED",
+  };
 }
 
 export function projectGameView(

@@ -103,7 +103,7 @@ export async function getGameView(
 
   const player = assertPlayer(game, userId);
   const definition = requireGameDefinition(game.gameType);
-  const state = parseGameState(definition, game.state);
+  const state = parseGameState(definition, game.state, game.schemaVersion);
   const runtime = readRuntimeStatus(definition, state);
   const viewer: Viewer = {
     kind: "player",
@@ -150,7 +150,7 @@ export async function getGameAccess(
   }
 
   const definition = requireGameDefinition(game.gameType);
-  const state = parseGameState(definition, game.state);
+  const state = parseGameState(definition, game.state, game.schemaVersion);
   const runtime = readRuntimeStatus(definition, state);
 
   return {

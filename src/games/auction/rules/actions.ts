@@ -1,6 +1,9 @@
 import type {
+  ActionContext,
+  GameAction,
   GameContext,
   GameResult,
+  GameRuleError,
   RoundAction,
   StateChange,
 } from "../../contract";
@@ -16,6 +19,44 @@ import {
 
 function error(code: string, message: string) {
   return { ok: false as const, error: { code, message } };
+}
+
+function bidError(
+  state: AuctionState,
+  seat: number,
+  action: GameAction,
+): GameRuleError | null {
+  if (state.phase === "finished") {
+    return { code: "FINISHED", message: "对局已结束" };
+  }
+  if (action.type !== "bid") {
+    return { code: "INVALID_ACTION_TYPE", message: "只接受出价" };
+  }
+  const amount = action.payload.amount;
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0) {
+    return { code: "INVALID_PAYLOAD", message: "出价必须是非负整数" };
+  }
+  const player = state.players.find((entry) => entry.seat === seat);
+  if (!player) {
+    return { code: "INVALID_SEAT", message: "座位不存在" };
+  }
+  if (amount > player.cash) {
+    return { code: "BID_EXCEEDS_CASH", message: "出价不能超过现金" };
+  }
+  return null;
+}
+
+/**
+ * 同时行动提交前校验：非法出价在进入提交表前就被拒绝。
+ * 否则要等全员提交后 resolveRound 才失败，整个结算事务回滚，
+ * 非法玩家的提交又因 (gameId, round, seat) 唯一约束无法覆盖。
+ */
+export function validateAuctionAction(
+  state: AuctionState,
+  action: GameAction,
+  ctx: ActionContext,
+): GameRuleError | null {
+  return bidError(state, ctx.actor.seat, action);
 }
 
 function contractDone(player: AuctionPlayerState): boolean {
@@ -89,18 +130,11 @@ export function resolveAuctionRound(
 
   const bids = new Map<number, number>();
   for (const item of actions) {
-    if (item.action.type !== "bid") {
-      return error("INVALID_ACTION_TYPE", "只接受出价");
+    const validation = bidError(state, item.seat, item.action);
+    if (validation) {
+      return { ok: false, error: validation };
     }
-    const amount = item.action.payload.amount;
-    if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0) {
-      return error("INVALID_PAYLOAD", "出价必须是非负整数");
-    }
-    const player = state.players.find((entry) => entry.seat === item.seat);
-    if (!player) return error("INVALID_SEAT", "座位不存在");
-    if (amount > player.cash) {
-      return error("BID_EXCEEDS_CASH", "出价不能超过现金");
-    }
+    const amount = item.action.payload.amount as number;
     if (bids.has(item.seat)) {
       return error("DUPLICATE_SEAT", "同一座位提交了多次");
     }

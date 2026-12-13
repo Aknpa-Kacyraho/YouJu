@@ -262,11 +262,26 @@ describe("P2-A room to game lifecycle", () => {
       finished: true,
     });
 
+    // 幂等响应必须以当前 revision 为准，不能把客户端带回旧版本。
+    const replayAfterProgress = await applyGameAction(gameId, {
+      actionId: "action-1",
+      type: "add",
+      payload: { amount: 2 },
+      actorId: host.id,
+    });
+    expect(replayAfterProgress).toMatchObject({
+      revision: 2,
+      status: "FINISHED",
+      idempotent: true,
+    });
+
     const game = await prisma.game.findUniqueOrThrow({ where: { id: gameId } });
     expect(game.status).toBe("FINISHED");
     expect(game.outcome).toMatchObject({
       winnerSeats: [0],
       reason: "分数最高",
+      endReason: "NORMAL",
+      result: "COMPLETED",
     });
     expect(
       await prisma.gameAction.count({ where: { gameId } }),

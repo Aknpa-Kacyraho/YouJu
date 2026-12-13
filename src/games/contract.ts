@@ -164,6 +164,16 @@ export interface GameDefinition<TState, TView> {
   /** 练习模式：机器人座位的行动；纯函数，不得读取真实隐藏状态。 */
   botAction?(state: TState, seat: number, ctx: GameContext): GameAction;
 
+  /**
+   * 可选：同时行动提交前的单行动校验。用于在写入提交表前拒绝明显非法
+   * 的行动，避免全员提交后结算失败、把对局卡在当前轮。
+   */
+  validateAction?(
+    state: TState,
+    action: GameAction,
+    ctx: ActionContext,
+  ): GameRuleError | null;
+
   /** 同时行动游戏必须实现：全员提交后统一结算一次。纯函数，无 IO。 */
   resolveRound?(
     state: TState,
@@ -208,6 +218,11 @@ export interface AnyGameDefinition {
     ctx: ActionContext,
   ): GameResult<StateChange<unknown>>;
   botAction?(state: unknown, seat: number, ctx: GameContext): GameAction;
+  validateAction?(
+    state: unknown,
+    action: GameAction,
+    ctx: ActionContext,
+  ): GameRuleError | null;
   resolveRound?(
     state: unknown,
     actions: readonly RoundAction[],

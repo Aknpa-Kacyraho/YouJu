@@ -6,6 +6,7 @@ import { gameHub } from "@/platform/realtime/game-hub";
 import { roomHub } from "@/platform/realtime/room-hub";
 import { assertJsonSerializable } from "@/games/shared/json";
 import {
+  normalizeGameOutcome,
   parseGameState,
   readRuntimeStatus,
   requireGameDefinition,
@@ -23,12 +24,11 @@ function isRetryableWriteConflict(error: unknown): boolean {
 
 function idempotentResult(
   gameId: string,
-  game: { status: "ACTIVE" | "FINISHED" },
-  revision: number,
+  game: { status: "ACTIVE" | "FINISHED"; revision: number },
 ): GameActionResult {
   return {
     gameId,
-    revision,
+    revision: game.revision,
     status: game.status,
     finished: game.status === "FINISHED",
     idempotent: true,
@@ -72,7 +72,7 @@ async function applySequentialAction(
             throw new AppError("CONFLICT", 409, "actionId 已被其他行动使用");
           }
           return {
-            ...idempotentResult(gameId, game, duplicate.revisionAfter),
+            ...idempotentResult(gameId, game),
             roomEvent: null,
           };
         }
@@ -86,7 +86,7 @@ async function applySequentialAction(
           throw new AppError("INVALID_ACTION", 422, "该游戏不支持实时动作");
         }
 
-        const state = parseGameState(definition, game.state);
+        const state = parseGameState(definition, game.state, game.schemaVersion);
         const actionResult = definition.act(
           state,
           {
@@ -142,6 +142,7 @@ async function applySequentialAction(
           },
           data: {
             state: change.state as Prisma.InputJsonValue,
+            schemaVersion: definition.stateVersion,
             revision: nextRevision,
             status: finished ? "FINISHED" : "ACTIVE",
             phase: runtime.phase,
@@ -149,7 +150,9 @@ async function applySequentialAction(
               ? new Date(runtime.deadlineAt)
               : null,
             outcome: change.outcome
-              ? (change.outcome as unknown as Prisma.InputJsonValue)
+              ? (normalizeGameOutcome(
+                  change.outcome,
+                ) as unknown as Prisma.InputJsonValue)
               : undefined,
             finishedAt: finished ? new Date(now) : undefined,
           },
@@ -246,7 +249,7 @@ async function applySequentialAction(
         ) {
           const game = await prisma.game.findUnique({ where: { id: gameId } });
           if (!game) throw new AppError("NOT_FOUND", 404, "对局不存在");
-          return idempotentResult(gameId, game, duplicate.revisionAfter);
+          return idempotentResult(gameId, game);
         }
         throw new AppError("CONFLICT", 409, "行动冲突，请重试");
       }
