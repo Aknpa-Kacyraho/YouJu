@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+
+import { createNewSave } from "../src/economy";
+import { migrateSave } from "../src/migrate";
+import { RULES_VERSION } from "../src/version";
+
+const now = 1_800_000_000_000;
+
+describe("存档迁移 v2 → v3", () => {
+  it("重命名结算时间并写入规则版本", () => {
+    const v3 = createNewSave(now);
+    const { lastSettledAt, rulesVersion, ...rest } = v3;
+    const v2 = {
+      ...rest,
+      version: 2,
+      lastTickAt: lastSettledAt,
+    };
+    const migrated = migrateSave(v2, now + 1000);
+    expect(migrated.version).toBe(3);
+    expect(migrated.lastSettledAt).toBe(lastSettledAt);
+    expect(migrated.rulesVersion).toBe(RULES_VERSION);
+    expect("lastTickAt" in migrated).toBe(false);
+  });
+
+  it("v3 原样返回", () => {
+    const save = createNewSave(now);
+    expect(migrateSave(save, now)).toBe(save);
+  });
+
+  it("拒绝未知版本", () => {
+    expect(() => migrateSave({ ...createNewSave(now), version: 4 }, now)).toThrow(
+      "存档版本不兼容",
+    );
+  });
+});

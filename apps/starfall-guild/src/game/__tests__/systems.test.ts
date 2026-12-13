@@ -3,6 +3,7 @@ import {
   BANNERS,
   CHARACTERS,
   DAILY_TASKS,
+  EVENT_STORIES,
   GACHA,
   ITEMS,
   PERSONAL_WEEKLY_TIERS,
@@ -12,9 +13,11 @@ import {
   bestExpeditionTeam,
   claimAffectionReward,
   claimDailyTask,
+  claimEventStoryReward,
   claimExpedition,
   claimMonsterMilestone,
   claimWeeklyGoalReward,
+  completeEventStoryChapter,
   createNewSave,
   ensureDailyTasks,
   evolveMonster,
@@ -208,9 +211,7 @@ describe("招募保底", () => {
   function runPulls(seedOffset: number, count: number) {
     let save = createNewSave();
     let maxSSRGap = 0;
-    let maxURGap = 0;
     let lastSSR = 0;
-    let lastUR = 0;
     for (let i = 1; i <= count; i += 1) {
       save = { ...save, contracts: 10_000 };
       const outcome = pull(save, 1);
@@ -225,21 +226,30 @@ describe("招募保底", () => {
           maxSSRGap = Math.max(maxSSRGap, i - lastSSR);
           lastSSR = i;
         }
-        if (character.rarity === "UR") {
-          maxURGap = Math.max(maxURGap, i - lastUR);
-          lastUR = i;
-        }
       }
     }
     expect(maxSSRGap).toBeLessThanOrEqual(60);
-    expect(maxURGap).toBeLessThanOrEqual(120);
     expect(save.gacha.ssrPity).toBeLessThanOrEqual(60);
-    expect(save.gacha.urPity).toBeLessThanOrEqual(120);
     return seedOffset;
   }
 
-  it("60 抽内必出 SSR，120 抽内必出 UR", () => {
+  it("60 抽内必出 SSR", () => {
     runPulls(0, 800);
+  });
+
+  it("常驻池不出 UR", () => {
+    let save = createNewSave();
+    for (let i = 0; i < 1500; i += 1) {
+      save = { ...save, contracts: 10_000 };
+      const outcome = pull(save, 1);
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) break;
+      save = outcome.save;
+      const result = outcome.results[0];
+      if (result.kind === "character") {
+        expect(result.rarity).not.toBe("UR");
+      }
+    }
   });
 });
 
@@ -253,7 +263,7 @@ describe("限定池", () => {
   }
 
   it("消耗星缘契约而不是招募契约", () => {
-    const outcome = pull(starlightSave(90), 10, "starlight");
+    const outcome = pull(starlightSave(100), 10, "starlight");
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.save.starlightContracts).toBe(0);
@@ -297,7 +307,7 @@ describe("限定池", () => {
     expect(found).toBe(true);
   });
 
-  it("120 抽大保底必出 UR", () => {
+  it("伊芙琳限定池不出 UR", () => {
     let save: SaveState = starlightSave(90 * 10);
     save = {
       ...save,
@@ -310,14 +320,16 @@ describe("限定池", () => {
         },
       },
     };
-    const outcome = pull(save, 1, "starlight");
-    expect(outcome.ok).toBe(true);
-    if (!outcome.ok) return;
-    const result = outcome.results[0];
-    expect(result.kind).toBe("character");
-    if (result.kind !== "character") return;
-    expect(result.rarity).toBe("UR");
-    expect(result.characterId).toBe("hoshiori");
+    for (let i = 0; i < 10; i += 1) {
+      const outcome = pull(save, 1, "starlight", Date.parse("2026-12-20"));
+      expect(outcome.ok).toBe(true);
+      if (!outcome.ok) break;
+      save = outcome.save;
+      const result = outcome.results[0];
+      if (result.kind === "character") {
+        expect(result.rarity).not.toBe("UR");
+      }
+    }
   });
 
   it("长期 SSR 中 UP 占比高于 50%", () => {
@@ -344,7 +356,7 @@ describe("限定池", () => {
   it("新手首次十连必出 SSR", () => {
     for (let index = 0; index < 20; index += 1) {
       const save = createNewSave();
-      save.contracts = 90;
+      save.contracts = 100;
       const outcome = pull(save, 10);
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) return;
@@ -366,7 +378,7 @@ describe("限定池", () => {
 
   it("十连限定池至少一名 SR", () => {
     for (let i = 0; i < 50; i += 1) {
-      const outcome = pull(starlightSave(90), 10, "starlight");
+      const outcome = pull(starlightSave(100), 10, "starlight");
       expect(outcome.ok).toBe(true);
       if (!outcome.ok) return;
       expect(
@@ -379,6 +391,126 @@ describe("限定池", () => {
         ),
       ).toBe(true);
     }
+  });
+});
+
+describe("星织限定 UR 池", () => {
+  const activeNow = Date.parse("2026-12-25T00:00:00Z");
+
+  function limitedSave(starlight = 90): SaveState {
+    return {
+      ...createNewSave(),
+      contracts: 0,
+      starlightContracts: starlight,
+    };
+  }
+
+  it("消耗星缘契约而不是招募契约", () => {
+    const outcome = pull(limitedSave(100), 10, "limited-ur", activeNow);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.save.starlightContracts).toBe(0);
+    expect(outcome.save.contracts).toBe(0);
+  });
+
+  it("UR 大保底必定命中星织", () => {
+    const save: SaveState = {
+      ...limitedSave(90 * 10),
+      banners: {
+        "limited-ur": { pulls: 0, ssrPity: 0, srPity: 0, urPity: 119 },
+      },
+    };
+    const outcome = pull(save, 1, "limited-ur", activeNow);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const result = outcome.results[0];
+    expect(result.kind).toBe("character");
+    if (result.kind !== "character") return;
+    expect(result.rarity).toBe("UR");
+    expect(result.characterId).toBe("hoshiori");
+  });
+
+  it("限定 UR 保底与常驻池独立", () => {
+    const base = createNewSave();
+    const save: SaveState = {
+      ...limitedSave(90 * 10),
+      gacha: { ...base.gacha, urPity: 119, ssrPity: 59 },
+    };
+    const outcome = pull(save, 1, "limited-ur", activeNow);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.save.gacha.urPity).toBe(119);
+    expect(outcome.save.gacha.ssrPity).toBe(59);
+  });
+
+  it("活动结束后拒绝抽卡", () => {
+    const after = Date.parse("2027-02-01T00:00:00Z");
+    const outcome = pull(limitedSave(90), 1, "limited-ur", after);
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.error).toBe("本期活动已结束");
+  });
+
+  it("旧存档没有 banners 字段也能抽", () => {
+    const old = limitedSave(90);
+    delete (old as { banners?: unknown }).banners;
+    const outcome = pull(old, 1, "limited-ur", activeNow);
+    expect(outcome.ok).toBe(true);
+  });
+});
+
+describe("星织限定剧情", () => {
+  it("章节按顺序解锁", () => {
+    const story = EVENT_STORIES["hoshiori-banner"];
+    expect(story).toBeTruthy();
+    let save = createNewSave();
+    const second = story.chapters[1].id;
+    save = completeEventStoryChapter(save, story.id, second);
+    expect(save.eventStoriesViewed ?? []).not.toContain(second);
+    save = completeEventStoryChapter(save, story.id, story.chapters[0].id);
+    expect(save.eventStoriesViewed).toContain(story.chapters[0].id);
+    save = completeEventStoryChapter(save, story.id, second);
+    expect(save.eventStoriesViewed).toContain(second);
+  });
+
+  it("五段读完只发一次奖励", () => {
+    const story = EVENT_STORIES["hoshiori-banner"];
+    let save = createNewSave();
+    for (const chapter of story.chapters) {
+      save = completeEventStoryChapter(save, story.id, chapter.id);
+    }
+    const beforeGold = save.gold;
+    save = claimEventStoryReward(save, story.id);
+    expect(save.gold).toBe(beforeGold + story.reward.gold);
+    const afterGold = save.gold;
+    save = claimEventStoryReward(save, story.id);
+    expect(save.gold).toBe(afterGold);
+    expect(save.eventStoryRewardsClaimed).toContain(story.id);
+  });
+
+  it("未读完不能领奖", () => {
+    const story = EVENT_STORIES["hoshiori-banner"];
+    const save = completeEventStoryChapter(
+      createNewSave(),
+      story.id,
+      story.chapters[0].id,
+    );
+    const beforeGold = save.gold;
+    const next = claimEventStoryReward(save, story.id);
+    expect(next.gold).toBe(beforeGold);
+    expect(next.eventStoryRewardsClaimed ?? []).not.toContain(story.id);
+  });
+
+  it("旧存档没有活动剧情字段也能读", () => {
+    const story = EVENT_STORIES["hoshiori-banner"];
+    const save = createNewSave();
+    delete (save as { eventStoriesViewed?: unknown }).eventStoriesViewed;
+    const next = completeEventStoryChapter(
+      save,
+      story.id,
+      story.chapters[0].id,
+    );
+    expect(next.eventStoriesViewed).toContain(story.chapters[0].id);
   });
 });
 
@@ -632,7 +764,7 @@ describe("物价曲线", () => {
     expect(ITEMS).toHaveLength(14);
   });
 
-  it("十连成本低于单抽 ×10", () => {
-    expect(GACHA.tenCost).toBeLessThan(GACHA.singleCost * 10);
+  it("十连成本等于单抽 ×10", () => {
+    expect(GACHA.tenCost).toBe(GACHA.singleCost * 10);
   });
 });

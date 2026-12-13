@@ -1,23 +1,26 @@
 import { createNewSave } from "./economy";
+import { migrateSave } from "../../../starfall-game-core/src/migrate";
 import type { SaveState } from "./types";
 
-const SAVE_KEY = "starfall-guild.save.v2";
+const SAVE_KEY = "starfall-guild.save.v3";
+const V2_KEY = "starfall-guild.save.v2";
 const LEGACY_KEY = "starfall-guild.save.v1";
 const BACKUP_KEY = "starfall-guild.save.v2.backups";
-const EXPORT_PREFIX = "SG2.";
+const EXPORT_PREFIX = "SG3.";
+const V2_EXPORT_PREFIX = "SG2.";
 const LEGACY_EXPORT_PREFIX = "SG1.";
 
 export function isSaveState(value: unknown): value is SaveState {
   if (!value || typeof value !== "object") return false;
   const save = value as Partial<SaveState>;
   return (
-    save.version === 2 &&
+    save.version === 3 &&
     typeof save.gold === "number" &&
     Number.isFinite(save.gold) &&
     typeof save.contracts === "number" &&
     Number.isFinite(save.contracts) &&
     typeof save.memoryShards === "number" &&
-    typeof save.lastTickAt === "number" &&
+    typeof save.lastSettledAt === "number" &&
     typeof save.lastClickAt === "number" &&
     typeof save.lastDailyAt === "number" &&
     typeof save.createdAt === "number" &&
@@ -43,8 +46,12 @@ function migrateLegacy(raw: unknown): SaveState {
       old.items && typeof old.items === "object"
         ? (old.items as Record<string, number>)
         : {},
-    lastTickAt:
-      typeof old.lastTickAt === "number" ? old.lastTickAt : base.lastTickAt,
+    lastSettledAt:
+      typeof old.lastTickAt === "number"
+        ? old.lastTickAt
+        : typeof old.lastSettledAt === "number"
+          ? old.lastSettledAt
+          : base.lastSettledAt,
     lastClickAt:
       typeof old.lastClickAt === "number" ? old.lastClickAt : base.lastClickAt,
     createdAt:
@@ -62,6 +69,13 @@ export function loadSave(): SaveState {
     if (current) {
       const parsed: unknown = JSON.parse(current);
       if (isSaveState(parsed)) return parsed;
+    }
+    const v2 = localStorage.getItem(V2_KEY);
+    if (v2) {
+      const migrated = migrateSave(JSON.parse(v2));
+      persistSave(migrated);
+      localStorage.removeItem(V2_KEY);
+      return migrated;
     }
     const legacy = localStorage.getItem(LEGACY_KEY);
     if (legacy) {
@@ -95,7 +109,9 @@ export function persistSave(save: SaveState): boolean {
 export function clearSave(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(V2_KEY);
     localStorage.removeItem(LEGACY_KEY);
+    localStorage.removeItem(BACKUP_KEY);
   } catch {
     // ignore
   }
@@ -120,15 +136,32 @@ function readBackups(): SaveBackup[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is SaveBackup => {
-      if (!entry || typeof entry !== "object") return false;
+    const result: SaveBackup[] = [];
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== "object") continue;
       const backup = entry as Partial<SaveBackup>;
-      return (
-        typeof backup.at === "number" &&
-        typeof backup.reason === "string" &&
-        isSaveState(backup.data)
-      );
-    });
+      if (typeof backup.at !== "number" || typeof backup.reason !== "string") {
+        continue;
+      }
+      try {
+        if (isSaveState(backup.data)) {
+          result.push({ at: backup.at, reason: backup.reason, data: backup.data });
+        } else if (
+          backup.data &&
+          typeof backup.data === "object" &&
+          (backup.data as { version?: unknown }).version === 2
+        ) {
+          result.push({
+            at: backup.at,
+            reason: backup.reason,
+            data: migrateSave(backup.data),
+          });
+        }
+      } catch {
+        // 跳过损坏的备份，不影响其他备份。
+      }
+    }
+    return result;
   } catch {
     return [];
   }
@@ -200,10 +233,14 @@ export function importSaveCode(code: string): SaveState | null {
       const json = decodeBase64(trimmed.slice(LEGACY_EXPORT_PREFIX.length));
       return migrateLegacy(JSON.parse(json));
     }
+    if (trimmed.startsWith(V2_EXPORT_PREFIX)) {
+      const json = decodeBase64(trimmed.slice(V2_EXPORT_PREFIX.length));
+      return migrateSave(JSON.parse(json));
+    }
     if (!trimmed.startsWith(EXPORT_PREFIX)) return null;
     const json = decodeBase64(trimmed.slice(EXPORT_PREFIX.length));
     const parsed: unknown = JSON.parse(json);
-    return isSaveState(parsed) ? parsed : null;
+    return isSaveState(parsed) ? parsed : migrateSave(parsed);
   } catch {
     return null;
   }

@@ -7,7 +7,7 @@ import {
   isSyncKey,
   verifyCloudChecksum,
 } from "../cloud-save";
-import { backupSave, isSaveState } from "../save";
+import { backupSave, isSaveState, loadSave } from "../save";
 
 const localStorageDescriptor = Object.getOwnPropertyDescriptor(
   globalThis,
@@ -34,14 +34,31 @@ describe("cloud save compatibility", () => {
     const save = createNewSave();
     expect(isSaveState(save)).toBe(true);
     expect(isCompatibleSave(save)).toBe(true);
-    expect(cloudSaveVersion(save)).toBe(2);
-    expect(isCompatibleSave({ ...save, version: 3 })).toBe(false);
+    expect(cloudSaveVersion(save)).toBe(3);
+    expect(isCompatibleSave({ ...save, version: 4 })).toBe(false);
     expect(isCompatibleSave({ version: 2 })).toBe(false);
     expect(cloudSaveVersion(null)).toBeNull();
   });
 
-  it("computes and verifies a sha-256 checksum", async () => {
-    const save = createNewSave();
+  it("migrates v2 localStorage to v3 and removes the old key", () => {
+    const v3 = createNewSave();
+    const { lastSettledAt, rulesVersion: _rulesVersion, ...rest } = v3;
+    const v2 = { ...rest, version: 2, lastTickAt: lastSettledAt };
+    const data = new Map<string, string>();
+    installLocalStorage({
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => data.set(key, String(value)),
+      removeItem: (key: string) => data.delete(key),
+    });
+    data.set("starfall-guild.save.v2", JSON.stringify(v2));
+    const loaded = loadSave();
+    expect(loaded.version).toBe(3);
+    expect(loaded.lastSettledAt).toBe(lastSettledAt);
+    expect(data.has("starfall-guild.save.v3")).toBe(true);
+    expect(data.has("starfall-guild.save.v2")).toBe(false);
+  });
+
+  it("computes and verifies a sha-256 checksum", async () => {    const save = createNewSave();
     const checksum = await cloudSaveChecksum(save);
     expect(checksum).toMatch(/^[a-f0-9]{64}$/);
     expect(await verifyCloudChecksum(save, checksum)).toBe(true);

@@ -1,0 +1,11 @@
+{
+  "name": "starfall-game-core",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node ../../node_modules/vitest/vitest.mjs run",
+    "build": "tsc --noEmit && node ../../node_modules/esbuild/bin/esbuild src/index.ts --bundle --format=esm --platform=node --outfile=../starfall-server/game-core.mjs"
+  }
+}
