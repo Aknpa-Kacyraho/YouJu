@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "updatedAt": "2026-12-02",
+  "roles": {
+    "platform": {
+      "agent": "team/platform",
+      "sessionId": "ses_platform_fixture",
+      "createdAt": "2026-11-26",
+      "lastVerified": "2026-12-02"
+    },
+    "ui": {
+      "agent": "team/ui",
+      "sessionId": "ses_ui_fixture",
+      "createdAt": "2026-11-26",
+      "lastVerified": "2026-12-02"
+    },
+    "missing": {
+      "agent": "team/missing",
+      "sessionId": "ses_platform_fixture",
+      "createdAt": "2026-11-26",
+      "lastVerified": "2026-12-02"
+    }
+  }
+}

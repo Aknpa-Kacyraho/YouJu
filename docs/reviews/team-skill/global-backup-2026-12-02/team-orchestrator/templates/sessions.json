@@ -1,0 +1,14 @@
+{
+  "_comment": "下属会话注册表。只由总设计师写。sessionId 为 null 表示尚未创建；续接时把 sessionId 传给 subagent 工具。agent 必须与项目 agent 配置的 ID 一致。",
+  "updatedAt": "YYYY-MM-DD",
+  "architect": {
+    "sessionId": null,
+    "note": "当前主会话，不在此登记；新窗口靠 BOARD + 本文件恢复"
+  },
+  "<role>": {
+    "agent": "team/<role>",
+    "sessionId": null,
+    "createdAt": "YYYY-MM-DD",
+    "lastTask": ""
+  }
+}

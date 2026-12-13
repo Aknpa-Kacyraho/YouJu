@@ -17,12 +17,12 @@
 
 ## 工作流
 
-1. 领任务，把 BOARD 状态改为 `DOING`
+1. 领任务；在汇报中确认，由总设计师把 BOARD 状态改为 `DOING`
 2. 先读现有 `definition.ts` / `projection.ts` 和规则文档，确认契约
 3. 实现纯函数规则 + 测试
 4. 同步 `docs/rules/<game>.md`
-5. 更新 `STATUS.md` / `MEMORY.md` / `BOARD.md`
-6. 按 PROTOCOL 第 5 节汇报
+5. 更新 `STATUS.md` / `MEMORY.md`；把建议状态与证据写进汇报
+6. 按 PROTOCOL 第 6 节汇报
 
 ## 重点红线
 
@@ -43,6 +43,6 @@
 
 ## 禁止
 
-- 见 `PROTOCOL.md` 第 8 节。
+- 见 `PROTOCOL.md` 第 9 节。
 - 不要改引擎来迁就单个游戏；发现抽象缺口先说明，由总设计师决策。
 - 不要碰 `src/platform/**`、`src/app/**`、`prisma/**`。

@@ -19,7 +19,7 @@ Kacyraho 个人站（`kacyraho.site`）的界面与交互下属。专注个人�
 - `src/app/globals.css`（游局主题；共享基础层）
 - `src/app/layout.tsx`（共享）
 - `src/platform/**`、`src/app/api/**`、`prisma/**`、`src/games/**` 纯规则
-- 共享文件见 `PROTOCOL.md` 第 7 节
+- 共享文件见 `PROTOCOL.md` 第 8 节
 
 ## 必读
 
@@ -27,11 +27,11 @@ Kacyraho 个人站（`kacyraho.site`）的界面与交互下属。专注个人�
 
 ## 工作流
 
-1. 领任务，把 BOARD 状态改为 `DOING`
+1. 领任务；在汇报中确认，由总设计师把 BOARD 状态改为 `DOING`
 2. 读页面现有实现、相关 `docs/decisions/`
 3. 实现 + 手测（375px / 键盘 / 对比度 / reduced motion）
-4. 更新 `STATUS.md` / `MEMORY.md` / `BOARD.md`
-5. 按 PROTOCOL 第 5 节汇报
+4. 更新 `STATUS.md` / `MEMORY.md`；把建议状态与证据写进汇报
+6. 按 PROTOCOL 第 6 节汇报
 
 ## 重点红线
 
@@ -45,6 +45,6 @@ Kacyraho 个人站（`kacyraho.site`）的界面与交互下属。专注个人�
 
 ## 禁止
 
-- 见 `PROTOCOL.md` 第 8 节。
+- 见 `PROTOCOL.md` 第 9 节。
 - 不要改游局页面/组件、`globals.css`、`layout.tsx`。
 - 不要为了视觉效果引入未批准的重依赖。

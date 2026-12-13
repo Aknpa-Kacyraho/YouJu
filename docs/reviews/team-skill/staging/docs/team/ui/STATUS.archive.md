@@ -1,0 +1,43 @@
+# ui 状态
+
+- 当前任务：M2 媒体库 Implemented & Deployed（生产 0.1.20），Pending Production Acceptance；STUDIO-MUSIC-02/0.1.19、STUDIO-DATA-01、P4-1-OPS 均已完成；T-106 隔离 E2E 已验收，生产账号/代理待确认。
+- 进度：
+  - T-095：`music.ts` 换用户歌单 10 首并新增封面（T-099/T-103 后改为 Apple Music 外链，站内 0 iframe/audio）；`games.ts` 新增 4 个游戏，`/games` 卡片 + `/games/[slug]` 详情 + 8 维雷达图；评分留空。
+  - T-097：Hero 角色换黑长直 v4（`m-archivist-v4.webp`，832×1248/166KB），光路起点与 mask 调整；生产 0.1.9。
+  - T-098：Studio 游戏/文章编辑（`/studio/games`、`/studio/posts`），文件型内容库 `data/studio/*.json`，Server Actions + Zod + 原子写 + 审计/限流；公开页与 sitemap 动态读取；生产 0.1.10。图片上传未做。
+  - T-099：网易云 iframe 无音量控件且默认 0.8，已移除站内播放，改为封面/曲名外链网易云；`/music` 0 iframe/0 audio；0.1.11 已上线。
+  - T-100：音乐删除主观 `note`，只保留艺人 + 专辑来源；`MusicRow` 渲染 `artist · 《album》`；0.1.12 已上线。
+  - T-101：「随记」改「更新日志」，导航 Changelog（URL 仍 /journal）；分类 site/content/fix/dev；首页列表读 posts.json + 60s revalidate；0.1.13 已上线。
+  - T-102：Hero 动效按 GPT 讨论实现；星花→轨道 9s 光段、角色 12s ±2px 浮动、节点 8s、星尘 20s；轨道静止；reduced-motion 全关；0.1.14 已上线。
+  - T-103：音乐外链全换 Apple Music；9 首国区、鹿乃日区；站内不出声；0.1.15 已上线。
+  - T-104：整站氛围层（星云/极光/星场/浮尘/流星/颗粒）+ 桌面光标光晕 + 页面星环/渐变 section 线/kicker 呼吸 + 卡片光扫/封面缩放 + About 玻璃面板；reduced-motion 全关；0.1.16 已上线；LCP 1440 376ms/375 224ms，CLS 0。
+  - T-105：音乐纳入 Studio M1；music.json version/id/sortOrder；列表/编辑/新增/删除/上移下移；公开 /music 动态 + 推荐胶囊；坏 JSON 回退；0.1.18 已上线。
+  - T-106：隔离 SQLite + 0.1.18 standalone + 临时 ADMIN；密码+TOTP 二次登录；新增 11 行、编辑持久化、上移 10→9、推荐胶囊、未确认删除 500 且数据不变、确认删除恢复 10 行；375 无溢出；生产未动；证据 `t-106-music-studio-e2e.md`。验收结论：隔离管理链路通过，生产账号/代理待确认。
+  - STUDIO-DATA-01：`data/studio/*.json` + `.bak` 每日 03:20 独立 age 快照；manifest/SHA-256/Zod/Store 读取校验；30 daily / 8 weekly；VPS 恢复演练通过；`audit.log` 未纳入。
+  - STUDIO-MUSIC-02：删除 Action 改 `useActionState` 结构化错误；未确认删除内联提示 + 拒绝审计，不写文件；隔离 UI E2E 响应 200/无错误页；`youju:0.1.19` 已上线。
+  - STUDIO-MEDIA-02（M2）：媒体文件 + media.json 索引；`/studio/api/media` 原始上传、`/media/:id` 公开读取；媒体库 + MediaPicker；引用删除 409；媒体纳入 03:20 备份；隔离 E2E 上传/选择/删除全通过；`youju:0.1.20` 已上线。
+  - T-111：移动端触屏闪烁修复；`-webkit-tap-highlight-color: transparent`、`html` 深色底、mobile 移除全屏 soft-light 颗粒层、site viewport theme-color；0.1.21 已上线，真机待确认。
+  - `hero.tsx`：新增全 Hero 环境图 `garden-night.webp`；`OrbitVisual` 替换为 `HeroStage`；H1/tagline/说明/CTA/关注条文案与布局未变。
+  - 新增 `hero-stage.tsx`：角色 `m-archivist.webp`（832×1216，97KB，`priority` + `unoptimized`）；T-094 起轨道改为 SVG 两段弧 + 四节点（Projects/Games/Music/Journal，`data-nav` 映射）；法杖星花 → Projects 节点渐变光路；caption `M · 星庭守望者`。
+  - 新增 `star-flower.tsx`：四角星花 SVG；section kicker（首页/项目页/详情页/About）与 nav 当前态用 CSS mask 换成星花。
+  - `hub.css`：环境图层左侧渐变压暗、角色 360/300/270px、900 单列；T-094 增加冷紫 halo、底部星尘、前景 dust、节点光晕，reduced-motion 关闭节点/星尘动画；项目卡保持 T-088。
+  - 新增图片合计约 127KB（T-094 未新增图片）；未新增依赖；未改 content/metadata/OG、layout、globals、游局、API/DB；未 commit。
+- 验证：
+  - `npx.cmd eslint src/app/site src/components/hub` 通过；`npm.cmd run typecheck` 通过；`npm.cmd run build` 通过。
+  - 1440/768/375 无横向溢出（1425/1425、753/753、375/375）；H1/CTA 不被遮挡；控制台无 error。
+  - reduced-motion 375：节点/星尘动画 none，静态轨道/光路/角色保留，4 个 reveal 全 shown。
+  - 焦点：CTA 2px 紫 + 3px offset；nav 当前态星花 mask 生效。
+  - 性能（T-094）：1440 LCP 212ms / 768 208ms / 375 204ms，CLS 0；无横向溢出、无控制台错误。
+  - 截图：`docs/verification/t-092-*.png`、`t-094-*.png`；文档 `t-092-celestial-garden.md`、`t-094-hero-v2.md`。
+- 风险 / 未验证：
+  - T-106 未使用生产管理员账号，也未在生产内容上跑测试；隔离环境验证的是同一份 0.1.18 构建和同一套 migration。
+  - 删除拒绝 UX 已修复（0.1.19）；其他未预期写失败仍按 500 处理，尚未做全局错误协议。
+  - `data/studio` 已纳入每日备份；生产 age identity 不在 VPS，真实恢复需 owner 解密；异地目录尚未配置。
+  - 运维发现：VPS 的 P4-1 `db:backup` cron 原先未安装；已在 2026-11-29 收口为 03:00 cron（tools 容器只读数据卷/flock），临时身份恢复/基础 Smoke 通过，未改 P4-1 脚本。
+  - 环境图右边缘 4–8 RGB 接缝已收口：`.hub-hero-scene` 改为 `width: 100vw` 横向越界 + `::after` 上下 `#0a0b12` 渐变；1440/768/375 重拍截图无明显矩形边界。
+  - 未在 Safari/Firefox 实测；星花 CSS mask 依赖现代浏览器。
+  - `orbit-visual.tsx` 保留未删，Hero 已不引用。
+  - 未跑 `test`/`verify`（由总设计师统一执行）。
+- 下一步：生产管理员登录/代理轻量确认；M2 媒体库已完成；后续可做媒体缩略图/EXIF 清理或生产恢复演练。
+- 阻塞：无
+- 最近更新：2026-11-29

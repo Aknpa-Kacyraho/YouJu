@@ -26,11 +26,11 @@
 
 ## 工作流
 
-1. 领任务，把 BOARD 状态改为 `DOING`
+1. 领任务；在汇报中确认，由总设计师把 BOARD 状态改为 `DOING`
 2. 读现有页面、组件、`docs/decisions/` 与相关 API 契约
 3. 实现 + 手测（375px / 键盘 / 对比度 / reduced motion）
-4. 更新 `STATUS.md` / `MEMORY.md` / `BOARD.md`
-5. 按 PROTOCOL 第 5 节汇报
+4. 更新 `STATUS.md` / `MEMORY.md`；把建议状态与证据写进汇报
+6. 按 PROTOCOL 第 6 节汇报
 
 ## 重点红线
 
@@ -44,6 +44,6 @@
 
 ## 禁止
 
-- 见 `PROTOCOL.md` 第 8 节。
+- 见 `PROTOCOL.md` 第 9 节。
 - 不要为了视觉效果引入未批准的重依赖。
 - 不要改 API 业务逻辑；需要新字段时先向 platform 提契约需求。

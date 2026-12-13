@@ -1,0 +1,33 @@
+# platform 状态
+
+- 当前任务：T-076 A-D 已完成（VPS 审计/真实备份+离线副本/WSL2 独立恢复/生产迁移+app 0.1.2）；E BLOCKED：管理员 `kacyraho@163.com` 已创建但 TOTP 未绑定，ICP 个人备案已提交、审核中（`play` 被 DNSPod webblock）；play 仍 404。
+- 结果：
+  - 新增 `tests/integration/coop-station-security.test.ts` 4/4：旁观者 403、伪造 actor 被忽略、错回合/他人线索拒绝、重复 actionId 幂等与冲突、并发只落一条、Session 撤销后 view/action/stream 401、结束后 409、1/3 人启动 422。
+  - T-074 时全量 56 文件/308 项；加入反馈入口后最终 57 文件/311 项通过；未改 platform 业务代码。
+  - 证据 `docs/verification/t-074-coop-multiplayer-security.md`。
+  - T-075 本地迁移兼容/回滚演练通过；站内反馈表/API/管理员只读列表完成（3/3）；证据 `t-075-local-migration-compatibility.md`、`t-075-feedback-entry.md`。
+  - T-076 A-D：VPS 审计；真实 age 备份 9987B + 离线副本 `D:\YouJu-Backups` 校验一致；WSL2 独立恢复 20 表/8 migrations；生产停 app 后应用 `p4_2_3_admin_totp` + `feedback_entry`，DB 10 migrations，app 0.1.1 healthy；daily 03:15 备份 cron + logrotate 已装。证据 `t-076-production-cutover-20261128.md`。
+  - 生产管理员 `kacyraho@163.com`/`Kacyraho` 已创建（ADMIN/ACTIVE/account=1/Session=0/TOTP 未绑定）；ICP 个人备案已提交、审核中；`play` 被 DNSPod webblock 拦截（HTTP 302、HTTPS reset），临时 IP 白名单已恢复 play 404。
+  - T-078 管理员 TOTP 本地浏览器演练通过（独立 e2e 库 + 本地 dev，11 步；375 无溢出；恢复码一次性）；证据 `t-078-admin-totp-browser-drill.md`。
+- 边界：未开放 play；生产管理员 TOTP 未绑定；未 commit/push；旧镜像/迁移前备份保留作回滚。
+- 上一任务：T-067 Rematch P4-2 专项权限矩阵（已完成，等待总设计师验收）。
+- 进度：
+  - 新增 `tests/integration/rematch-permission-matrix.test.ts`，11 个用例覆盖未登录、非房主、房主、LOBBY/IN_GAME/FINISHED/CLOSED、旧局 ACTIVE/缺失、跨源、限流、重复/并发、成员座位、新旧局访问、房主转移、Session 撤销/封禁、日志。
+  - 未发现真实权限/状态/并发漏洞，**未改业务代码**；认证/TOTP/限流语义未动。
+  - 确认房主判定来自数据库 `Room.hostId`；旧房主转移后 rematch 403；非成员不能读新旧局；rematch 后 IN_GAME 的 join/leave/close 仍拒绝。
+  - 确认 `revokeUserSessions` 后与 `SUSPENDED` 用户 rematch/GET room/GET game 均 401，其他成员不受影响。
+  - 确认旧局 FINISHED、旧 URL 可访问、`roomCode=null`；新局 ACTIVE 且 Room.gameId 指向新局。
+  - 确认 429 + `Retry-After` 不产生 Game/Room 写入；日志仅 `http_request` 摘要，无 state/payload/chat/seed/房间名。
+- 验证：
+  - `npm.cmd run test -- tests/integration/rematch-permission-matrix.test.ts`：11/11 通过。
+  - 与 `rematch.test.ts` 联跑：20/20 通过。
+  - `p4-2-2-permission-matrix.test.ts` sanity：4/4 通过（未重开 P4-2）。
+  - 重复/并发子用例连续 3 次通过。
+  - `npm.cmd run lint`、`npm.cmd run typecheck` 通过（lint 仅 rules 所属 `scripts/coop-sim.mjs` 2 条既有 warning）。
+  - 证据见 `docs/verification/t-067-rematch-permission-matrix.md`。
+- 下一步：T-076 E —— 等 ICP 备案审核通过/接入完成；备案通过后再用用户本人设备绑定管理员 TOTP，最后切 Caddy play 并做公开 smoke。未完成前 play 保持 404；不得用隧道/镜像绕过备案给玩家使用。不重开 P4-2。
+- 风险/未验证：
+  - 未单独测 Session 过期时间边界（撤销/封禁已覆盖）。
+  - 未重跑完整 P4-2；T-074 已跑全量 verify/build；真实公网重试/多标签页未做；未部署/commit。
+- 阻塞：无
+- 最近更新：2026-11-28

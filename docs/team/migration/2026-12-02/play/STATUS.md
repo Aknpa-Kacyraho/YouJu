@@ -1,0 +1,29 @@
+# play 状态（游局 UI）
+
+- 当前任务：T-073 2p《共谋》正式 Web UI（已完成，2026-11-28；本切片由总设计师直接实现，play 未参与）。
+- T-075 反馈入口 UI：`/feedback` 玩家表单、`/admin/feedback` 管理员只读列表、大厅/结算入口；已完成（2026-11-28，由总设计师直接实现）；375 表单 `scrollWidth=360`、管理员列表修复长邮箱后 375；无 <44px 按钮。
+- 结果：新增 `src/games/coop-station/ui/**`、`src/games/ui.tsx`、游戏页按 gameType 选择 UI；真实双人房间/开局/SSE/结算通过；375 无溢出、按钮 ≥44px、棋盘格 46.8px。
+- 边界：只 2p；3p/4p 未做；未部署/commit；T-074 安全专项 4/4；T-075 本地部分 DONE；T-076 A-D 已完成，E 待生产管理员 TOTP，play 仍 404。
+- 上一任务：T-069 《共谋》2 人本地可玩原型（已完成，已降级为规则参考，不再作为产品验证主路径）。
+- 进度：2026-11-27 在 `tools/coop-prototype/**` 完成零依赖本地原型；同屏 handoff、私有线索、公共线索、6×6 棋盘、8 回合、故障、结算、seed/重开、加载/空/错误/离线四态；未接正式房间/API/引擎/registry。
+- 改动：
+  - `rules.mjs`：自包含 2p 生成/线索/行动/故障/投影/结算；seed PRNG；`viewFor` 不返回 seed/solution/他人未公开线索。
+  - `app.js`：通讯/行动 handoff、行动表单、公共线索/日志、结算复盘、seed URL、错误/离线、reduced motion。
+  - `server.mjs`：零依赖 127.0.0.1:3130 静态服务器；`index.html`/`styles.css`：375px、44px、焦点环、深色游局风格。
+  - 文档：`README.md`、`PLAYTEST.md`、`RULES-MAPPING.md`、`docs/verification/t-069-coop-prototype.md`。
+- 验证（按任务要求只跑这些）：
+  - `node tools/coop-prototype/self-test.mjs`：**17 passed, 0 failed**；
+  - `npx.cmd eslint tools/coop-prototype --no-warn-ignored`：**通过，0 error/0 warning**；
+  - 本地服务器 + Chromium smoke：handoff → 公开线索 → mark → place → 第 2 回合末故障（压力 1、泄漏 F5、PWR 旋转）→ 第 6 回合压力 3 结算失败；
+  - 375×812：`scrollWidth=375` 无横向溢出；棋盘 313px、格子 49×49、按钮/select 44px；键盘 handoff/公开线索可用 Enter；规则错误 `role="alert"` 聚焦；离线横幅与 reduced motion 生效；
+  - 对比度计算：正文 16.19:1、muted 7.21:1、品牌金 7.50:1、danger 5.97:1、success 8.79:1。
+- 风险 / 未验证：
+  - 真人 3–5 次试玩未执行；`PLAYTEST.md` 仅为模板；不能把 smoke 当真人结论。
+  - 线索简化为 6 条精确线索交叉分配（每人 3 条），非 11 类线索池；平衡/推理深度未知。
+  - 规则在浏览器执行，完整 state 在本地内存；不是正式服务端权威/投影安全/并发/幂等实现。
+  - 仅 Chromium + viewport 模拟；未测 Firefox/Safari/真实移动设备；无持久化。
+  - 未跑 `npm run verify`/全量 test/build；未接正式房间/API/引擎/registry；未部署/commit；play 仍 404。
+- 上一任务：T-063 Rematch UI（已完成，等待平台 rematch 端点集成验收）。
+- 下一步：T-076 A-D 已完成；E 需要先恢复域名备案/接入，再由持有人绑定管理员 TOTP；完成后才能切 Caddy play 并让真实 2p 玩家反馈；不再扩展本地原型，也不做试玩专用远程环境。
+- 阻塞：无。
+- 最近更新：2026-11-28

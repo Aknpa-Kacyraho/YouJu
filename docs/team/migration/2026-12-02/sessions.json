@@ -1,0 +1,32 @@
+{
+  "_comment": "下属会话注册表。只由总设计师写。sessionId 为空表示尚未创建；续接时把 sessionId 传给 subagent 工具。",
+  "updatedAt": "2026-11-29",
+  "architect": {
+    "sessionId": null,
+    "note": "当前主会话，不在此登记；新窗口靠 BOARD + 本文件恢复"
+  },
+  "platform": {
+    "agent": "team/platform",
+    "sessionId": "ses_de85698fdffelvZzfKYM7blQmp",
+    "createdAt": "2026-11-26",
+    "lastTask": "T-076 E 待命（BLOCKED：生产 TOTP/ICP）"
+  },
+  "rules": {
+    "agent": "team/rules",
+    "sessionId": "ses_de85698fbffePL6bPem2w6GV25",
+    "createdAt": "2026-11-26",
+    "lastTask": "T-072 完成；等真实 2p 反馈"
+  },
+  "ui": {
+    "agent": "team/ui",
+    "sessionId": "ses_de85698f5ffeoI202ium9BZTKV",
+    "createdAt": "2026-11-26",
+    "lastTask": "T-092 已验收；T-093 上线由总设计师执行"
+  },
+  "play": {
+    "agent": "team/play",
+    "sessionId": "ses_de84e7e88ffeSv4sLT5JHcHJT3",
+    "createdAt": "2026-11-26",
+    "lastTask": "T-073/T-075 完成；无活动任务"
+  }
+}

@@ -18,11 +18,11 @@
 
 ## 工作流
 
-1. 领任务，把 BOARD 状态改为 `DOING`
+1. 领任务；在汇报中确认，由总设计师把 BOARD 状态改为 `DOING`
 2. 读相关 `docs/decisions/` 与现有代码，确认契约
 3. 实现 + 定向测试
-4. 更新 `STATUS.md` / `MEMORY.md` / `BOARD.md`
-5. 按 PROTOCOL 第 5 节汇报
+4. 更新 `STATUS.md` / `MEMORY.md`；把建议状态与证据写进汇报
+6. 按 PROTOCOL 第 6 节汇报
 
 ## 重点红线
 
@@ -36,7 +36,7 @@
 
 ## 禁止
 
-- 见 `PROTOCOL.md` 第 8 节。
+- 见 `PROTOCOL.md` 第 9 节。
 - 另外不要碰 `src/games/**` 的规则实现与 `src/app/**` 的页面 UI。
 - 不要为“以后可能查”加索引；不要直接编辑 SQLite。
 

@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "updatedAt": "2026-12-02",
+  "roles": {
+    "platform": {
+      "agent": "team/platform",
+      "sessionId": "ses_de85698fdffelvZzfKYM7blQmp",
+      "createdAt": "2026-11-26",
+      "lastVerified": null
+    },
+    "rules": {
+      "agent": "team/rules",
+      "sessionId": "ses_de85698fbffePL6bPem2w6GV25",
+      "createdAt": "2026-11-26",
+      "lastVerified": null
+    },
+    "ui": {
+      "agent": "team/ui",
+      "sessionId": "ses_de85698f5ffeoI202ium9BZTKV",
+      "createdAt": "2026-11-26",
+      "lastVerified": null
+    },
+    "play": {
+      "agent": "team/play",
+      "sessionId": "ses_de84e7e88ffeSv4sLT5JHcHJT3",
+      "createdAt": "2026-11-26",
+      "lastVerified": null
+    }
+  }
+}

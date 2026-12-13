@@ -1,7 +1,7 @@
 # play 长期记忆（游局 UI）
 
-> 只写长期有效的事实、决策、坑；过程流水写 `STATUS.md`。
-> 最后更新：2026-11-28（T-073：2p《共谋》正式 Web UI）
+> 只写长期有效的事实、决策、坑；过程流水写 `STATUS.md`，完整历史见 `MEMORY.archive.md`。
+> 最后复核：2026-12-02（迁移压缩；旧文件已归档）
 
 ## 现有页面
 
@@ -112,7 +112,7 @@ danger #e05b5b   success #4fae86
 - P4-4 play 反代/SSE/重启验证未做；UI 不能替代该验收。
 - 生产管理员 TOTP 绑定验收未完成。
 - T-014 SSE 盘点：客户端方案 A 已由 T-024 完成；SSE-01（Session 撤销/过期不断开）与 SSE-03（建连 TOCTOU）仍需服务端方案 B，触及 P4-2 冻结范围，需批准。
-- T-016/P1-A 连接与反馈已完成，等待 A 验收；T-018/P1-B loading 已完成，等待 B 验收；T-039 游客昵称提示已完成，等待 T-038 最终验收；T-019/P1-D 首页文案已完成，等待 D 验收；T-040/P1-C1、T-041/P1-C2、T-042/P1-C3、T-043/P1-C4 已完成；T-044/T-045 结算修复与体验巡查已完成；T-047/T-048/T-049/T-050/T-053 已完成；T-054/T-055 E 排版与 44px 已完成；T-058 rematch 方案/T-059 快速开局已完成；T-063 rematch UI 已完成，等待平台端点集成验收。
+- 当前活跃：T-111 真机待确认；STUDIO-MEDIA-02 生产验收待验证（owner 总设计师）。
 
 ## 踩过的坑
 
@@ -128,21 +128,4 @@ danger #e05b5b   success #4fae86
 
 ## 变更记录
 
-- 2026-11-26 初始化；从 `team/ui` 拆出游局 UI 职责。
-- 2026-11-26 T-024：客户端重连对账、版本/删除单调守卫、SSE 错误分类；新增纯函数 helper 与 9 项测试。
-- 2026-11-27 T-016/P1-A：网络离线、连接说明、手动确认、写超时与“结果未知”；测试 12 项。
-- 2026-11-27 T-018/P1-B：6 个动态路由 loading.tsx 静态骨架；未改数据/鉴权/业务。
-- 2026-11-27 T-039：游客 `nameUpdated:false` 时 `/rooms?notice=guest-name-unsaved` 提示；不改 Session/权限。
-- 2026-11-27 T-019：首页移除 P1/P2/P3/计划中/技术状态与 dev 入口；玩家向文案，仅保留 `/rooms` 导航。
-- 2026-11-27 T-040/C1：认证/管理 label、alert、aria-pressed、复制 status、44px 模式切换、移除 outline-none；未改 token。
-- 2026-11-27 T-041/C2：房间聊天/select 可访问名称、错误 alert、复制 status、rooms 44px、移除 outline-none；对比度 4.90/4.94。
-- 2026-11-27 T-042/C3：游戏 error/actionUncertain alert 去重、刷新确认/返回房间 44px；未改规则/动作逻辑。
-- 2026-11-27 T-043/C4：danger/5 对比度 4.734:1、统一品牌金焦点、结算/最新揭晓 status；未改 token/业务。
-- 2026-11-27 T-044：结束态隐藏本轮出牌、结算 gameFinished 兜底；T-045 巡查无剩余 P0，P1 为房间游戏列表失败静默。
-- 2026-11-27 T-047/T-048/T-049/T-050/T-053：房间列表重试、房间 P2、共享焦点常量、对比度采样、E 排版盘点。
-- 2026-11-27 T-054/T-055：E1–E3 字号/字重/serif 实施、独立控件 44px；lint/typecheck 通过，未跑全量。
-- 2026-11-27 T-058/T-059：rematch 方案（未实施平台）；快速开局调用现有 POST /api/rooms。
-- 2026-11-27 T-063：rematch UI（房主按钮/非房主等待/结算返回入口）；lint/typecheck 通过，未跑全量。
-- 2026-11-27 T-069：2p 本地原型（`tools/coop-prototype/**`）；17 项规则自测、局部 ESLint、Chromium smoke、375px/keyboard/四态/对比度验证；真人试玩待 T-070。
-- 2026-11-28 T-073：2p《共谋》正式 Web UI；真实双人房间/开局/SSE/结算/rematch、375/桌面、无溢出、按钮 44px；T-074 安全专项 4/4；全量 verify 56/308；证据 `docs/verification/t-072-073-coop-web-acceptance.md`、`t-074-coop-multiplayer-security.md`。
-- 2026-11-28 T-075 反馈入口：`/feedback` + `/admin/feedback` + 大厅/结算入口；3/3；全量 verify 57/311；375/桌面；证据 `docs/verification/t-075-feedback-entry.md`。T-075 本地部分 DONE；T-076 生产上线门禁 BLOCKED。
+- 历史变更细节已移至 MEMORY.archive.md；当前只保留稳定规则与坑。

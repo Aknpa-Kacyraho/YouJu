@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "updatedAt": "YYYY-MM-DD",
+  "roles": {
+    "<role>": {
+      "agent": "team/<role>",
+      "sessionId": null,
+      "createdAt": "YYYY-MM-DD",
+      "lastVerified": null
+    }
+  }
+}
